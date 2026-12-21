@@ -109,7 +109,7 @@ Design: `docs/designs/ai-tutor-controller-zh.md` (local; GPT-written proposal, P
 
 **Fill-in board step oracle**: the fill-in board draws the list after each solved line with `fillBlankSteps.computeStepStates` (heap with stable node ids: created / unlinked / freed are different events, a created node is outside the list until a line links it) and the tutor gets that same picture as "Current state". `frontend/src/services/fillBlankSteps.fixtures.json` = the executor's heap after every line on every harness board (`backend/export_step_fixtures.py`); `fillBlankSteps.test.js` holds every step to it. After editing TEMPLATES of those 8 ops, re-run the export (`test_step_fixtures.py` fails until you do).
 
-**Heap fixtures rule** (Memory City, `feat/memory-city`): `frontend/src/prototype/fixtures.json` is generated from TEMPLATES/_BLANKS/_BUGS for the ops in `PHASE0_OPS` and is both the prototype's content and the interpreter's test oracle. After editing those ops' content, from `backend/` run `d:/openLearnquest/venv/Scripts/python.exe export_heap_fixtures.py` — `test_heap_fixtures_match_current_templates` fails until you do. Design + decisions: `docs/designs/memory-city.md` (local, gitignored).
+**Heap fixtures rule** (the Memory City prototype, `frontend/src/prototype/`): `frontend/src/prototype/fixtures.json` is generated from TEMPLATES/_BLANKS/_BUGS for the ops in `PHASE0_OPS` and is both the prototype's content and the interpreter's test oracle. After editing those ops' content, from `backend/` run `d:/openLearnquest/venv/Scripts/python.exe export_heap_fixtures.py` — `test_heap_fixtures_match_current_templates` fails until you do. Design + decisions: `docs/designs/memory-city.md` (local, gitignored).
 
 ### Run Migrations
 ```bash

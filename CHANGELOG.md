@@ -9,6 +9,16 @@
 
 ---
 
+## 2026-12-20 · 只留 main 一个分支
+
+**做了什么**：以后直接在 `main` 上工作，不再开分支和 PR。确认所有分支的内容都已经在 `main` 里之后，删掉了：
+- 本地的 `feat/tutor-harness`、`feat/memory-city`、`claude/wizardly-bhaskara-6edc97`；
+- GitHub 上的 `feat/tutor-harness`、`feat/memory-city`。
+
+**改在哪里**：`CLAUDE.md` 里 Memory City 那条规则原来写着 `feat/memory-city` 这个分支名，改成了代码所在的目录 `frontend/src/prototype/`；`.claude/skills/add-operation/SKILL.md` 里同样的一处也改了。
+
+**状态**：和这条记录一起 commit，推送到 `main`。
+
 ## 2026-12-20 · AI Tutor Controller：P3（研究试点：冻结版本、分开记录、能从日志还原、实验室自己的同意书）
 
 **状态**：12-06 以来的改动（tutor 开场白和提示、学生错答由代码运行、P0–P3）已合成一个 commit `0cba88b`，推送到 `origin/feat/tutor-harness`，再直接合并进 `main` 并推送（没有开 PR）。commit 前后端 1178 个测试（1 个跳过）、前端 247 个测试全部通过。`docs/` 里的文献表和设计文档只在本地，不在 commit 里。
