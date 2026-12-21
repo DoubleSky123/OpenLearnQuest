@@ -11,7 +11,7 @@
 
 ## 2026-12-20 · AI Tutor Controller：P3（研究试点：冻结版本、分开记录、能从日志还原、实验室自己的同意书）
 
-**状态**：12-06 以来的改动（tutor 开场白和提示、学生错答由代码运行、P0–P3）已合成一个 commit `0cba88b`，推送到 `origin/feat/tutor-harness`。PR 还没开。commit 前后端 1178 个测试（1 个跳过）、前端 247 个测试全部通过。`docs/` 里的文献表和设计文档只在本地，不在 commit 里。
+**状态**：12-06 以来的改动（tutor 开场白和提示、学生错答由代码运行、P0–P3）已合成一个 commit `0cba88b`，推送到 `origin/feat/tutor-harness`，再直接合并进 `main` 并推送（没有开 PR）。commit 前后端 1178 个测试（1 个跳过）、前端 247 个测试全部通过。`docs/` 里的文献表和设计文档只在本地，不在 commit 里。
 
 **做了什么**：让“起点实验室”可以拿去做小规模试点，并且事后能说清楚每个学生经历了什么。实验室本身对学生的教法没有变；仍然默认关闭，课堂研究期间也关闭。
 
@@ -83,7 +83,7 @@
 - 入口推荐本身（推荐哪道第一题）还没有影子模式；现在的影子模式只覆盖教学片段和迁移题。
 - 教学片段仍然只在实验室里，没有进主游戏。
 - `adaptive_help.clarify`（用模型分类学生的提问）仍没接上：试点里系统的行为不应该依赖模型。
-- 已 commit（0cba88b）并推送。
+- 已 commit（0cba88b）并推送，已合并进 `main`。
 
 ## 2026-12-20 · AI Tutor Controller：P2（尾插的两问、单步演示、回到原题、尾删迁移）
 
@@ -140,7 +140,7 @@
 - 这个教学环节只在实验室里，没有进主游戏（AgenticSession）的题目，那是之后的工作。
 - 设计文档的 P3（研究试点）还没做；`adaptive_help.clarify`（用模型分类学生提问）仍没接上。
 - 最好先请教授或老师看一遍提示语和演示的说明。
-- 已 commit（0cba88b）并推送。
+- 已 commit（0cba88b）并推送，已合并进 `main`。
 
 ## 2026-12-20 · AI Tutor Controller：P0（让学生看到的事实都对）和 P1（入口小任务 + 推荐第一题）
 
@@ -250,7 +250,7 @@
   - removeAtHead 填空说 "the step before the move has to leave something pointing at 51"。
 - **研究影响**：两组差别变小了，只差误解信念和复发次数。论文里要这样写"tutor 知道误解"的含义，也影响第二篇的样本量估计。
 - 没有在浏览器里实际点过一遍。
-- 已 commit（0cba88b）并推送。
+- 已 commit（0cba88b）并推送，已合并进 `main`。
 
 **为什么做**：12-06 改过的固定开场白给教授看后，教授还是不满意。
 - 学生正是因为不会才打开 tutor。固定文字只是反问，比如 "What are you thinking for this blank?"、"You tried 'head' there. What did you expect it to do?"，学生只会更懊恼。
@@ -363,7 +363,7 @@
 - ordering 整排错得多时，题板显示的是操作级提示（TEMPLATES 的 `hint`，例如 "Traverse to the last node before linking."），是陈述句，这次没改。
 - AI 偶尔用 `**粗体**`，聊天框会原样显示星号（5/72，之前 3/72）。
 - 没测：tutor 第二次错后自己弹出的情况、多轮对话、后面几个空、find bug 的选修复阶段。建议在浏览器里每种题型抽查一两道，看开场白和 Excel 是否一致。
-- 已 commit（0cba88b）并推送。
+- 已 commit（0cba88b）并推送，已合并进 `main`。
 
 **改在哪里**：
 - 后端：`backend/app/services/static_questions.py`、`tutor_agent.py`、`question_pool.py`、`backend/app/routes/tutor.py`。
