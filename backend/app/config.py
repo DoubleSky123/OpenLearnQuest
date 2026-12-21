@@ -42,6 +42,22 @@ class Settings(BaseSettings):
     # "Teach Quinn", the elective where the student teaches an AI classmate
     # (services/npc_agent.py). Off by default: it shows a new screen to students.
     npc_enabled: bool = False
+    # The starting-point lab (services/adaptive_controller.py, the AI Tutor
+    # Controller's P1): a few diagram tasks, one suggested first exercise, one
+    # trial. Off by default: it shows students a new screen. Always closed while
+    # STUDY_ENABLED is on, whatever this says (it would change what one arm sees).
+    adaptive_lab_enabled: bool = False
+    # What the lab does after a wrong answer on its shared exercise (P2's teaching):
+    #   on     — the questions, one-step demos and back-to-the-blank loop
+    #   shadow — the plain result, as for any other exercise; the log records what
+    #            the teaching WOULD have done (roll out: shadow first, check, then on)
+    # An unknown value refuses to start.
+    adaptive_lab_teach: str = "on"
+    # A research pilot of the lab (P3): the lab asks for its own consent
+    # (app/data/adaptive/consent.json) before the first task, and the server
+    # refuses to start unless the lab's tasks and rules match the frozen versions
+    # (app/data/adaptive/frozen.json, `lab_tool.py freeze`). Export with lab_tool.py.
+    adaptive_lab_pilot: bool = False
     # The classroom study (services/study.py). Off by default: nothing changes.
     # On: consent first, then a pre-test, then a stored random assignment
     # (stratified by the pre-test), then practice; post / delayed tests when
@@ -83,6 +99,14 @@ class Settings(BaseSettings):
         v = (v or "any").strip().lower()
         if v not in ("any", "authored"):
             raise ValueError(f"QUESTION_SOURCE must be 'any' or 'authored', not {v!r}")
+        return v
+
+    @field_validator("adaptive_lab_teach")
+    @classmethod
+    def _known_lab_teach(cls, v: str) -> str:
+        v = (v or "on").strip().lower()
+        if v not in ("on", "shadow"):
+            raise ValueError(f"ADAPTIVE_LAB_TEACH must be 'on' or 'shadow', not {v!r}")
         return v
 
     @property

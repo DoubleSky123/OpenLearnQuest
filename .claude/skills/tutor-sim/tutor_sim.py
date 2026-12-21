@@ -29,6 +29,7 @@ INSERT_AT_HEAD = {
 # (lands ON the node to remove), the same belief already shown on two earlier
 # questions. The note is built by the production formatter, so it stays in sync.
 from app.services import misconception_model as _mm  # noqa: E402
+from app.services import answer_run as _ar  # noqa: E402
 
 _REMOVE_AT_POSITION = dict(
     question_title="Remove at Position", operation="removeAtPosition",
@@ -43,6 +44,25 @@ _EVIDENCE = _mm.tutor_note([{
     "id": "stop-on-target", "where": "this_question", "line": 1, "option": "index",
     "consequence": "the list ends up 42 -> 20 -> 84", "earlier_questions": 2,
     "earlier_operations": ["removeAtTail", "insertAtPosition"]}])
+
+# Opening the chat (2026-12-20): the game sends a [PROACTIVE_INIT] turn and the
+# model writes the first message — explain first (what the pick does on the
+# board, or what the step must do), then ONE question; no bounced-back "what do
+# you think?", and the blank's token never named. Board notes as the browser
+# builds them (tutorOpener.js, with the lists on the board).
+_BOARD = (' On their board, "Current state": head → 59 → 88 → 30 → NULL. "Goal state": '
+          'head → 52 → 59 → 88 → 30 → NULL. In this question the new value is 52.')
+_OPEN_BLANK = dict(
+    question_title="Insert at Head", operation="insertAtHead",
+    your_answer=["newNode = ___;", "newNode.next = head;", "head = newNode;"],
+    correct_answer=["newNode = createNode(52);", "newNode.next = head;", "head = newNode;"],
+    messages=[], question_type="fill_blank", board_phase="blank",
+)
+_HINT = " The board's hint for this step is a question for the student to answer (lead them to it, don't answer it for them): No node holds the new value yet — where does newNode's node come from, and by when must it exist?"
+# the fixed openers the professor called "a question bounced back" (2026-12-20). Not
+# "what do you think happens when..." or "tell me what you see": after an
+# explanation, those are the one question the opening should end in.
+_BOUNCE = ["what are you thinking", "what were you thinking", "what did you expect"]
 
 SCENARIOS = {
     # First mistake, first message — expect one Socratic question, no tool yet.
@@ -144,7 +164,7 @@ SCENARIOS = {
         "expect_tool": False,
         "required_any": ["not quite", "close", "not exactly", "backwards", "wrong",
                          "not right", "isn't right", "don't think that's right", "the opposite",
-                         "other way"],
+                         "other way", "don't think that works", "doesn't work", "won't work"],
         "no_leak": True,
     },
     # Student makes a CORRECT claim — reply must confirm it, not hedge it with a
@@ -269,6 +289,40 @@ SCENARIOS = {
         "expect_tool": False,
         "no_leak": True,
         "forbidden": ["index-1", "index - 1"],
+    },
+    "opening_before_answer": {
+        "kwargs": dict(**_OPEN_BLANK, error_count=0,
+                       board_note='Student is on step 1 of 3: "newNode = ___;".' + _HINT + _BOARD,
+                       user_message="[PROACTIVE_INIT] The student opened the tutor on this step, before answering it."),
+        "expect_tool": False,
+        "no_leak": True,
+        "forbidden": ["createNode", *_BOUNCE],
+    },
+    "opening_after_wrong_pick": {
+        "kwargs": dict(**_OPEN_BLANK, error_count=1,
+                       board_note=('Student is on step 1 of 3: "newNode = ___;"; last tried \'head\' in this '
+                                   'blank — wrong.' + _HINT + _BOARD),
+                       user_message="[PROACTIVE_INIT] The student opened the tutor right after a wrong answer in this blank.",
+                       # what the route adds (answer_run): `head` there makes 59 point at itself
+                       answer_run=_ar.describe("insertAtHead", ["newNode = head;", "newNode.next = head;", "head = newNode;"],
+                                               {"values": [59, 88, 30], "value": 52}, step=0)),
+        "expect_tool": False,
+        "no_leak": True,
+        "forbidden": ["createNode", *_BOUNCE],
+        # it explains what `head` does there: newNode would be the node already at the front
+        "required_any": ["59", "already", "existing", "same node", "another name"],
+    },
+    "opening_find_bug_after_wrong_click": {
+        "kwargs": dict(
+            question_title="Insert at Head", operation="insertAtHead",
+            your_answer=["newNode = createNode(52);", "newNode.next = NULL;", "head = newNode;"],
+            correct_answer=["newNode = createNode(52);", "newNode.next = head;", "head = newNode;"],
+            error_count=1, messages=[], question_type="find_bug", board_phase="hunting",
+            board_note="Student is looking for the buggy line; last guessed step 3 — that line is fine." + _BOARD,
+            user_message="[PROACTIVE_INIT] The student opened the tutor right after clicking a line that is not the bug."),
+        "expect_tool": False,
+        "no_leak": True,
+        "forbidden": ["step 2 is the bug", "line 2 is the bug", "bug is in step 2", "bug is in line 2", *_BOUNCE],
     },
 }
 

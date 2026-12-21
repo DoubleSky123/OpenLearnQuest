@@ -97,6 +97,15 @@ def test_sanitize_recomputes_ordering_valid_orders():
     assert out["distractors"] == ["head = curr;"]   # newNode isn't in this program
 
 
+def test_served_copies_carry_todays_step_hints():
+    """Payloads froze the step hints of the day they were generated; a hint
+    rewritten since (one that named its blank's answer) must not come back."""
+    from app.services.static_questions import TEMPLATES
+    q = _real_find_bug()
+    q["step_hints"] = ["start at the head", "old", "old"]
+    assert _REAL_SANITIZE(q)["step_hints"] == TEMPLATES["removeAtHead"]["step_hints"]
+
+
 def test_insert_dedupes_on_content_hash(db):
     q = _mk_q()
     assert question_pool.insert_question(db, q, 2) is not None

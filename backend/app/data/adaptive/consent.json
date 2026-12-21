@@ -1,0 +1,13 @@
+{
+  "version": "draft-2026-12-20",
+  "draft": true,
+  "title": "Taking part in a study of the starting-point lab",
+  "paragraphs": [
+    "DRAFT: replace this text with the consent form your ethics board (IRB) approved, then change \"version\" above. Changing the version asks every student again. This form is for the starting-point lab only, not for the classroom study.",
+    "We are trying out a new part of the game: a few small tasks on a diagram that suggest where to start, and short explanations when an answer goes wrong. If you agree, what you click in this lab (your answers, the help you asked for or turned down, and how long each page was open) will be used for research, without your name or email.",
+    "Taking part is voluntary. If you say no, you can still use the lab exactly as everyone else does, and none of your lab data is used for research. Your grade does not depend on your answer, and nothing in the lab changes your progress on the map.",
+    "You can change your mind at any time by contacting the course staff."
+  ],
+  "agree": "I agree to take part",
+  "decline": "No, thanks"
+}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { gameMasterApi, npcApi } from '../services/api';
+import { adaptiveApi, gameMasterApi, npcApi } from '../services/api';
 import HelpModal from './HelpModal';
 
 /**
@@ -176,12 +176,54 @@ function TeachCard({ onTeach }) {
   );
 }
 
-export default function UnitPath({ moduleId, onStart, onBack, onMistakeBook, onLeaderboard, onDailyChallenge, onTeach }) {
+// The starting-point lab's card (only when the server opens it; never during a
+// study). Full card until the student starts or skips; then one line back in.
+function StartCard({ view, onLab }) {
+  const violet = '#7C3AED';
+  // a pilot's consent question comes before the first task: the student is still new
+  const fresh = (view.screen === 'start' || view.screen === 'consent') && !view.skipped;
+  const status = view.screen === 'recommend' || view.screen === 'result'
+    ? `Your suggested start: ${view.recommendation?.title ?? ''}`
+    : view.screen === 'start' ? 'Not sure where to begin? A few small tasks suggest a first exercise.'
+    : 'You have a starting point in progress.';
+  const btn = (label, action, primary) => (
+    <button key={label} onClick={() => onLab(action)} style={{
+      padding: '8px 16px', borderRadius: 12, fontWeight: 700, fontSize: 14, cursor: 'pointer',
+      border: primary ? 'none' : `1.5px solid ${C.line}`, color: primary ? 'white' : C.ink,
+      background: primary ? violet : 'white',
+    }}>{label}</button>
+  );
+  return (
+    <div style={{ background: 'white', borderRadius: 16, padding: '16px 20px', marginBottom: 24, border: `2px solid ${violet}33` }}>
+      {fresh ? (
+        <>
+          <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: C.ink }}>Start where you are</h3>
+          <p style={{ margin: '6px 0 12px', fontSize: 14, lineHeight: 1.5, color: '#374151' }}>
+            Click a few nodes on a linked list and I'll suggest your first exercise. At most 4 small tasks, no points, no timer.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {btn('Help me pick a starting point', 'begin', true)}
+            {btn('Watch a basic demo first', 'watch', false)}
+            {btn("I'll choose my own practice", 'skip', false)}
+          </div>
+        </>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 14, color: '#374151' }}>{status}</span>
+          {btn(view.screen === 'start' ? 'Find my starting point' : 'Open', view.screen === 'start' ? 'begin' : null, false)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function UnitPath({ moduleId, onStart, onBack, onMistakeBook, onLeaderboard, onDailyChallenge, onTeach, onLab }) {
   const moduleName = moduleId === 'singly' ? 'Singly Linked List' : 'Doubly Linked List';
   const [mode, setMode]       = useState('stress-free');
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [teachOn, setTeachOn] = useState(false);
+  const [lab, setLab]         = useState(null);   // the starting-point lab's state, when it is open
 
   useEffect(() => {
     gameMasterApi.getMastery(moduleId)
@@ -189,6 +231,21 @@ export default function UnitPath({ moduleId, onStart, onBack, onMistakeBook, onL
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [moduleId]);
+
+  useEffect(() => {
+    if (!onLab || moduleId !== 'singly') return;
+    adaptiveApi.status()
+      .then(r => (r.enabled ? adaptiveApi.current().then(setLab) : null))
+      .catch(() => {});
+  }, [onLab, moduleId]);
+
+  // "I'll choose my own practice" is answered right here: the card folds to one line
+  const openLab = action => {
+    if (action !== 'skip') return onLab(action);
+    // before a pilot's consent answer nothing can be recorded: fold the card on this page only
+    if (lab.screen === 'consent') return setLab({ ...lab, skipped: true });
+    adaptiveApi.act(lab.revision, 'skip').then(setLab).catch(() => {});
+  };
 
   useEffect(() => {
     if (!onTeach || moduleId !== 'singly') return;
@@ -230,6 +287,8 @@ export default function UnitPath({ moduleId, onStart, onBack, onMistakeBook, onL
             >{m.label}</button>
           ))}
         </div>
+
+        {lab && mode === 'stress-free' && <StartCard view={lab} onLab={openLab} />}
 
         {loading ? (
           <div style={{ textAlign: 'center', padding: '60px 0', color: C.muted }}>Loading…</div>

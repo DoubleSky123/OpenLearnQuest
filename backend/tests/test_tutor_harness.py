@@ -479,3 +479,112 @@ def test_the_generation_self_test_is_for_admins_only(harness):
     """Up to 20 questions x 3 model attempts per request: not a student endpoint."""
     r = harness.client.post("/api/gm/test-generation", json={"operation": "insertAtHead", "n": 20})
     assert r.status_code == 403
+
+
+# ── 2026-12-06 tutor review ──────────────────────────────────────────────────
+def test_the_opening_message_reaches_the_model_but_is_never_stored(harness):
+    opener = "Hi! Which pair of steps are you surest about?"
+    fake = harness.use({"tokens": ["Let's look at one pair."]}, {"tokens": ["Good."]})
+    harness.client.post("/api/ai/tutor/stream", json=_body(harness, opener=opener))
+    assert opener in fake.calls[0]["messages"][0]["content"]
+    assert opener not in " ".join(_assistant_texts(harness.db))   # the transcript holds only real replies
+    harness.client.post("/api/ai/tutor/stream", json=_body(harness, opener=opener, user_message="ok"))
+    assert opener not in str(fake.calls[1]["messages"][-1]["content"])
+
+
+def test_a_wrong_pick_on_this_question_is_not_called_a_past_mistake(harness):
+    from app.models import Mistake
+    for qid, answer in (("q-123", "line 2: head.next"), ("q-old", "line 3: NULL")):
+        harness.db.add(Mistake(user_id=harness.user.id, question_id=qid, source="agentic",
+                               title="Insert at Head", your_answer=[answer], correct_answer=["x"], explanation=""))
+    harness.db.commit()
+    fake = harness.use({"tokens": ["ok"]})
+    harness.client.post("/api/ai/tutor/stream", json=_body(harness))
+    this_q, earlier = fake.calls[0]["messages"][0]["content"].split("EARLIER questions")
+    assert "line 2: head.next" in this_q and "line 3: NULL" not in this_q
+    assert "line 3: NULL" in earlier
+
+
+def test_find_bug_gets_no_diagnosis_of_the_questions_own_bug(harness):
+    fake = harness.use({"tokens": ["ok"]})
+    harness.client.post("/api/ai/tutor/stream", json=_body(
+        harness, question_type="find_bug", board_phase="hunting",
+        your_answer=["newNode = createNode(5);", "newNode.next = head.next;", "head = newNode;"],
+        correct_answer=["newNode = createNode(5);", "newNode.next = head;", "head = newNode;"]))
+    ctx = fake.calls[0]["messages"][0]["content"]
+    assert "[ERROR DIAGNOSIS" not in ctx and "[FINDING THE LINE]" in ctx
+    assert "The bug is in step 2" not in ctx and "newNode.next = head;" not in ctx
+
+
+def test_opening_the_chat_is_a_model_turn_that_is_stored(harness):
+    """Opening the chat sends a [PROACTIVE_INIT] turn (tutorOpener.openingMessage):
+    the model writes the first message from [OPENING TURN], the reply is stored so
+    reopening the chat shows it, and the turn counts as proactive (free up to
+    PROACTIVE_FREE a minute)."""
+    from app.models import TutorMessage, TutorTurn
+    opening = "[PROACTIVE_INIT] The student opened the tutor on this step, before answering it."
+    fake = harness.use({"tokens": ["This step has to make a brand-new node. Which option does that?"]},
+                       {"tokens": ["Smaller step."]})
+    harness.client.post("/api/ai/tutor/stream", json=_body(harness, user_message=opening))
+    first = fake.calls[0]["messages"][0]["content"]
+    assert "[OPENING TURN]" in first and "Student says:" not in first
+    stored = {(m.role, m.content) for m in harness.db.query(TutorMessage)}
+    assert ("user", opening) in stored and any(role == "assistant" for role, _ in stored)
+    assert harness.db.query(TutorTurn).first().proactive is True
+    # the student's own follow-up is a normal turn on top of it
+    harness.client.post("/api/ai/tutor/stream", json=_body(harness, user_message="I need more guidance"))
+    later = fake.calls[1]["messages"]
+    assert later[-1]["content"].endswith("I need more guidance") and "[OPENING TURN]" not in later[-1]["content"]
+
+
+def test_the_tutor_is_told_what_their_answer_does_on_every_turn(harness):
+    """[WHAT THEIR ANSWER DOES] (answer_run): the board sends the wrong answer as
+    a program + the board, the server runs it and the tutor gets the executor's
+    account in the first turn AND every refresh: the tutor never works it out
+    itself (it got it wrong: "99 is freed")."""
+    run = {"lines": ["newNode = createNode(5);", "head = newNode;", "newNode.next = head;"],
+           "board": {"values": [59, 88], "value": 5}, "step": None}
+    fake = harness.use({"tokens": ["First."]}, {"tokens": ["Second."]})
+    harness.client.post("/api/ai/tutor/stream", json=_body(harness, answer_run=run))
+    harness.client.post("/api/ai/tutor/stream", json=_body(harness, answer_run=run, user_message="still lost"))
+    first, refresh = (c["messages"][-1]["content"] for c in fake.calls)
+    for text in (first, refresh):
+        assert "[WHAT THEIR ANSWER DOES]" in text
+        assert "5 → back to 5 (5 points to itself), a loop" in text
+        assert "Nodes 59, 88 can no longer be reached" in text
+
+
+def test_a_run_that_cannot_be_read_is_left_out_and_never_fails_the_turn(harness):
+    fake = harness.use({"tokens": ["Fine."]})
+    bad = {"lines": ["newNode = createNode(5);"], "board": {"values": [1, 2], "cycle_to": 7}}
+    r = harness.client.post("/api/ai/tutor/stream", json=_body(harness, answer_run=bad))
+    assert r.status_code == 200 and "Fine." in r.text
+    assert "[WHAT THEIR ANSWER DOES]" not in fake.calls[0]["messages"][-1]["content"]
+
+
+def test_an_oversized_or_malformed_run_is_dropped_never_a_failed_turn(harness):
+    """Size-capped like every stored/prompted field, but an aid: what can't be
+    read is left out and the student still gets their reply."""
+    fake = harness.use(*({"tokens": ["ok"]} for _ in range(3)))
+    for run in ({"lines": ["x = 1;"] * 21, "board": {"values": [1]}},
+                {"lines": ["x = 1;"], "board": {"values": list(range(31))}},
+                {"lines": ["x = 1;"], "board": {"values": ["59", "eighty"]}}):
+        r = harness.client.post("/api/ai/tutor/stream", json=_body(harness, answer_run=run))
+        assert r.status_code == 200 and "ok" in r.text
+    assert not any("[WHAT THEIR ANSWER DOES]" in c["messages"][-1]["content"] for c in fake.calls)
+
+
+def test_a_wrong_blank_is_run_only_up_to_the_next_open_blank(harness):
+    """fill_blank: the run carries the reference's answer for every later blank.
+    The route stops before the first one still open on the board, so the tutor
+    is never told what a program the student did not write does."""
+    fake = harness.use({"tokens": ["ok"]})
+    shown = ["newNode = createNode(5);", "newNode.next = ___;", "___ = newNode;"]
+    run = {"lines": ["newNode = createNode(5);", "newNode.next = head.next;", "head = newNode;"],
+           "board": {"values": [59, 88], "value": 5}, "step": 1}
+    harness.client.post("/api/ai/tutor/stream", json=_body(
+        harness, question_type="fill_blank", board_phase="blank", your_answer=shown, answer_run=run))
+    ctx = fake.calls[0]["messages"][-1]["content"]
+    assert "[WHAT THEIR ANSWER DOES]" in ctx and "Run only up to step 2" in ctx
+    assert "step 2: newNode.next = head.next;  ← their answer" in ctx
+    assert "step 3: head = newNode;" not in ctx and "Result:" not in ctx

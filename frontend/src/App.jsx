@@ -16,6 +16,7 @@ import Leaderboard from './components/Leaderboard';
 import EmotionCheckIn from './components/EmotionCheckIn';
 import AgenticSession from './components/AgenticSession';
 import TeachSession from './components/TeachSession';
+import AdaptiveLab from './components/AdaptiveLab';
 import AdminDashboard from './components/AdminDashboard';
 import StudyConsent from './components/StudyConsent';
 import StudyTest from './components/StudyTest';
@@ -54,6 +55,7 @@ export default function App() {
   const [chosenOperation,   setChosenOperation]   = useState(null);
   const [cityOk,            setCityOk]            = useState(hasWebGL);
   const [mistakesBack,      setMistakesBack]      = useState('path');
+  const [labAction,         setLabAction]         = useState(null);   // what the path card asked the lab to do first
 
   // The classroom study (off unless the server enables it): consent or a test
   // comes before playing. undefined = not checked yet, null = nothing to do.
@@ -180,8 +182,13 @@ export default function App() {
         onMistakeBook={() => openMistakes('path')}
         onLeaderboard={() => setScreen('leaderboard')}
         onTeach={moduleId === 'singly' ? () => setScreen('teach') : undefined}
+        onLab={moduleId === 'singly' ? action => { setLabAction(action); setScreen('lab'); } : undefined}
       />
     );
+
+  // The starting-point lab (shown on the path only when the server opens it)
+  if (screen === 'lab')
+    return <AdaptiveLab initialAction={labAction} onBack={() => setScreen('path')} />;
 
   // Teach Quinn — the elective (shown on the path only when the server enables it)
   if (screen === 'teach')

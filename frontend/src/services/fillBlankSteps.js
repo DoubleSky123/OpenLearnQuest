@@ -1,100 +1,149 @@
 /**
- * Per-step linked-list states for the fill-in-the-blank board.
- *
- * Given an operation + its inputs, returns one entry PER pseudocode step describing
- * the list state AFTER that step runs, so the board can animate each step as the
- * student fills it in. Aligned to the TEMPLATES pseudocode in static_questions.py.
- *
- * Each entry: { values:number[], cursor:number|null, hi:{value,kind:'new'|'removing'}|null, note:string }
- * Returns null for operations we don't model → the board falls back to end-execution.
+ * Correct execution of the static fill-blank templates. Each node has a stable
+ * ID within this question, independent of its value or current position. Keep
+ * the heap separate from the path starting at head: allocation, unlinking and
+ * freeing are three different events.
  */
-export function computeStepStates(operation, initialValues, value, position) {
-  const init = [...(initialValues ?? [])];
-  const v    = value;
-  const pos  = position ?? 1;   // 0-indexed target, matching the node labels
-  const last = init.length - 1;
+function snapshot(nodes, pointers, note) {
+  const path = [];
+  for (let id = pointers.head; id != null && !nodes[id].freed; id = nodes[id].next) {
+    path.push(id);
+  }
+  const cursor = path.indexOf(pointers.curr);
+  return {
+    nodes: nodes.map(n => ({ ...n })), pointers: { ...pointers }, path, note,
+    values: path.map(id => nodes[id].value),
+    cursor: cursor < 0 ? null : cursor,
+  };
+}
+
+export function initialStep(values) {
+  const nodes = values.map((value, id) => ({
+    id, value, next: id + 1 < values.length ? id + 1 : null,
+  }));
+  return snapshot(nodes, { head: nodes.length ? 0 : null }, 'Initial list');
+}
+
+/**
+ * One state per completed pseudocode line. The hint walkthrough can additionally
+ * pause on intermediate nodes during traversal. For unsupported operations, or
+ * inputs outside a template's preconditions, fall back to the outcome view.
+ */
+export function computeStepStates(operation, initialValues, value, position, { walk = false } = {}) {
+  const { nodes, pointers: p } = initialStep(initialValues ?? []);
+  const steps = [];
+  const save = note => steps.push(snapshot(nodes, p, note));
+  const last = nodes.length - 1;
+
+  function create() {
+    p.newNode = nodes.length;
+    nodes.push({ id: p.newNode, value, next: null });
+    save(`Created ${value}. It is separate from the list.`);
+  }
+
+  function traverse(stop) {
+    p.curr = p.head;
+    save('curr starts at head.');
+    while (p.curr !== stop) {
+      p.curr = nodes[p.curr].next;
+      if (walk && p.curr !== stop) save('Move curr one node forward.');
+    }
+    save(`curr stops at index ${stop}.`);
+  }
+
+  function release() {
+    nodes[p.temp].freed = true;
+    save('The node held by temp has been freed.');
+  }
 
   switch (operation) {
-    case 'insertAtHead': {
-      const out = [v, ...init];
-      return [
-        { values: out, cursor: null, hi: { value: v, kind: 'new' }, note: `newNode = createNode(${v})` },
-        { values: out, cursor: 0,    hi: { value: v, kind: 'new' }, note: 'newNode.next → old head' },
-        { values: out, cursor: 0,    hi: null,                      note: 'head = newNode ✓' },
-      ];
-    }
-    // insertIntoEmpty / insertAtTail have no `newNode.next = NULL` step: createNode
-    // already sets it (see NodeClassComment), so the line was a no-op.
-    case 'insertIntoEmpty': {
-      return [
-        { values: [v], cursor: null, hi: { value: v, kind: 'new' }, note: `newNode = createNode(${v})` },
-        { values: [v], cursor: 0,    hi: null,                      note: 'head = newNode ✓' },
-      ];
-    }
-    case 'insertAtTail': {
-      const out = [...init, v];
-      return [
-        { values: init, cursor: 0,                       hi: null,                      note: 'curr = head' },
-        { values: init, cursor: last >= 0 ? last : null, hi: null,                      note: 'traverse to tail' },
-        { values: out,  cursor: last >= 0 ? last : null, hi: { value: v, kind: 'new' }, note: `newNode = createNode(${v})` },
-        { values: out,  cursor: null,                    hi: null,                      note: 'curr.next = newNode ✓' },
-      ];
-    }
-    case 'removeAtHead': {
-      const rest = init.slice(1);
-      return [
-        { values: init, cursor: 0,    hi: { value: init[0], kind: 'removing' }, note: 'temp = head' },
-        { values: rest, cursor: null, hi: null,                                 note: 'head = head.next' },
-        { values: rest, cursor: null, hi: null,                                 note: 'free(temp) ✓' },
-      ];
-    }
-    case 'removeAtTail': {
-      const rest = init.slice(0, -1);
-      const prev = Math.max(0, last - 1);
-      return [
-        { values: init, cursor: 0,    hi: null,                                    note: 'curr = head' },
-        { values: init, cursor: prev, hi: null,                                    note: 'stop at 2nd-last' },
-        { values: init, cursor: prev, hi: { value: init[last], kind: 'removing' }, note: 'temp = curr.next' },
-        { values: rest, cursor: null, hi: null,                                    note: 'curr.next = NULL' },
-        { values: rest, cursor: null, hi: null,                                    note: 'free(temp) ✓' },
-      ];
-    }
-    case 'deleteEntireList': {
-      return [
-        { values: init, cursor: 0,    hi: null, note: 'curr = head' },
-        { values: [],   cursor: null, hi: null, note: 'free every node' },
-        { values: [],   cursor: null, hi: null, note: 'head = NULL ✓' },
-      ];
-    }
+    case 'insertIntoEmpty':
+    case 'insertAtHead':
+      if (value == null || (operation === 'insertIntoEmpty' && nodes.length)) return null;
+      create();
+      if (operation === 'insertAtHead') {
+        nodes[p.newNode].next = p.head;
+        save('The new node points to the old head. head has not moved.');
+      }
+      p.head = p.newNode;
+      save('head now points to the new node.');
+      break;
+
+    case 'insertAtTail':
     case 'insertAtPosition': {
-      // pos is the 0-indexed slot the new node LANDS in (executor: pos=3 on a
-      // 3-node list appends). Using pos-1 here put it one slot too early and
-      // contradicted the Goal state rendered beside it.
-      const idx = Math.min(Math.max(pos, 0), init.length);
-      const out = [...init.slice(0, idx), v, ...init.slice(idx)];
-      const prev = Math.max(0, idx - 1);
-      return [
-        { values: init, cursor: 0,    hi: null,                      note: 'curr = head' },
-        { values: init, cursor: prev, hi: null,                      note: `traverse to index ${prev}` },
-        { values: out,  cursor: prev, hi: { value: v, kind: 'new' }, note: `newNode = createNode(${v})` },
-        { values: out,  cursor: prev, hi: { value: v, kind: 'new' }, note: 'newNode.next = curr.next' },
-        { values: out,  cursor: null, hi: null,                      note: 'curr.next = newNode ✓' },
-      ];
+      const slot = operation === 'insertAtTail' ? nodes.length : position;
+      if (value == null || !Number.isInteger(slot) || slot < 1 || slot > nodes.length) return null;
+      traverse(slot - 1);
+      create();
+      if (operation === 'insertAtPosition') {
+        nodes[p.newNode].next = nodes[p.curr].next;
+        save('newNode copied the link. curr.next is unchanged.');
+      }
+      nodes[p.curr].next = p.newNode;
+      save('curr.next now points to the new node. curr stayed in place.');
+      break;
     }
+
+    case 'removeAtHead':
+      if (p.head === null) return null;
+      p.temp = p.head;
+      save('temp and head point to the same node.');
+      p.head = nodes[p.head].next;
+      save('head moved. temp still holds the old first node.');
+      release();
+      break;
+
+    case 'removeAtTail':
     case 'removeAtPosition': {
-      // pos is the 0-indexed target — matches the labels under the nodes
-      const idx = Math.min(Math.max(pos, 0), Math.max(0, last));
-      const out = [...init.slice(0, idx), ...init.slice(idx + 1)];
-      const prev = Math.max(0, idx - 1);
-      return [
-        { values: init, cursor: 0,    hi: null,                                   note: 'curr = head' },
-        { values: init, cursor: prev, hi: null,                                   note: 'traverse to predecessor' },
-        { values: init, cursor: prev, hi: { value: init[idx], kind: 'removing' }, note: 'temp = curr.next' },
-        { values: out,  cursor: null, hi: null,                                   note: 'curr.next = temp.next' },
-        { values: out,  cursor: null, hi: null,                                   note: 'free(temp) ✓' },
-      ];
+      const slot = operation === 'removeAtTail' ? last : position;
+      if (!Number.isInteger(slot) || slot < 1 || slot > last) return null;
+      traverse(slot - 1);
+      p.temp = nodes[p.curr].next;
+      save('temp points to the node after curr.');
+      nodes[p.curr].next = nodes[p.temp].next;
+      save('The node held by temp is unlinked but still allocated.');
+      release();
+      break;
     }
+
+    case 'deleteEntireList':
+      if (p.head === null) return null;
+      p.curr = p.head;
+      save('curr starts at head.');
+      for (const node of nodes) node.freed = true;
+      p.curr = p.temp = null;
+      save('Every node was freed. head still points to freed memory.');
+      p.head = null;
+      save('head is now NULL.');
+      break;
+
     default:
-      return null;   // unsupported (e.g. reverse/merge/sort/cycle) → board falls back
+      return null;
   }
+  return steps;
+}
+
+// Never read a freed node's next. Duplicate values are distinguished by their
+// stable labels even after a node is moved or unlinked.
+export function nodeLabel(state, id) {
+  if (id == null) return 'NULL';
+  const node = state.nodes[id];
+  const repeated = state.nodes.some(n => n.id !== id && n.value === node.value);
+  const name = repeated ? `${node.value} (${String.fromCharCode(65 + id)})` : String(node.value);
+  return node.freed ? `${name} (freed)` : name;
+}
+
+export function detachedNodes(state) {
+  return state.nodes.filter(n => !n.freed && !state.path.includes(n.id));
+}
+
+export function describeStep(state) {
+  const chain = [...state.values.map((_, i) => nodeLabel(state, state.path[i])), 'NULL'];
+  const head = state.path.length ? chain.join(' → ') : nodeLabel(state, state.pointers.head);
+  const variables = Object.entries(state.pointers)
+    .filter(([name]) => name !== 'head')
+    .map(([name, id]) => `${name} → ${nodeLabel(state, id)}`);
+  const detached = detachedNodes(state)
+    .map(n => `outside the head chain: ${nodeLabel(state, n.id)} → ${nodeLabel(state, n.next)}`);
+  return [`head → ${head}`, ...variables, ...detached].join('; ');
 }

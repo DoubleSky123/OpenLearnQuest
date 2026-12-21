@@ -1,0 +1,6332 @@
+[
+ {
+  "operation": "insertAtHead",
+  "values": [
+   71
+  ],
+  "value": 15,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 71,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 71,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 15,
+      "next": 0,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 1,
+     "newNode": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 71,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 15,
+      "next": 0,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtHead",
+  "values": [
+   54,
+   12
+  ],
+  "value": 74,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 54,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 12,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 74,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 54,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 12,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 74,
+      "next": 0,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 2,
+     "newNode": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 54,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 12,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 74,
+      "next": 0,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtHead",
+  "values": [
+   88,
+   35,
+   74
+  ],
+  "value": 34,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 88,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 35,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 74,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 34,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 88,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 35,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 74,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 34,
+      "next": 0,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 3,
+     "newNode": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 88,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 35,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 74,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 34,
+      "next": 0,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtHead",
+  "values": [
+   12,
+   46,
+   94,
+   91
+  ],
+  "value": 27,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 12,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 46,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 94,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 91,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 27,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 12,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 46,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 94,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 91,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 27,
+      "next": 0,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 4,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 12,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 46,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 94,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 91,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 27,
+      "next": 0,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtHead",
+  "values": [
+   85,
+   78,
+   48,
+   44,
+   5
+  ],
+  "value": 92,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 85,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 78,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 48,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 44,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 5,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 92,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 85,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 78,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 48,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 44,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 5,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 92,
+      "next": 0,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 5,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 85,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 78,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 48,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 44,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 5,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 92,
+      "next": 0,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertIntoEmpty",
+  "values": [],
+  "value": 7,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": null,
+     "newNode": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 7,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 7,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertIntoEmpty",
+  "values": [],
+  "value": 42,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": null,
+     "newNode": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 42,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 42,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertIntoEmpty",
+  "values": [],
+  "value": 88,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": null,
+     "newNode": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 88,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 0,
+     "newNode": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 88,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtTail",
+  "values": [
+   49
+  ],
+  "value": 24,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 49,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 49,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "newNode": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 49,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 24,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "newNode": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 49,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 24,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtTail",
+  "values": [
+   17,
+   84
+  ],
+  "value": 43,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 17,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 84,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 17,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 84,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 17,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 84,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 43,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 17,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 84,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 43,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtTail",
+  "values": [
+   47,
+   95,
+   37
+  ],
+  "value": 11,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 47,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 95,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 37,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 47,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 95,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 37,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "newNode": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 47,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 95,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 37,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 11,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "newNode": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 47,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 95,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 37,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 11,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtTail",
+  "values": [
+   80,
+   33,
+   86,
+   66
+  ],
+  "value": 97,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 80,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 33,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 86,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 66,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 80,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 33,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 86,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 66,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 80,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 33,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 86,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 66,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 97,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 80,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 33,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 86,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 66,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 97,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtTail",
+  "values": [
+   56,
+   93,
+   16,
+   75,
+   9
+  ],
+  "value": 52,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 56,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 93,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 16,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 75,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 9,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 4,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 56,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 93,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 16,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 75,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 9,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 4,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 56,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 93,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 16,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 75,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 9,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 52,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 4,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 56,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 93,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 16,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 75,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 9,
+      "next": 5,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 52,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtPosition",
+  "values": [
+   87,
+   88
+  ],
+  "value": 51,
+  "index": 2,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 87,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 88,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 87,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 88,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 87,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 88,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 51,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 87,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 88,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 51,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 87,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 88,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 51,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtPosition",
+  "values": [
+   16,
+   74,
+   82
+  ],
+  "value": 14,
+  "index": 2,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 16,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 74,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 82,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 16,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 74,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 82,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 16,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 74,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 82,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 14,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 16,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 74,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 82,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 16,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 74,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 82,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtPosition",
+  "values": [
+   16,
+   74,
+   82
+  ],
+  "value": 14,
+  "index": 3,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 16,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 74,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 82,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 16,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 74,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 82,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "newNode": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 16,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 74,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 82,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 14,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "newNode": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 16,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 74,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 82,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 14,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "newNode": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 16,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 74,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 82,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 14,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtPosition",
+  "values": [
+   57,
+   9,
+   67,
+   6
+  ],
+  "value": 12,
+  "index": 2,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 12,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 12,
+      "next": 2,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 12,
+      "next": 2,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtPosition",
+  "values": [
+   57,
+   9,
+   67,
+   6
+  ],
+  "value": 12,
+  "index": 3,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 12,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 12,
+      "next": 3,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 12,
+      "next": 3,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtPosition",
+  "values": [
+   57,
+   9,
+   67,
+   6
+  ],
+  "value": 12,
+  "index": 4,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 12,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 12,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "newNode": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 57,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 9,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 6,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 12,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtPosition",
+  "values": [
+   31,
+   60,
+   95,
+   98,
+   55
+  ],
+  "value": 37,
+  "index": 2,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": 2,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 5,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": 2,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtPosition",
+  "values": [
+   31,
+   60,
+   95,
+   98,
+   55
+  ],
+  "value": 37,
+  "index": 3,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": 3,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 5,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": 3,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtPosition",
+  "values": [
+   31,
+   60,
+   95,
+   98,
+   55
+  ],
+  "value": 37,
+  "index": 4,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": 4,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 5,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": 4,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "insertAtPosition",
+  "values": [
+   31,
+   60,
+   95,
+   98,
+   55
+  ],
+  "value": 37,
+  "index": 5,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 4,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 4,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 4,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 4,
+     "head": 0,
+     "newNode": 5
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 31,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 60,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 95,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 98,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 55,
+      "next": 5,
+      "freed": false
+     },
+     {
+      "id": 5,
+      "value": 37,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtHead",
+  "values": [
+   51,
+   12
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": 0,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 51,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 12,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 1,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 51,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 12,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 1,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 51,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 12,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtHead",
+  "values": [
+   12,
+   50,
+   17
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": 0,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 12,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 50,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 17,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 1,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 12,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 50,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 17,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 1,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 12,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 50,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 17,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtHead",
+  "values": [
+   97,
+   48,
+   53,
+   52
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": 0,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 97,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 48,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 53,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 52,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 1,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 97,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 48,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 53,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 52,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 1,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 97,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 48,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 53,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 52,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtHead",
+  "values": [
+   13,
+   93,
+   43,
+   60,
+   34
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "head": 0,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 93,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 43,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 60,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 34,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 1,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 93,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 43,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 60,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 34,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "head": 1,
+     "temp": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 93,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 43,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 60,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 34,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtTail",
+  "values": [
+   1,
+   68
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 1,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 68,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 1,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 68,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 1,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 68,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 1,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 68,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 1,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 68,
+      "next": null,
+      "freed": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtTail",
+  "values": [
+   6,
+   46,
+   74
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 6,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 46,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 74,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 6,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 46,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 74,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 6,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 46,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 74,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 6,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 46,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 74,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 6,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 46,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 74,
+      "next": null,
+      "freed": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtTail",
+  "values": [
+   58,
+   82,
+   22,
+   19
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 58,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 82,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 22,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 19,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 58,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 82,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 22,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 19,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "temp": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 58,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 82,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 22,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 19,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "temp": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 58,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 82,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 22,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 19,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "temp": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 58,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 82,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 22,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 19,
+      "next": null,
+      "freed": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtTail",
+  "values": [
+   91,
+   78,
+   67,
+   29,
+   83
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 91,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 78,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 29,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 83,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 91,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 78,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 29,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 83,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "temp": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 91,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 78,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 29,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 83,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "temp": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 91,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 78,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 29,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 83,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "temp": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 91,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 78,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 67,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 29,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 83,
+      "next": null,
+      "freed": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtPosition",
+  "values": [
+   13,
+   21,
+   25
+  ],
+  "value": null,
+  "index": 1,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 21,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 25,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 21,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 25,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 21,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 25,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 21,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 25,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 21,
+      "next": 2,
+      "freed": true
+     },
+     {
+      "id": 2,
+      "value": 25,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtPosition",
+  "values": [
+   13,
+   21,
+   25
+  ],
+  "value": null,
+  "index": 2,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 21,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 25,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 21,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 25,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 21,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 25,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 21,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 25,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 13,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 21,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 25,
+      "next": null,
+      "freed": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtPosition",
+  "values": [
+   27,
+   14,
+   30,
+   15
+  ],
+  "value": null,
+  "index": 1,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": true
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtPosition",
+  "values": [
+   27,
+   14,
+   30,
+   15
+  ],
+  "value": null,
+  "index": 2,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": true
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtPosition",
+  "values": [
+   27,
+   14,
+   30,
+   15
+  ],
+  "value": null,
+  "index": 3,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "temp": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "temp": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "temp": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 27,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 14,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 30,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 15,
+      "next": null,
+      "freed": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtPosition",
+  "values": [
+   73,
+   91,
+   75,
+   17,
+   22
+  ],
+  "value": null,
+  "index": 1,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0,
+     "temp": 1
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": true
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtPosition",
+  "values": [
+   73,
+   91,
+   75,
+   17,
+   22
+  ],
+  "value": null,
+  "index": 2,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 1,
+     "head": 0,
+     "temp": 2
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": true
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtPosition",
+  "values": [
+   73,
+   91,
+   75,
+   17,
+   22
+  ],
+  "value": null,
+  "index": 3,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "temp": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "temp": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 2,
+     "head": 0,
+     "temp": 3
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": true
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "removeAtPosition",
+  "values": [
+   73,
+   91,
+   75,
+   17,
+   22
+  ],
+  "value": null,
+  "index": 4,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "temp": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "temp": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": 3,
+     "head": 0,
+     "temp": 4
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 73,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 91,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 75,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 17,
+      "next": null,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 22,
+      "next": null,
+      "freed": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "deleteEntireList",
+  "values": [
+   76,
+   78
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 76,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 78,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": null,
+     "head": 0,
+     "temp": null
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 76,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 78,
+      "next": null,
+      "freed": true
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": null,
+     "head": null,
+     "temp": null
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 76,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 78,
+      "next": null,
+      "freed": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "deleteEntireList",
+  "values": [
+   51,
+   15,
+   2
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 51,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 15,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 2,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": null,
+     "head": 0,
+     "temp": null
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 51,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 15,
+      "next": 2,
+      "freed": true
+     },
+     {
+      "id": 2,
+      "value": 2,
+      "next": null,
+      "freed": true
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": null,
+     "head": null,
+     "temp": null
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 51,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 15,
+      "next": 2,
+      "freed": true
+     },
+     {
+      "id": 2,
+      "value": 2,
+      "next": null,
+      "freed": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "deleteEntireList",
+  "values": [
+   51,
+   53,
+   96,
+   22
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 51,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 53,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 96,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 22,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": null,
+     "head": 0,
+     "temp": null
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 51,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 53,
+      "next": 2,
+      "freed": true
+     },
+     {
+      "id": 2,
+      "value": 96,
+      "next": 3,
+      "freed": true
+     },
+     {
+      "id": 3,
+      "value": 22,
+      "next": null,
+      "freed": true
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": null,
+     "head": null,
+     "temp": null
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 51,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 53,
+      "next": 2,
+      "freed": true
+     },
+     {
+      "id": 2,
+      "value": 96,
+      "next": 3,
+      "freed": true
+     },
+     {
+      "id": 3,
+      "value": 22,
+      "next": null,
+      "freed": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "operation": "deleteEntireList",
+  "values": [
+   10,
+   35,
+   16,
+   84,
+   54
+  ],
+  "value": null,
+  "index": null,
+  "steps": [
+   {
+    "pointers": {
+     "curr": 0,
+     "head": 0
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 10,
+      "next": 1,
+      "freed": false
+     },
+     {
+      "id": 1,
+      "value": 35,
+      "next": 2,
+      "freed": false
+     },
+     {
+      "id": 2,
+      "value": 16,
+      "next": 3,
+      "freed": false
+     },
+     {
+      "id": 3,
+      "value": 84,
+      "next": 4,
+      "freed": false
+     },
+     {
+      "id": 4,
+      "value": 54,
+      "next": null,
+      "freed": false
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": null,
+     "head": 0,
+     "temp": null
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 10,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 35,
+      "next": 2,
+      "freed": true
+     },
+     {
+      "id": 2,
+      "value": 16,
+      "next": 3,
+      "freed": true
+     },
+     {
+      "id": 3,
+      "value": 84,
+      "next": 4,
+      "freed": true
+     },
+     {
+      "id": 4,
+      "value": 54,
+      "next": null,
+      "freed": true
+     }
+    ]
+   },
+   {
+    "pointers": {
+     "curr": null,
+     "head": null,
+     "temp": null
+    },
+    "nodes": [
+     {
+      "id": 0,
+      "value": 10,
+      "next": 1,
+      "freed": true
+     },
+     {
+      "id": 1,
+      "value": 35,
+      "next": 2,
+      "freed": true
+     },
+     {
+      "id": 2,
+      "value": 16,
+      "next": 3,
+      "freed": true
+     },
+     {
+      "id": 3,
+      "value": 84,
+      "next": 4,
+      "freed": true
+     },
+     {
+      "id": 4,
+      "value": 54,
+      "next": null,
+      "freed": true
+     }
+    ]
+   }
+  ]
+ }
+]

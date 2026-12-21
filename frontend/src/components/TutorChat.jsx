@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { streamTutorChat, emotionApi, tutorApi } from "../services/api";
 import { useEmotion } from "../contexts/EmotionContext";
+import { buildGreeting, openingKey, openingMessage, OPENING_PREFIX } from "../services/tutorOpener";
 
 /**
  * Floating Socratic tutor chat panel.
@@ -12,65 +13,16 @@ import { useEmotion } from "../contexts/EmotionContext";
  *   correctAnswer  – string[] of correct code lines (never shown to student)
  *   errorCount     – how many wrong attempts so far
  *   onClose        – callback to hide the panel
- */
-/**
- * Opening message, built client-side with no AI call.
  *
- * Professor feedback: opening with "which blank are you unsure about?" wastes the
- * one thing we already know — the board tells us exactly which step they're on.
- * So the greeting names the step, shows the line, and states what that step is
- * FOR. The purpose text comes from the question's `step_hints`, which are written
- * as Socratic prompts rather than answer statements, so this stays inside the
- * no-leak rule even while the exercise is open.
- *
- * In reviewing mode the exercise is done, so "where are you stuck?" is the wrong
- * question to open with.
+ * Opening the chat while solving asks the MODEL for the first message
+ * (services/tutorOpener.js openingMessage → the server's [OPENING TURN]): it
+ * explains first and then asks one question, instead of a fixed question that
+ * bounced the student's problem back to them (professor, 2026-12-20). Reopening
+ * on the same board situation (`openedFor` === openingKey(boardFocus)) just
+ * shows the conversation; a new situation gets a new opening turn. The fixed
+ * buildGreeting is only the fallback when the model can't be reached, and the
+ * reviewing greeting (the analysis card's question is already in the box).
  */
-function buildGreeting({ phase, questionTitle, questionType, boardFocus: f }) {
-  if (phase === "reviewing") {
-    return `Nice work finishing "${questionTitle}". Ask me anything about it — why a step goes where it does, or what happens in an edge case.`;
-  }
-
-  // A wrong pick already prints the step hint under the line on the board.
-  // Repeating it verbatim here reads like a broken record, so when they've just
-  // missed, open on what they tried instead.
-  const closer = (hint, fallback) =>
-    hint ? (hint.trim().endsWith("?") ? hint : `${hint}\n\n${fallback}`) : fallback;
-
-  if (f?.kind === "blank") {
-    const parts = [];
-    if (f.solved > 0) {
-      parts.push(f.solved === 1
-        ? "Nice — the first blank is filled in correctly."
-        : `Nice — the first ${f.solved} blanks are filled in correctly.`);
-    }
-    parts.push(`You're on step ${f.stepNo} of ${f.total}:\n\n    ${f.line}`);
-    parts.push(f.lastWrong
-      ? `You tried '${f.lastWrong}' there. Tell me what you expected that to do, and we'll start from what actually happens.`
-      : closer(f.hint, "What are you thinking for this blank?"));
-    return parts.join("\n\n");
-  }
-
-  if (f?.kind === "fix") {
-    return [
-      `You've found the buggy line — step ${f.stepNo} of ${f.total}:\n\n    ${f.line}`,
-      f.lastWrong
-        ? `The fix you tried, '${f.lastWrong}', isn't the one. What did you expect that version to change?`
-        : closer(f.hint, "What would you change it to?"),
-    ].join("\n\n");
-  }
-
-  if (f?.kind === "hunting" && f.lastWrong) {
-    return `Step ${f.lastWrong} turned out to be fine. Instead of checking line by line — walk a small list through the code in your head, and tell me the first moment the picture stops matching what you expect.`;
-  }
-
-  return {
-    fill_blank: `Hi! I'm your tutor for "${questionTitle}". Which blank are you unsure about — and what do you think belongs there?`,
-    find_bug:   `Hi! I'm your tutor for "${questionTitle}". Which line looks suspicious to you so far?`,
-    ordering:   `Hi! I'm your tutor for "${questionTitle}". Which step are you stuck on — or tell me the order you're considering?`,
-  }[questionType] ?? `Hi! I'm your tutor for "${questionTitle}". Which step are you stuck on?`;
-}
-
 export default function TutorChat({
   sessionId,
   questionTitle,
@@ -82,21 +34,25 @@ export default function TutorChat({
   errorDiagnosis = null,
   boardNote = null,      // one-line "where the student is right now" from the board
   boardFocus = null,     // structured form of the same — anchors the opening message
+  answerRun = null,      // their wrong answer as code + their board: the server runs it for the tutor
   initialMessages = null,
   initialInput = null,   // pre-typed question (e.g. the analysis card's "Consider")
   phase = "solving",     // "reviewing" once the answer is on screen — lets the tutor explain it
   finalHint = false,     // scaffold level 4: the tutor may state the answer for the current step
   finalHintStep = null,  // {stepNo, answer} the FinalHintCard shows — the server guard allows exactly this
   questionId = null,     // q.id — joins tutor telemetry to the question attempt
+  openedFor = null,      // openingKey of the board situation the last opening turn was written for
+  onOpened = null,       // (key) => void — an opening turn for this situation is now in the conversation
   onClose,
 }) {
   const { setEmotion } = useEmotion();
   const greeting = buildGreeting({ phase, questionTitle, questionType, boardFocus });
-  const [messages, setMessages] = useState(
-    initialMessages ?? [{ role: "assistant", content: greeting }]
-  );
+  const fallback = { role: "assistant", content: greeting, fixed: true };
+  const [messages, setMessages] = useState(initialMessages ?? []);
   const [input, setInput] = useState(initialInput ?? "");
-  const [streaming, setStreaming] = useState(false);
+  // an opening turn may follow the history restore: show the typing dots meanwhile
+  const mayOpen = phase === "solving" && !initialInput && !!sessionId;
+  const [streaming, setStreaming] = useState(mayOpen);
   const [streamingText, setStreamingText] = useState("");
   const bottomRef = useRef(null);
   const cancelRef = useRef(null);
@@ -104,33 +60,33 @@ export default function TutorChat({
   const accumulatedRef = useRef("");
 
   useEffect(() => {
-    inputRef.current?.focus();
-    // Restore persisted conversation for this question (memory survives close/reopen)
-    if (sessionId && questionTitle) {
-      tutorApi.getHistory(sessionId, questionTitle)
-        .then((h) => {
-          if (h.messages?.length) setMessages(h.messages);
-        })
-        .catch((e) => console.warn("[tutor history restore failed]", e));
-    }
-    // Cancel any in-flight stream when the component unmounts
-    return () => cancelRef.current?.();
-  }, []);
-
-  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, streamingText]);
 
   function sendMessage(text) {
     if (!text.trim() || streaming) return;
-    const userMsg = { role: "user", content: text.trim() };
-    const updated = [...messages, userMsg];
+    exchange(messages, text.trim());
+  }
+
+  /**
+   * One turn. `opening` (an openingKey) = the game's opening turn: the student
+   * typed nothing, so nothing of theirs is shown or put back, no emotion is read
+   * from it, and if the model can't be reached the fixed greeting stands in.
+   */
+  function exchange(history, text, { opening = null } = {}) {
+    const updated = [...history, { role: "user", content: text }];
     setMessages(updated);
-    setInput("");
+    if (!opening) setInput("");
     setStreaming(true);
     setStreamingText("");
     accumulatedRef.current = "";
     let noticed = false;
+    const fail = () => {
+      // the opening turn never reached the tutor: show the fixed greeting instead
+      setMessages(history.length ? history : [fallback]);
+      setStreamingText("");
+      setStreaming(false);
+    };
 
     cancelRef.current = streamTutorChat(
       {
@@ -142,12 +98,16 @@ export default function TutorChat({
         your_answer:     yourAnswer,
         board_note:      boardNote,
         board_phase:     boardFocus?.kind ?? null,
+        answer_run:      answerRun,
         correct_answer:  correctAnswer,
         error_count:     errorCount,
         // legacy fallback (the DB history is authoritative); the server keeps the last 40 anyway
-        messages:        messages.filter(m => m.role !== "notice").slice(-40),
-        user_message:    text.trim(),
-        error_diagnosis: messages.length === 0 ? errorDiagnosis : null,
+        messages:        history.filter(m => m.role !== "notice" && !m.fixed).slice(-40),
+        // The fixed fallback greeting is built here and never stored, so the tutor
+        // would not know what the student is replying to: send it with the first message.
+        opener:          history.length === 1 && history[0].fixed ? history[0].content : null,
+        user_message:    text,
+        error_diagnosis: history.length === 0 ? errorDiagnosis : null,
         phase,
         final_hint:      finalHint,
         final_hint_step: finalHint && finalHintStep
@@ -163,6 +123,7 @@ export default function TutorChat({
         accumulatedRef.current = "";
         if (noticed || !finalText) {
           // a notice or an error ended the turn: there is no tutor reply to add
+          if (opening && !noticed) { fail(); return; }
           setStreamingText("");
           setStreaming(false);
           return;
@@ -171,17 +132,20 @@ export default function TutorChat({
           const next = [...m, { role: "assistant", content: finalText }];
           // Infer emotion from chat text after each exchange (LLM, async).
           // question_title makes the backend read the persisted conversation.
-          if (sessionId) {
+          // Not after an opening turn: the student has said nothing yet.
+          if (sessionId && !opening) {
             emotionApi.inferChat(sessionId, next, questionTitle)
               .then(res => setEmotion(res.emotion, 'chat'))   // 'chat': never moves the final hint
               .catch(e => console.warn('[inferChat failed]', e));
           }
           return next;
         });
+        if (opening) onOpened?.(opening);
         setStreamingText("");
         setStreaming(false);
       },
       (err) => {
+        if (opening) { fail(); return; }
         setMessages((m) => [
           ...m,
           { role: "assistant", content: `⚠️ Tutor unavailable: ${err}` },
@@ -193,11 +157,39 @@ export default function TutorChat({
         // e.g. rate limited: the message never reached the tutor (not stored), so
         // take it back out of the chat and put it in the box to send again later
         noticed = true;
+        if (opening) { fail(); return; }
         setMessages((m) => [...m.slice(0, -1), { role: "notice", content: notice }]);
-        setInput(text.trim());
+        setInput(text);
       }
     );
   }
+
+  // Once per open of the panel (it mounts when opened): restore the conversation,
+  // then open with a model turn if this board situation has none yet.
+  useEffect(() => {
+    inputRef.current?.focus();
+    let alive = true;
+    // Restore the persisted conversation for this question (memory survives close/reopen)
+    const restore = sessionId && questionTitle
+      ? tutorApi.getHistory(sessionId, questionTitle)
+          .then((h) => h.messages ?? [])
+          .catch((e) => { console.warn("[tutor history restore failed]", e); return []; })
+      : Promise.resolve([]);
+    restore.then((restored) => {
+      if (!alive) return;
+      const history = restored.length ? restored : (initialMessages ?? []);
+      if (restored.length) setMessages(restored);
+      const key = openingKey(boardFocus);
+      if (mayOpen && (history.length === 0 || key !== openedFor)) {
+        exchange(history, openingMessage(boardFocus), { opening: key });
+        return;
+      }
+      setStreaming(false);
+      if (history.length === 0) setMessages([fallback]);
+    });
+    // Cancel any in-flight stream when the component unmounts
+    return () => { alive = false; cancelRef.current?.(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -230,7 +222,7 @@ export default function TutorChat({
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 min-h-0">
         {messages
-          .filter(m => !(m.role === "user" && m.content.startsWith("[PROACTIVE_INIT]")))
+          .filter(m => !(m.role === "user" && m.content.startsWith(OPENING_PREFIX)))
           .map((msg, i) => (
             <Bubble key={i} role={msg.role} content={msg.content} />
           ))}
