@@ -567,7 +567,10 @@ def tutor_evidence(db: Session, user_id: str, question_id: str | None, operation
 
 
 def tutor_note(items: list[dict]) -> str:
-    """[MISCONCEPTION EVIDENCE] — the block a treated student's tutor gets on every turn."""
+    """[MISCONCEPTION EVIDENCE] — the block a treated student's tutor gets on every turn:
+    the belief behind a pick and how often it came back. Not what the pick did on
+    their board: since 2026-12-20 every student's tutor gets that ([WHAT THEIR
+    ANSWER DOES], answer_run.py), so the arms differ only by the diagnosis."""
     if not items:
         return ""
     lines = []
@@ -579,8 +582,7 @@ def tutor_note(items: list[dict]) -> str:
         if it["where"] == "this_question":
             what = ("their step order" if it.get("option") is None else
                     f"their choice `{it['option']}`" + (f" on line {it['line'] + 1}" if it.get("line") is not None else ""))
-            ran = f" When run on their board: {it['consequence']}." if it.get("consequence") else ""
-            lines.append(f"- On THIS question, {what} fits this belief: \"{m.belief}\"{ran}{again}")
+            lines.append(f"- On THIS question, {what} fits this belief: \"{m.belief}\"{again}")
         else:
             lines.append(f"- On {it['earlier_questions']} earlier question(s) ({ops}) their choices fit this "
                          f"belief: \"{m.belief}\" It applies to this exercise too.")

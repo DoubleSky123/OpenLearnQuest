@@ -17,13 +17,14 @@ import re
 
 from .anthropic_client import get_client
 from . import anthropic_client
+from .tutor_telemetry import PROACTIVE_PREFIX
 
 _client = get_client("interactive")
 
 # Model is server config, never client input. TUTOR_VERSION / ARM are stamped on
 # every tutor_turns row, so bump the version whenever tutor behaviour changes.
 TUTOR_MODEL = anthropic_client.MODEL   # Claude Haiku 5.5 since 2026-10-27
-TUTOR_VERSION = "2026-11-18.2"   # reviewing / final hint bound to a game-master attempt of this question (was: any attempt row); .1: [MISCONCEPTION EVIDENCE] every turn
+TUTOR_VERSION = "2026-12-20.2"   # P0: no answer key while solving (open blank != error, bug line hidden while hunting); answer run stops at the next open blank; recursive faults named on their top-level step
 ARM = "A0"
 
 # Design note: keep these prompts SHORT and principled — "a simple Socratic
@@ -36,7 +37,7 @@ _TUTOR_ROLE = """You are a friendly Socratic tutor helping a student learn linke
 
 Talk like a person, not a script. Guide with questions when guiding helps, explain plainly when explaining helps, and let the conversation go where the student takes it. If they get curious about something next to the topic, follow them there — a tangent they care about teaches more than a question they don't. Nothing here is a template; you are having a conversation.
 
-Write for a beginner: short sentences, everyday words, one idea at a time. Assume they do not know terms like dangling pointer or dereference yet, and say what such a word means if you use it. Keep replies chat-sized, and skip bullet lists and headings. When they ask you to explain something, actually explain it, at whatever length that takes.
+Write for a beginner: short sentences, everyday words, one idea at a time. Assume they do not know terms like dangling pointer or dereference yet, and say what such a word means if you use it. Start from where they are in this exercise (the context says which step, line or pick), not from what a linked list is. When you ask a question, ask one and let them answer it before the next. If they are stuck or ask for more help, make the next step smaller and more concrete, such as one line run on the small list on their board, rather than saying more at once. Keep replies chat-sized, and skip bullet lists and headings. When they ask you to explain something, actually explain it, at whatever length that takes.
 
 When the student makes a claim or a guess, give them your honest read on it BEFORE you explain anything. A student who has just been told "walk through it with me" still does not know whether they were right, and that is the single thing they most wanted to know. Say it in your own words, however you like — but say it up front, not buried at the end.
 
@@ -56,7 +57,7 @@ The student is partway through an exercise they have not solved yet, and the goa
 
 Everything else is fair game. How linked lists work, why pointer order matters, what breaks and why, what happens on an empty list — explain any of it as fully as they need. Confirming something the student worked out for themselves is fine too, even when they have essentially reached the answer. The line is between teaching the idea and dictating the edit.
 
-The context points out the step, blank, or line that is actually wrong — that is usually the most useful thing to aim at, and the context also tells you what to call it on this exercise type."""
+Use the current board state. Unfilled slots and partial orders are work in progress. Keep a variable pointing at a node, a path to it from head, and whether it has been freed separate. A program can finish and leave a cycle in its result."""
 
 _REVIEWING_PROMPT = f"""{_TUTOR_ROLE}
 
@@ -271,12 +272,142 @@ def analyze_error(your_answer: list[str], correct_answer: list[str]) -> str:
     return summary + "\nStep breakdown:\n" + "\n".join(lines)
 
 
+def analyze_bug(shown: list[str], correct: list[str]) -> str:
+    """find_bug: the student did not write this code, so "student put X" is the
+    wrong frame. Names the wrong line and its fix, for judging their guesses."""
+    diffs = [i for i, (a, b) in enumerate(zip(shown, correct)) if a != b]
+    if not diffs or len(shown) != len(correct):
+        return "The buggy line is not known here (no reference was provided)."
+    i = diffs[0]
+    return f"The bug is in step {i + 1}: the code shows '{shown[i]}', the correct line is '{correct[i]}'."
+
+
+def active_blank(lines: list[str]) -> int | None:
+    return next((i for i, s in enumerate(lines) if "___" in s), None)
+
+
+def exercise_kind(question_type: str | None, board_phase: str | None, lines: list[str]) -> str:
+    """Older clients can omit the question type. Never grade a blank as a block."""
+    if question_type == "find_bug" or board_phase in ("hunting", "fix"):
+        return "find_bug"
+    if question_type == "fill_blank" or board_phase == "blank" or active_blank(lines) is not None:
+        return "fill_blank"
+    return "ordering"
+
+
+def _analysis(qt: str, shown: list[str], reference: list[str], board_phase: str | None,
+              phase: str | None, final_hint: bool, diagnosis: dict | None) -> str:
+    """Same disclosure policy on first turn and refresh. Send no answer key
+    during solving. A final hint may expose only the current step."""
+    reviewing = phase == "reviewing"
+    if reviewing:
+        return f"{_SOLUTION_LABEL[qt]}: {' → '.join(reference) if reference else '(not provided)'}"
+
+    if qt == "fill_blank":
+        i = active_blank(shown)
+        if i is None:
+            return "No open blank is visible. Do not infer a wrong choice."
+        info = f"Step {i + 1} is the active blank. ___ is a placeholder."
+        if diagnosis and diagnosis.get("error_type") == "wrong_blank" and diagnosis.get("first_wrong_pos") == i:
+            info += f" {diagnosis['detail']}"
+        else:
+            info += " No rejected choice is recorded here unless explicitly stated in the board note."
+        if final_hint and i < len(reference):
+            info += f" This step's answer: {reference[i]}"
+        return info
+
+    if qt == "find_bug":
+        if _hunting(qt, board_phase, phase, final_hint):
+            return _HUNTING_NOTE
+        i = next((i for i, (s, r) in enumerate(zip(shown, reference)) if s != r), None)
+        if i is None:
+            return "The bug location is unavailable."
+        if board_phase != "fix":
+            return f"The final hint identifies step {i + 1}. Leave its fix to the student."
+        if final_hint:
+            return analyze_bug(shown, reference)
+        return f"The student identified step {i + 1}. The code on the board is the question, not their fix."
+
+    if not reference:
+        return "There is no reference order, so do not infer an error."
+    i = next((i for i, r in enumerate(reference) if i >= len(shown) or shown[i] != r), None)
+    if final_hint and i is not None:
+        return f"This step's answer: step {i + 1}, {reference[i]}"
+    if len(shown) != len(reference):
+        return f"Work in progress: {len(shown)} of {len(reference)} steps placed. No submitted order to diagnose."
+    if i is None:
+        return "This order is accepted."
+    return f"First difference from a valid order at step {i + 1}: '{shown[i]}'. Check its prerequisites."
+
+
+# find_bug while hunting: unlike a blank or a misplaced step, the wrong line is
+# not something to aim the student at; it IS the answer (2026-12-06 review: the
+# tutor's first reply walked them straight to the loop line).
+_HUNTING_NOTE = (
+    "[FINDING THE LINE] Finding the wrong line IS this exercise. If the board ruled out their "
+    "guess, acknowledge that. Don't name the bug or its fix, don't point them toward any line, and "
+    "don't say what each line is supposed to do (that shows which one doesn't). Help them run the "
+    "code by hand on the list on their board, one line at a time from the top, until they see "
+    "where it goes wrong."
+)
+
+
+def _hunting(question_type: str | None, board_phase: str | None, phase: str | None, final_hint: bool) -> bool:
+    return (question_type == "find_bug" and board_phase != "fix"
+            and phase != "reviewing" and not final_hint)
+
+
+# Opening the chat, and the second-mistake push, are turns the GAME starts
+# ([PROACTIVE_INIT] + what happened, from frontend services/tutorOpener.js). The
+# student typed nothing. 2026-12-20, professor: a fixed opener that met "I'm
+# stuck" with "what are you thinking?" / "what did you expect?" left the student
+# more frustrated; a teacher explains first, then asks. A model-written opening
+# can explain THIS student's pick on THIS board.
+_OPENING_NOTE = (
+    "[OPENING TURN] The student has typed nothing yet: the game started this turn because they "
+    "opened the chat or are stuck (the last line says which). Either way they want help, so help "
+    "first; do not open by asking what they think, what they expected, or what they need. Start "
+    "from where they are (above). If their last answer was wrong, start there: explain what the "
+    "value, line or order they chose actually does when it runs on the list on their board, so "
+    "they can see why it is not right. If they have not answered yet, explain what this part of "
+    "the code has to achieve on that list and what makes that tricky, not the steps or lines "
+    "that achieve it (that is the answer). Give one short, verifiable observation, then ONE "
+    "question about the next change to a pointer or link. Leave later consequences for later."
+)
+_OPENING_LIMIT = ("Explain the idea and what their answer does, never which value, line or order "
+                  "is the right one.")
+_OPENING_LIMIT_FINAL_HINT = ("The answer for the step they are on may be stated, as the final hint "
+                             "allows; the steps after it stay theirs.")
+
+
+def is_opening(user_message: str) -> bool:
+    return user_message.startswith(PROACTIVE_PREFIX)
+
+
+def _opening_turn(user_message: str, final_hint: bool) -> str:
+    said = user_message[len(PROACTIVE_PREFIX):].strip()
+    limit = _OPENING_LIMIT_FINAL_HINT if final_hint else _OPENING_LIMIT
+    return f"{_OPENING_NOTE} {limit}\n\nThe game says (the student typed nothing): {said}"
+
+
 # ── Context block builder ─────────────────────────────────────────────────────
 
-def format_student_history(past_mistakes: list, mastery: object | None, operation: str) -> str:
+def _unique_answers(mistakes: list) -> list[str]:
+    seen: list[str] = []
+    for m in mistakes:
+        key = " → ".join(m.your_answer)
+        if key not in seen:
+            seen.append(key)
+    return seen
+
+
+def format_student_history(past_mistakes: list, mastery: object | None, operation: str,
+                           current_mistakes: list = ()) -> str:
     """
     Format past mistakes and mastery data into a plain-English block for context injection.
-    `past_mistakes` is a list of Mistake ORM objects (newest first, max 5).
+    `past_mistakes` are Mistake rows of EARLIER questions (newest first, max 5);
+    `current_mistakes` are this question's own wrong picks, listed apart: mixed in
+    with the mistake book, one wrong pick read as "you've picked that before".
     """
     parts = []
 
@@ -290,16 +421,16 @@ def format_student_history(past_mistakes: list, mastery: object | None, operatio
     elif mastery:
         parts.append(f"Past performance on {operation}: first attempt ever")
 
+    current = [m for m in current_mistakes if m.your_answer]
+    if current:
+        parts.append("Wrong answers on THIS question so far (this attempt, not a habit from before):")
+        parts.extend(f"  - {key}" for key in _unique_answers(current))
+
     # Only show mistakes that have actual answer content
     meaningful = [m for m in past_mistakes if m.your_answer]
     if meaningful:
-        parts.append(f"Recurring wrong answers (from mistake book, most recent first):")
-        seen: set[str] = set()
-        for m in meaningful:
-            key = " → ".join(m.your_answer)
-            if key not in seen:
-                seen.add(key)
-                parts.append(f"  - {key}")
+        parts.append("Wrong answers on EARLIER questions of this operation (mistake book, most recent first):")
+        parts.extend(f"  - {key}" for key in _unique_answers(meaningful))
         if len(past_mistakes) > len(meaningful):
             parts.append(f"  (+ {len(past_mistakes) - len(meaningful)} attempts with no answer recorded)")
 
@@ -318,7 +449,7 @@ _VOCAB = {
     "find_bug":   "Refer to 'the line' or 'this step' — do NOT say 'assembly' or 'the order you placed'.",
     "ordering":   "Refer to 'the step' and 'the order you placed them in'.",
 }
-_ATTEMPT_LABEL  = {"fill_blank": "Student's current attempt", "find_bug": "Student's current attempt", "ordering": "Student assembled"}
+_ATTEMPT_LABEL  = {"fill_blank": "Visible code (___ marks open blanks)", "find_bug": "Code on the board (one line is wrong)", "ordering": "Student assembled"}
 _SOLUTION_LABEL = {"fill_blank": "Reference tokens",          "find_bug": "Reference solution",         "ordering": "Correct order"}
 
 
@@ -352,36 +483,25 @@ def build_context_block(
     phase: str | None = None,
     final_hint: bool = False,
     misconception_note: str = "",
+    opener: str | None = None,
+    board_phase: str | None = None,
+    answer_run: str = "",
 ) -> str:
-    """Injects question context + error analysis + cross-session history into the first user message."""
-    error_analysis = analyze_error(your_answer, correct_answer)
-    qt = question_type if question_type in _ACTIVITY else "ordering"
+    """Injects question context + error analysis + cross-session history into the first user message.
+    `opener` is the chat's opening message (written by the game, never stored):
+    without it the tutor did not know what question the student was answering.
+    `answer_run` ([WHAT THEIR ANSWER DOES], answer_run.describe): their wrong
+    answer run as code on their board, so what the tutor says about it is true."""
+    qt = exercise_kind(question_type, board_phase, your_answer)
+    error_analysis = _analysis(qt, your_answer, correct_answer, board_phase, phase, final_hint, error_diagnosis)
     board_block = f"\nWhere the student is RIGHT NOW: {board_note}" if board_note else ""
+    if answer_run and (qt != "find_bug" or board_phase == "fix"):
+        board_block += f"\n{answer_run}"
+    opener_block = (
+        f"\n[OPENING MESSAGE] The chat opened with this message, shown to the student as yours "
+        f"(the game wrote it): \"{opener}\" The student's message below replies to it."
+    ) if opener else ""
     reviewing = phase == "reviewing"
-
-    diagnosis_block = ""
-    if error_diagnosis and error_diagnosis.get("error_type") not in (None, "correct"):
-        et     = error_diagnosis.get("error_type", "")
-        ec     = error_diagnosis.get("error_concept", "")
-        step   = error_diagnosis.get("misplaced_step", "")
-        detail = error_diagnosis.get("detail", "")
-        conf   = error_diagnosis.get("confidence", "")
-        # The narrowing instruction is what made the tutor answer a follow-up
-        # question with "let's focus on..." — it only belongs mid-attempt.
-        focus_line = (
-            f"[NOTE] Background only — the exercise is over. Answer whatever the student asks; "
-            f"bring up '{ec}' only if it is relevant to them."
-            if reviewing else
-            f"[NOTE] '{ec}' is where they are actually stuck, so it is usually the most useful "
-            f"thing to aim at. Don't just tell them '{step}' is the wrong one."
-        )
-        diagnosis_block = f"""
-[ERROR DIAGNOSIS — deterministic analysis, high reliability]
-error_type:    {et}
-error_concept: {ec}
-detail:        {detail}
-confidence:    {conf}
-{focus_line}"""
 
     history_block = ""
     if student_history:
@@ -401,26 +521,21 @@ confidence:    {conf}
             "no longer a secret: use it freely to explain. They are most likely following "
             "up on the 'Consider' question from the analysis card, so answer that question."
         )
-        solution_note = ""
     elif final_hint:
         phase_block = f"\n{_FINAL_HINT_NOTE}"
-        solution_note = " (the answer for their CURRENT step may be stated; later steps stay theirs)"
     else:
         phase_block = f"\n{_SOLVING_NOTE}"
-        solution_note = " (DO NOT reveal — use it to judge their claims)"
 
     return f"""[TUTOR CONTEXT — background for you, never quote verbatim to the student]
 Operation: {question_title} ({operation}){phase_block}
 Exercise: This is {_ACTIVITY[qt]}.
 {_ATTEMPT_LABEL[qt]}: {' → '.join(your_answer) if your_answer else '(nothing yet)'}
-{_SOLUTION_LABEL[qt]}{solution_note}: {' → '.join(correct_answer) if correct_answer else '(not provided)'}
-Mistakes so far this session: {error_count}{board_block}
+Mistakes so far on this question: {error_count}{board_block}{opener_block}
 {history_block}
-Error analysis:
-{error_analysis}{diagnosis_block}{evidence_block}
+Current task:
+{error_analysis}{evidence_block}
 [VOCABULARY] {_VOCAB[qt]}
-[JUDGING] Judge claims at this exercise's level: a node nothing points to counts as \
-"lost" — don't correct that to "still in memory". If they got it right, say so.
+[JUDGING] A separate node can still have a pointer such as newNode or temp. Check the pointer labels before saying a node is lost. Only an executed free releases it.
 [END CONTEXT]"""
 
 
@@ -441,37 +556,47 @@ def build_api_messages(
     phase: str | None = None,
     final_hint: bool = False,
     misconception_note: str = "",
+    opener: str | None = None,
+    board_phase: str | None = None,
+    answer_run: str = "",
 ) -> list[dict]:
     """Build the messages list for the Claude API call. `misconception_note`
-    ([MISCONCEPTION EVIDENCE], tutor channel only) goes in the first-turn context
-    AND every refresh: the first-turn block is forgotten by turn 3, and a pick
-    made mid-chat only reaches the tutor through the refresh."""
+    ([MISCONCEPTION EVIDENCE], tutor channel only) and `answer_run` ([WHAT THEIR
+    ANSWER DOES], every student) go in the first-turn context AND every refresh:
+    the first-turn block is forgotten by turn 3, and a pick made mid-chat only
+    reaches the tutor through the refresh."""
     api_messages: list[dict] = []
+    opening = is_opening(user_message)
+    said = (_opening_turn(user_message, final_hint and phase != "reviewing") if opening
+            else f"Student says: {user_message}")
 
     if not messages:
         context_block = build_context_block(
             question_title, operation, your_answer, correct_answer,
             error_count, error_diagnosis, student_history, question_type, board_note,
-            phase, final_hint, misconception_note,
+            phase, final_hint, misconception_note, opener, board_phase, answer_run,
         )
         api_messages.append({
             "role": "user",
-            "content": f"{context_block}\n\nStudent says: {user_message}",
+            "content": f"{context_block}\n\n{said}",
         })
     else:
         for msg in messages:
             api_messages.append({"role": msg["role"], "content": msg["content"]})
-        fresh_analysis = analyze_error(your_answer, correct_answer)
+        qt = exercise_kind(question_type, board_phase, your_answer)
+        fresh_analysis = _analysis(qt, your_answer, correct_answer, board_phase, phase, final_hint, error_diagnosis)
         # keep the escalation policy visible on EVERY turn — the first-turn note
         # alone gets forgotten by turn 3
         questions_asked = sum(1 for m in messages if m.get("role") == "assistant")
         video_shared = any("youtube.com" in m.get("content", "") for m in messages if m.get("role") == "assistant")
-        if video_shared or phase == "reviewing" or questions_asked < 2:
+        if video_shared or phase == "reviewing" or questions_asked < 2 or opening:
             # reviewing: the student is discussing a finished exercise, so counting
             # "questions asked" and pushing a video is beside the point.
             # < 2 replies: enforced HERE rather than in the prompt. With the nudge on
             # from the first follow-up, a student who only said "I don't get it" to
             # the opener got a bare video before any explanation.
+            # opening: a new situation on the board (reopened after a new pick)
+            # gets an explanation of it first, not a video.
             tool_note = ""
         else:
             # Tool use is the one place that needs an imperative: models reliably
@@ -484,6 +609,8 @@ def build_api_messages(
                 "plus the video, not a third paragraph. If they are making progress, skip the video."
             )
         board_line = f"\nWhere the student is RIGHT NOW: {board_note}" if board_note else ""
+        if answer_run and (qt != "find_bug" or board_phase == "fix"):
+            board_line += f"\n{answer_run}"
         # before the video nudge and the phase note: those two stay last (measured, below)
         evidence_line = f"\n{misconception_note}" if misconception_note else ""
         phase_line = "" if phase == "reviewing" else f"\n{_FINAL_HINT_NOTE if final_hint else _SOLVING_NOTE}"
@@ -491,10 +618,10 @@ def build_api_messages(
         # student got the video 3/6 times, with it after 6/6 (tutor_sim third_turn_video).
         context_refresh = (
             f"[Context refresh — errors: {error_count}, "
-            f"current attempt: {' → '.join(your_answer) if your_answer else 'nothing'}{board_line}\n"
-            f"Updated error analysis:\n{fresh_analysis}{evidence_line}{tool_note}{phase_line}]\n"
+            f"{_ATTEMPT_LABEL[qt]}: {' → '.join(your_answer) if your_answer else 'nothing'}{board_line}\n"
+            f"Current task:\n{fresh_analysis}{evidence_line}{tool_note}{phase_line}]\n"
         )
-        api_messages.append({"role": "user", "content": context_refresh + user_message})
+        api_messages.append({"role": "user", "content": context_refresh + (said if opening else user_message)})
 
     return api_messages
 
@@ -532,6 +659,9 @@ def chat(
     phase: str | None = None,
     final_hint: bool = False,
     misconception_note: str = "",
+    opener: str | None = None,
+    board_phase: str | None = None,
+    answer_run: str = "",
 ) -> str:
     """
     Send one turn to the tutor agent and return its reply.
@@ -542,7 +672,8 @@ def chat(
     api_messages = build_api_messages(
         question_title, operation, your_answer, correct_answer,
         error_count, messages, user_message, error_diagnosis, student_history,
-        question_type, board_note, phase, final_hint, misconception_note,
+        question_type, board_note, phase, final_hint, misconception_note, opener, board_phase,
+        answer_run,
     )
 
     _model = model or TUTOR_MODEL

@@ -293,6 +293,10 @@ class _Machine:
         self.depth = 0
         self.reached: set[int] = set()
         self.unbalanced = False
+        self.trace: list[dict] | None = None   # run(trace=True): the board after each step
+        self.frames: list[dict] | None = None  # opt-in, identity-preserving board replay
+        self.line = -1
+        self.hidden: set[str] = set()          # names left out of the trace (for-loop counters)
 
     # -- heap helpers
     def node(self, ref, what: str) -> _Node:
@@ -337,7 +341,24 @@ class _Machine:
         kind = s[0]
         if kind == "line":
             self.reached.add(s[1])
-            self.block(s[2], env)
+            if self.depth == 1:
+                self.line = s[1]
+            try:
+                self.block(s[2], env)
+            except RuntimeFault as e:
+                # the TOP-LEVEL step that was running: a fault deep inside a
+                # recursive call (sortList) belongs to the step that made the
+                # call. Naming the inner line ("step 3, the while loop, never
+                # stops") blamed a line the student did not write.
+                if self.depth > 1:
+                    e.nested = True
+                elif getattr(e, "line", None) is None:
+                    e.line = s[1]
+                raise
+            except _Return:
+                self.snapshot(s[1], env)
+                raise
+            self.snapshot(s[1], env)
         elif kind == "block":
             self.block(s[1], env)
         elif kind == "assign":
@@ -353,15 +374,17 @@ class _Machine:
         elif kind == "expr":
             self.eval(s[1], env)
         elif kind == "while":
-            while self.truthy(self.eval(s[1], env)):
+            while self.loop_test(s[1], env):
                 self.tick()
                 self.exec(s[2], env)
+                self.frame(env, "iteration")
         elif kind == "for":
             env[s[1]] = self.eval(s[2], env)
-            while self.truthy(self.eval(s[3], env)):
+            while self.loop_test(s[3], env):
                 self.tick()
                 self.exec(s[4], env)
                 env[s[1]] = env[s[1]] + 1
+                self.frame(env, "iteration")
         elif kind == "if":
             if self.truthy(self.eval(s[1], env)):
                 self.exec(s[2], env)
@@ -369,6 +392,92 @@ class _Machine:
                 self.exec(s[3], env)
         elif kind == "return":
             raise _Return(None if s[1] is None else self.eval(s[1], env))
+
+    def loop_test(self, expr, env):
+        result = self.truthy(self.eval(expr, env))
+        self.frame(env, "condition", result)
+        return result
+
+    def frame(self, env, kind, condition=None):
+        # Bound optional replay even for a looping student program. Keep
+        # unreachable nodes, distinct equal-valued nodes, and freed references.
+        if self.frames is None or self.depth != 1 or len(self.frames) >= 256:
+            return
+        self.frames.append({
+            "line": self.line, "kind": kind, "condition": condition,
+            "pointers": {k: v.id if v else None for k, v in env.items()
+                         if not k.startswith("__") and (isinstance(v, Ref) or v is None)},
+            "nodes": [{"id": i, "value": n.value, "next": n.next.id if n.next else None,
+                       "freed": n.freed} for i, n in self.heap.items()],
+        })
+
+    # -- the trace (what the tutor is told an answer does, answer_run.py)
+    def snapshot(self, line: int, env: dict) -> None:
+        """Top-level steps only: inside sortList's recursive calls the same lines
+        run again on smaller lists, which is not a step the student can see."""
+        self.frame(env, "step")
+        if self.trace is None or self.depth != 1:
+            return
+        pointers = [(k, self.show(v)) for k, v in env.items()
+                    if not k.startswith("__") and k != "index" and k not in self.hidden]
+        self.trace.append({"line": line, "pointers": pointers, "nodes": self.picture(env)})
+
+    def label(self, nid: int) -> str:
+        n = self.heap[nid]
+        return f"{n.value} (freed)" if n.freed else str(n.value)
+
+    def show(self, v) -> str:
+        if v is None:
+            return "NULL"
+        if isinstance(v, Ref):
+            return self.label(v.id)
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        return str(v)
+
+    def picture(self, env: dict) -> list[str]:
+        """Every node still in memory, as chains: `62 → 92 → NULL`, a loop as
+        `… → back to 92`, a chain running into one already shown as `→ (into 92)`.
+        A freed node is shown, marked, only while a pointer or a node still
+        leads to it (as in run(): its .next still holds what was last written)."""
+        held = [v.id for v in env.values() if isinstance(v, Ref)]
+        shown, todo = set(), [nid for nid, n in self.heap.items() if not n.freed] + held
+        while todo:
+            nid = todo.pop()
+            if nid not in shown:
+                shown.add(nid)
+                if self.heap[nid].next is not None:
+                    todo.append(self.heap[nid].next.id)
+        indeg = dict.fromkeys(shown, 0)
+        for nid in shown:
+            if self.heap[nid].next is not None:
+                indeg[self.heap[nid].next.id] += 1
+        order = list(dict.fromkeys(held + sorted(shown)))   # held by a pointer first (head's list leads)
+        printed: set[int] = set()
+        chains = []
+        for pass_ in (0, 1):   # chain starts first; then pure loops nothing leads into
+            for start in order:
+                if start in printed or (pass_ == 0 and indeg[start] > 0):
+                    continue
+                parts, here, cur, last = [], set(), start, None
+                while True:
+                    if cur in here:
+                        parts.append(loop_end(self.heap[last].value, self.heap[cur].value))
+                        break
+                    if cur in printed:
+                        parts.append(f"(into {self.label(cur)})")
+                        break
+                    here.add(cur)
+                    parts.append(self.label(cur))
+                    n = self.heap[cur]
+                    last = cur
+                    if n.next is None:
+                        parts.append("NULL")
+                        break
+                    cur = n.next.id
+                printed |= here
+                chains.append(" → ".join(parts))
+        return chains
 
     def truthy(self, v) -> bool:
         return v is not None and v is not False and v != 0
@@ -504,6 +613,11 @@ class RunResult:
     dangling: bool = False            # a freed node is still in the list
     reached: set[int] = field(default_factory=set)     # line indices that executed
     unbalanced: bool = False          # sortList split the list unevenly somewhere
+    line: int | None = None           # runtime_error: the 0-based top-level line that was running
+    nested: bool = False              # runtime_error: it happened inside a recursive call that line made
+    loops_to: int | None = None       # cyclic: the value of the node the walk comes back to
+    trace: list[dict] | None = None   # run(trace=True): after each top-level step, its pointers and nodes
+    freed_in_list: list[int] = field(default_factory=list)   # values of freed nodes the result still reaches
 
 
 def _build_list(heap: dict[int, _Node], values, cycle_to=None) -> Ref | None:
@@ -516,23 +630,33 @@ def _build_list(heap: dict[int, _Node], values, cycle_to=None) -> Ref | None:
     return Ref(ids[0]) if ids else None
 
 
-def _walk_list(heap, ref) -> tuple[list[int], bool, bool, set[int]]:
+def loop_end(last, to) -> str:
+    """The end of a chain that loops, spelled out: the model misread a bare
+    `62 → back to 62` as "62 points back at 92" (2026-12-20)."""
+    return f"back to {to} ({last} points to itself)" if last == to else f"back to {to} ({last} points back to {to})"
+
+
+def _walk_list(heap, ref) -> tuple[list[int], bool, bool, set[int], int | None]:
+    """values, cyclic, dangling, node ids seen, and (cyclic) the value it loops back to"""
     seen: set[int] = set()
     vals, dangling = [], False
     while ref is not None:
         if ref.id in seen:
-            return vals, True, dangling, seen
+            return vals, True, dangling, seen, heap[ref.id].value
         seen.add(ref.id)
         n = heap[ref.id]
         if n.freed:
             dangling = True
         vals.append(n.value)
         ref = n.next
-    return vals, False, dangling, seen
+    return vals, False, dangling, seen, None
 
 
-def run(operation: str, lines: list[str], inst: Instance) -> RunResult:
-    """Execute `lines` as the body of `operation` on `inst`."""
+def run(operation: str, lines: list[str], inst: Instance, trace: bool = False,
+        *, frames: list[dict] | None = None) -> RunResult:
+    """Execute `lines` as the body of `operation` on `inst`. trace: also record
+    the board after each step (answer_run, for the tutor). Pass an empty
+    frames list for heap IDs, top-level steps and individual loop events."""
     params, funcs = _signature(operation, inst)
     try:
         if len(lines) > MAX_LINES:
@@ -555,26 +679,32 @@ def run(operation: str, lines: list[str], inst: Instance) -> RunResult:
         env["index"] = env["__index"] = inst.index
 
     m = _Machine(heap, stmts, funcs)
+    m.frames = frames
+    if trace:
+        m.trace = []
+        _walk(stmts, lambda n: m.hidden.add(n[1]) if n[0] == "for" else None)
     try:
         returned = m.call(env)
     except RuntimeFault as e:
-        return RunResult("runtime_error", str(e))
+        return RunResult("runtime_error", str(e), line=getattr(e, "line", None),
+                         nested=getattr(e, "nested", False), trace=m.trace)
     except (TypeError, ValueError, ZeroDivisionError) as e:
         # a value of the wrong kind where arithmetic or a comparison needs a
         # number (a pointer as a for-counter, merging non-numbers): the program
         # is wrong, so it fails like one instead of crashing the caller
-        return RunResult("runtime_error", f"wrong kind of value ({type(e).__name__})")
+        return RunResult("runtime_error", f"wrong kind of value ({type(e).__name__})", trace=m.trace)
 
     if operation == "detectCycle":
-        return RunResult("ok", returned=returned, reached=m.reached)
+        return RunResult("ok", returned=returned, reached=m.reached, trace=m.trace)
     result_ref = returned if operation in ("mergeSortedLists", "sortList") else env.get("head")
     if result_ref is not None and not isinstance(result_ref, Ref):
-        return RunResult("ok", returned=returned, values=None, reached=m.reached)
-    vals, cyclic, dangling, reach = _walk_list(heap, result_ref)
+        return RunResult("ok", returned=returned, values=None, reached=m.reached, trace=m.trace)
+    vals, cyclic, dangling, reach, loops_to = _walk_list(heap, result_ref)
     leaked = [n.value for nid, n in heap.items() if n.original and not n.freed and nid not in reach]
     return RunResult("ok", returned=returned, values=vals, cyclic=cyclic,
                      leaked=leaked, dangling=dangling, reached=m.reached,
-                     unbalanced=m.unbalanced)
+                     unbalanced=m.unbalanced, loops_to=loops_to, trace=m.trace,
+                     freed_in_list=[heap[nid].value for nid in reach if heap[nid].freed])
 
 
 def _signature(operation: str, inst: Instance) -> tuple[set[str], dict[str, int]]:

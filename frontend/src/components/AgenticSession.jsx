@@ -4,6 +4,7 @@ import { executeLinkedListOperation } from '../services/linkedListOperations';
 import { executeDLLOperation } from '../services/doublyLinkedListOperations';
 import { validateAssembly } from '../services/validationLogic';
 import { selectOrderingHint } from '../services/stepHints';
+import { closestCorrectLines, openingKey, orderingState, stuckMessage, tutorReference } from '../services/tutorOpener';
 import { progressApi, gameMasterApi, emotionApi, streamTutorChat } from '../services/api';
 import { useEmotion } from '../contexts/EmotionContext';
 import { useScaffold } from '../hooks/useScaffold';
@@ -97,6 +98,7 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
   const [showLevelUp,      setShowLevelUp]      = useState(false);  // level-up choice popup (non-dismissing)
   const levelUpPromptedRef = useRef(false);                        // popup shown once per gap
   const proactiveTriggeredRef = useRef(false);
+  const tutorOpenKeyRef       = useRef(null);    // board situation the tutor last opened on (tutorOpener.openingKey)
   const animAutoOpenedRef     = useRef(false);   // animation auto-opened once this question
   const maxScaffoldRef        = useRef(0);       // highest scaffold level reached this question (telemetry)
 
@@ -128,11 +130,9 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
   // ── Support order on a question: 1st mistake → the animation opens, 2nd → the tutor ──
   // The animation comes first and the tutor never pops while it is open (and the
   // animation never pops over an open chat): one interrupts the other otherwise.
-  const PROACTIVE_INIT_BY_TYPE = {
-    fill_blank: "[PROACTIVE_INIT] The student is stuck on this fill-in-the-blank step. Without asking what they need help with, consider the blank they are on and ask one targeted Socratic question about the value that belongs there.",
-    find_bug:   "[PROACTIVE_INIT] The student is struggling to find the bug. Without asking what they need help with, consider the line they suspect and ask one targeted Socratic question about what that line does.",
-    ordering:   "[PROACTIVE_INIT] The student is struggling on this step. Without asking what they need help with, observe their current step assembly and ask one targeted Socratic question.",
-  };
+  // The push is an opening turn like opening the chat (the server's [OPENING TURN]:
+  // explain first, then one question), so opening the chat from its toast does not
+  // ask for a second one.
 
   useEffect(() => {
     // Socratic band (scaffold ≥2) AND a second mistake on THIS question: the first
@@ -143,13 +143,12 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
     proactiveTriggeredRef.current = true;
 
     const qType = q.question_type || 'ordering';
-    const proactiveInit = PROACTIVE_INIT_BY_TYPE[qType] || PROACTIVE_INIT_BY_TYPE.ordering;
+    const proactiveInit = stuckMessage(errorCountRef.current);
+    const pushedFor = openingKey(boardStateRef.current?.focus ?? null);
     const attemptNow = qType === 'ordering'
       ? assemblyToText(assemblyAreaRef.current ?? [], q.pseudocode, q.distractors)
       : (boardStateRef.current?.lines ?? []);
-    const correctAnswer = qType === 'ordering'
-      ? closestCorrectLines(q, attemptNow)
-      : (q.correctOrder ?? []).map(i => q.pseudocode[i]);
+    const correctAnswer = tutorReference(q, attemptNow);
     let accumulated = "";
     streamTutorChat(
       {
@@ -163,6 +162,7 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
           : (boardStateRef.current?.lines ?? []),
         board_note:      boardStateRef.current?.note ?? null,
         board_phase:     boardStateRef.current?.focus?.kind ?? null,
+        answer_run:      boardStateRef.current?.run ?? null,
         correct_answer:  correctAnswer,
         error_count:     errorCountRef.current,
         messages:        [],
@@ -175,6 +175,8 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
           { role: "user",      content: proactiveInit },
           { role: "assistant", content: accumulated },
         ];
+        if (!accumulated) return;   // an error or a rate-limit notice: no push this time
+        tutorOpenKeyRef.current = pushedFor;
         setProactiveMessage(accumulated);
         setProactiveHistory(history);
         setShowToast(true);
@@ -251,6 +253,7 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
     setProactiveHistory(null);
     setShowToast(false);
     proactiveTriggeredRef.current = false;
+    tutorOpenKeyRef.current = null;
     animAutoOpenedRef.current = false;
     maxScaffoldRef.current = 0;
     lastErrorRef.current    = false;
@@ -435,6 +438,20 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
       setErrorDetails(null);
     }
   }, [assemblyArea, opExecuted]); // eslint-disable-line
+
+  // The ordering board is two plain views (CodePool, AssemblyArea), so its tutor
+  // state is derived here; the other boards report theirs through onStateChange.
+  // Without it the tutor opened on the same generic line before and after a
+  // wrong order, and the tutor's note was empty.
+  useEffect(() => {
+    const q = qRef.current;
+    if (!q || (q.question_type && q.question_type !== 'ordering')) return;
+    const wrong = !!errorDetails;
+    setBoardState(orderingState(q, assemblyToText(assemblyArea, q.pseudocode, q.distractors), {
+      wrong,
+      check: wrong && orderingHint?.kind === 'step' ? q.pseudocode[orderingHint.lineIdx] : null,
+    }));
+  }, [question, assemblyArea, errorDetails, orderingHint]);
 
   // ── Goal check ────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -712,7 +729,7 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
                 )}
 
                 <div className="bg-gray-50 rounded-lg p-2.5 mb-2">
-                  <p className="text-gray-400 text-xs font-medium mb-1">Current state</p>
+                  <p className="text-gray-400 text-xs font-medium mb-1">{q.question_type === 'fill_blank' && !isCorrect ? 'Initial state' : 'Current state'}</p>
                   {q.isMerge ? (
                     <div className="space-y-2">
                       <div>
@@ -817,6 +834,7 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
               )}
               {q.question_type === 'fill_blank' && (
                 <FillBlankBoard
+                  key={q.id}
                   question={q}
                   onComplete={handleBoardComplete}
                   onError={handleBoardError}
@@ -867,17 +885,8 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
                   }
                   boardNote={boardState?.note ?? null}
                   boardFocus={boardState?.focus ?? null}
-                  correctAnswer={
-                    (!q.question_type || q.question_type === 'ordering')
-                      ? closestCorrectLines(q, assemblyToText(assemblyArea, q.pseudocode, q.distractors))
-                      : q.question_type === 'fill_blank'
-                        // fill_blank pseudocode arrives pre-blanked — restore answers
-                        ? q.pseudocode.map((line, i) => {
-                            const b = (q.blanks ?? []).find(x => x.line === i);
-                            return b ? line.replace('___', b.answer) : line;
-                          })
-                        : (q.correctOrder ?? []).map(i => q.pseudocode[i])
-                  }
+                  answerRun={boardState?.run ?? null}
+                  correctAnswer={tutorReference(q, assemblyToText(assemblyArea, q.pseudocode, q.distractors))}
                   errorCount={errorCount}
                   errorDiagnosis={null}
                   initialMessages={proactiveHistory}
@@ -886,6 +895,8 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
                   finalHint={!!finalHint}
                   finalHintStep={finalHint}
                   questionId={q.id ?? null}
+                  openedFor={tutorOpenKeyRef.current}
+                  onOpened={(key) => { tutorOpenKeyRef.current = key; }}
                   onClose={() => { setShowTutor(false); setTutorSeed(null); setTutorPhase('solving'); }}
                 />
               )}
@@ -970,22 +981,6 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
       )}
     </div>
   );
-}
-
-// Some operations accept multiple valid step orders (q.validOrders — e.g.
-// createNode before vs. after traversal). The tutor's error analysis compares
-// positionally, so give it the valid order CLOSEST to the student's attempt —
-// otherwise it confidently "corrects" a legal alternative (found by tutor-sim
-// sweep on insertAtPosition).
-function closestCorrectLines(q, attemptLines) {
-  const orders = (q.validOrders?.length ? q.validOrders : null) ?? (q.correctOrder ? [q.correctOrder] : []);
-  let best = null, bestScore = -1;
-  for (const ord of orders) {
-    const lines = ord.map(i => q.pseudocode[i]);
-    const score = lines.reduce((s, l, i) => s + ((attemptLines[i] ?? null) === l ? 1 : 0), 0);
-    if (score > bestScore) { bestScore = score; best = lines; }
-  }
-  return best ?? [];
 }
 
 // Human-readable task line — professor feedback: "Insert at Position" alone

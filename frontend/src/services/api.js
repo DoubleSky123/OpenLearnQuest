@@ -132,6 +132,20 @@ export const npcApi = {
   coach: (caseId) => request("POST", `/api/npc/case/${caseId}/coach`),
 };
 
+// The starting-point lab (/api/adaptive): a few diagram tasks, one suggested first
+// exercise, one trial. The server judges every answer and owns every step; each
+// move carries the revision it was made on and its own id (a resend changes nothing).
+const moveId = () => (globalThis.crypto?.randomUUID?.()
+  ?? 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
+export const adaptiveApi = {
+  status: () => request("GET", "/api/adaptive/status"),
+  current: () => request("GET", "/api/adaptive/current"),
+  // viewMs: how long the page the move was made on was open (research only, never trusted)
+  act: (revision, action, choice = null, viewMs = null) =>
+    request("POST", "/api/adaptive/act", { revision, event_id: moveId(), action, choice, view_ms: viewMs }),
+  consent: (agree) => request("POST", "/api/adaptive/consent", { agree }),   // a pilot's own consent form
+};
+
 // The classroom study (/api/study): consent, then the pre / post / delayed tests.
 // The server judges every answer; the client never learns which option is right.
 export const studyApi = {

@@ -30,10 +30,18 @@ def test_no_board_note_no_leftover_marker():
     assert "RIGHT NOW" not in msgs[0]["content"]
 
 
-def test_error_analysis_pinpoints_the_blank():
-    msgs = build_api_messages(**ARGS, messages=[])
-    # positional comparison of the reconstructed lines names the exact step
-    assert "First error at step 2" in msgs[0]["content"]
+def test_an_open_blank_is_the_current_task_not_an_error():
+    """The doc's P0 finding: comparing "___.next = NULL;" with the reference
+    called an untouched blank "the first error" (and the ordering analyzer
+    called it a wrong order). An open blank is work in progress, and while
+    solving the tutor gets no answer key: first turn and refresh alike."""
+    first = build_api_messages(**ARGS, messages=[])[0]["content"]
+    later = build_api_messages(**ARGS, messages=[{"role": "user", "content": "hi"},
+                                                 {"role": "assistant", "content": "Hello!"}])[-1]["content"]
+    for ctx in (first, later):
+        assert "Step 2 is the active blank" in ctx
+        assert "First error" not in ctx and "wrong_order" not in ctx
+        assert "newNode.next = NULL;" not in ctx       # the reference line is not sent while solving
 
 
 # ── video: nudge timing + the link itself are enforced in code ───────────────
@@ -126,3 +134,93 @@ def test_saying_i_dont_know_in_chat_never_unlocks_the_answer():
     msg = build_api_messages(**{**ARGS, "error_count": 2}, messages=stuck_chat, final_hint=allowed)[-1]["content"]
     assert not allowed
     assert "[FINAL HINT]" not in msg and "ON THE BOARD" in msg   # the tutor is told only board tries count
+
+
+# ── 2026-12-06 tutor review: opener, find_bug reference, one wrong pick ≠ a habit ──
+BUG = dict(
+    question_title="Insert at Tail", operation="insertAtTail", question_type="find_bug",
+    your_answer=["curr = head;", "while (curr != NULL) curr = curr.next;",
+                 "newNode = createNode(40);", "curr.next = newNode;"],
+    correct_answer=["curr = head;", "while (curr.next != NULL) curr = curr.next;",
+                    "newNode = createNode(40);", "curr.next = newNode;"],
+    error_count=0, user_message="I need more guidance",
+)
+
+
+def test_the_opening_message_reaches_the_first_turn():
+    opener = 'Hi! Take the list under "Current state": what does step 1 do to it?'
+    first = build_api_messages(**ARGS, messages=[], opener=opener)[0]["content"]
+    assert "[OPENING MESSAGE]" in first and opener in first
+    later = build_api_messages(**ARGS, messages=_history(1), opener=opener)[-1]["content"]
+    assert opener not in later        # from turn 2 the tutor's own replies carry the thread
+
+
+def test_find_bug_never_tells_the_tutor_the_line_while_hunting():
+    """Finding the line IS the exercise: while hunting the tutor gets neither
+    the bug's step nor the fixed line (it can't hint at what it doesn't have);
+    once found it knows which step, and only the final hint adds the fix."""
+    hunting = build_api_messages(**BUG, messages=[], board_phase="hunting")[0]["content"]
+    assert "[FINDING THE LINE]" in hunting
+    assert "The bug is in step 2" not in hunting and "while (curr.next != NULL)" not in hunting
+    assert "extra block" not in hunting and "no errors detected" not in hunting
+    found = build_api_messages(**BUG, messages=[], board_phase="fix")[0]["content"]
+    assert "The student identified step 2" in found and "while (curr.next != NULL)" not in found
+    final = build_api_messages(**BUG, messages=[], board_phase="fix", final_hint=True)[0]["content"]
+    assert "The bug is in step 2" in final and "while (curr.next != NULL)" in final
+
+
+def test_finding_the_line_is_the_exercise_while_hunting():
+    assert "[FINDING THE LINE]" in build_api_messages(**BUG, messages=[], board_phase="hunting")[0]["content"]
+    assert "[FINDING THE LINE]" in build_api_messages(**BUG, messages=_history(1), board_phase="hunting")[-1]["content"]
+    # once the line is found, or the final hint / analysis card shows it, there is nothing to protect
+    assert "[FINDING THE LINE]" not in build_api_messages(**BUG, messages=[], board_phase="fix")[0]["content"]
+    assert "[FINDING THE LINE]" not in build_api_messages(**BUG, messages=[], board_phase="hunting",
+                                                          final_hint=True)[0]["content"]
+    assert "[FINDING THE LINE]" not in build_api_messages(**BUG, messages=[], board_phase="hunting",
+                                                          phase="reviewing")[0]["content"]
+    assert "[FINDING THE LINE]" not in build_api_messages(**ARGS, messages=[])[0]["content"]
+
+
+def test_this_questions_picks_are_listed_apart_from_the_mistake_book():
+    now = SimpleNamespace(your_answer=["line 1: NULL"])
+    before = SimpleNamespace(your_answer=["line 2: curr"])
+    text = ta.format_student_history([before], None, "insertAtTail", current_mistakes=[now])
+    this_q, earlier = text.split("EARLIER")
+    assert "THIS question" in this_q and "line 1: NULL" in this_q and "line 2: curr" not in this_q
+    assert "line 2: curr" in earlier
+    assert "EARLIER" not in ta.format_student_history([], None, "insertAtTail", current_mistakes=[now])
+
+
+# ── the opening turn: the model writes the first message (2026-12-20) ────────
+OPEN = "[PROACTIVE_INIT] The student opened the tutor right after a wrong answer in this blank."
+
+
+def test_opening_the_chat_asks_for_help_first_not_a_question_back():
+    """Opening the chat is a game turn: the model is told to explain first (what
+    their pick does, or what the step must do) and then ask one question."""
+    first = build_api_messages(**{**ARGS, "user_message": OPEN}, messages=[])[0]["content"]
+    assert "[OPENING TURN]" in first and "help first" in first
+    assert "The game says (the student typed nothing): The student opened the tutor right after" in first
+    assert "Student says:" not in first and "[PROACTIVE_INIT]" not in first
+    assert "never which value, line or order is the right one" in first
+    plain = build_api_messages(**ARGS, messages=[])[0]["content"]
+    assert "[OPENING TURN]" not in plain and "Student says: help" in plain
+
+
+def test_reopening_on_a_new_pick_is_an_opening_turn_too_and_gets_no_video_nudge():
+    later = build_api_messages(**{**ARGS, "user_message": OPEN}, messages=_history(3))[-1]["content"]
+    assert "[OPENING TURN]" in later and NUDGE not in later
+    assert "[PHASE]" in later   # the withholding principle is still restated
+
+
+def test_the_second_mistake_push_is_an_opening_turn():
+    push = "[PROACTIVE_INIT] The student has made 2 wrong answers on this question, so the game is offering help without being asked."
+    first = build_api_messages(**{**ARGS, "user_message": push}, messages=[])[0]["content"]
+    assert "[OPENING TURN]" in first and "offering help without being asked" in first
+
+
+def test_with_the_final_hint_the_opening_may_state_the_current_step():
+    first = build_api_messages(**{**ARGS, "user_message": OPEN, "error_count": 3}, messages=[],
+                               final_hint=True)[0]["content"]
+    assert "[OPENING TURN]" in first and "may be stated" in first
+    assert "never which value, line or order" not in first

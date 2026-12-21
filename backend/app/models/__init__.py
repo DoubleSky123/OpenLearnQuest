@@ -13,3 +13,4 @@ from .city_building import CityBuilding
 from .misconception import ServedItem, MisconceptionEvent, MisconceptionState
 from .npc import NpcCase, NpcEvent
 from .study import StudyParticipant, QuizAttempt, QuizResponse
+from .adaptive import AdaptivePractice, AdaptiveEvent

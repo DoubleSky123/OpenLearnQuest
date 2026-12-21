@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { LinkedListVisualiser } from './GoalPattern';
 import { getCurrentPattern } from '../utils/helpers';
 import { executeLinkedListOperation } from '../services/linkedListOperations';
+import { findBugState } from '../services/tutorOpener';
 
 /**
  * Find-the-bug game board.
@@ -17,34 +18,11 @@ export default function FindBugBoard({ question, onComplete, onError, onStateCha
   const [nodes,       setNodes]       = useState(question.initialNodes ?? []);
   const [errors,      setErrors]      = useState(0);
 
-  // Lift board state for the tutor: the buggy code as shown + where the student is.
-  // `focus` is the structured form the tutor panel opens on (see FillBlankBoard).
+  // Lift board state for the tutor (services/tutorOpener.js): the buggy code as
+  // shown, where the student is, and the `focus` the tutor panel opens on.
   useEffect(() => {
     if (!onStateChange) return;
-    let note = null;
-    let focus = null;
-    if (phase === 'identify') {
-      // No single step to anchor on yet — the whole point is that they're hunting.
-      note = 'Student is looking for the buggy line'
-        + (wrongLine != null ? `; last guessed step ${wrongLine + 1} — that line is fine` : '')
-        + '.';
-      focus = { kind: 'hunting', total: question.pseudocode.length, lastWrong: wrongLine != null ? wrongLine + 1 : null };
-    } else if (phase === 'fix') {
-      const line = selectedLine ?? 0;
-      focus = {
-        kind:   'fix',
-        stepNo: line + 1,
-        total:  question.pseudocode.length,
-        line:   question.pseudocode[line],
-        hint:   question.step_hints?.[line] ?? null,
-        lastWrong: wrongFix ?? null,
-      };
-      note = `Student found the buggy line (step ${focus.stepNo}: "${focus.line}") and is choosing a fix`
-        + (wrongFix != null ? `; last tried '${wrongFix}' — wrong` : '')
-        + '.';
-      if (focus.hint) note += ` This step's teaching point: ${focus.hint}`;
-    }
-    onStateChange({ lines: question.pseudocode, note, focus });
+    onStateChange(findBugState(question, { phase, selectedLine, wrongLine, wrongFix }));
   }, [phase, wrongLine, wrongFix]); // eslint-disable-line
 
   useEffect(() => {

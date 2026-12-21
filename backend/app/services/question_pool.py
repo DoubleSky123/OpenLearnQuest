@@ -90,10 +90,13 @@ def _sanitize(q: dict) -> dict | None:
     options; returns None if the question itself is not worth asking. Rows are
     never edited — only the served copy."""
     from . import item_quality as iq
-    from .static_questions import TEMPLATES, valid_orders_for
+    from .static_questions import TEMPLATES, step_hints_for, valid_orders_for
     op = q.get("operation")
     steps = TEMPLATES[op]["pseudocode"]
     v = q.get("operationValue")
+    # step hints are teaching text, not part of the item: always today's, so a hint
+    # edit needs no purge (is_current already holds the pseudocode to the template)
+    q["step_hints"] = step_hints_for(op)
     if q.get("question_type") == "ordering":
         q["distractors"] = [d for d in q.get("distractors", [])
                             if iq.ordering_distractor_ok(op, iq.symbolic(d, v))]

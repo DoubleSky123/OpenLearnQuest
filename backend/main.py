@@ -1,7 +1,10 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.routes import auth, progress, tutor, emotion, admin, game_master, city, npc, study
+from app.routes import auth, progress, tutor, emotion, admin, game_master, city, npc, study, adaptive
+from app.services.adaptive_research import pilot_startup_check
+
+pilot_startup_check()     # ADAPTIVE_LAB_PILOT runs the frozen lab only; refuses to start otherwise
 
 app = FastAPI(title="OpenLearnQuest API", version="1.0.0")
 
@@ -22,6 +25,7 @@ app.include_router(game_master.router)
 app.include_router(city.router)
 app.include_router(npc.router)
 app.include_router(study.router)
+app.include_router(adaptive.router)
 
 
 @app.get("/health")

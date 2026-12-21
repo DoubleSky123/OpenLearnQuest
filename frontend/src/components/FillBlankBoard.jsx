@@ -1,15 +1,14 @@
 import { useState, useEffect, useMemo } from 'react';
 import { LinkedListVisualiser } from './GoalPattern';
 import { getCurrentPattern } from '../utils/helpers';
-import { executeLinkedListOperation } from '../services/linkedListOperations';
-import { computeStepStates } from '../services/fillBlankSteps';
-import { AnimNode, Arrow } from './LinkedListHintAnimation';
+import ExecutionSnapshot from './ExecutionSnapshot';
+import { fillBlankState } from '../services/tutorOpener';
 
 /**
  * Fill-in-the-blank game board.
  * As the student fills each step, the linked list animates that step's effect
- * (per-step states from computeStepStates). For operations we don't model, it
- * falls back to executing the whole operation once at the end.
+ * based on the same state that the tutor receives. For operations without
+ * per-line snapshots we show the inputs, then the expected final result.
  *
  * Props:
  *   question       – question object with pseudocode, blanks, initialNodes, goalPattern
@@ -21,19 +20,11 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
   const [filled,   setFilled]   = useState(() => question.blanks.map(() => null));
   const [errorIdx, setErrorIdx] = useState(null);   // line index with current error
   const [lastWrong, setLastWrong] = useState(null); // { lineIdx, word } — last wrong pick
-  const [nodes,    setNodes]    = useState(question.initialNodes ?? []);   // fallback path only
-  const [executed, setExecuted] = useState(false);
   const [errors,   setErrors]   = useState(0);
 
-  // Reset when question changes
-  useEffect(() => {
-    setFilled(question.blanks.map(() => null));
-    setErrorIdx(null);
-    setLastWrong(null);
-    setNodes(question.initialNodes ?? []);
-    setExecuted(false);
-    setErrors(0);
-  }, [question.id]); // eslint-disable-line
+  // AgenticSession keys this component by question.id. Every item starts
+  // with fresh choices and no pending completion from the previous one.
+  const board = useMemo(() => fillBlankState(question, filled, lastWrong), [question, filled, lastWrong]);
 
   // blanks may cover only a subset of pseudocode lines (easier difficulty).
   const blankByLine = useMemo(() => {
@@ -42,42 +33,15 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
     return m;
   }, [question.blanks]);
 
-  const initialValues = getCurrentPattern(question.initialNodes ?? []);
-  // Per-step list states (null ⇒ operation not modelled ⇒ fall back to end-execution)
-  const stepStates = computeStepStates(
-    question.operation, initialValues, question.operationValue, question.operationPosition,
-  );
-
   const activeIdx = filled.findIndex(f => f === null);
   const allFilled = activeIdx === -1;
 
-  // How many pseudocode lines are fully resolved (pre-given lines + filled blanks), in order.
-  let completedSteps = 0;
-  for (let i = 0; i < question.pseudocode.length; i++) {
-    const b = blankByLine[i];
-    if (b && filled[b.idx] === null) break;
-    completedSteps++;
-  }
-
-  // When all blanks filled → (fallback) execute; then signal completion.
+  // Keep the result visible briefly before the non-blocking pass strip.
   useEffect(() => {
-    if (!allFilled || executed) return;
-    setExecuted(true);
-    setTimeout(() => {
-      if (!stepStates) {
-        try {
-          const r = executeLinkedListOperation(
-            question.operation,
-            question.initialNodes ?? [],
-            question.operationValue,
-            question.operationPosition,
-          );
-          setNodes(r.nodes);
-        } catch { /* visual-only; ignore */ }
-      }
-      setTimeout(() => onComplete(errors), 700);
-    }, 400);
-  }, [allFilled, executed]); // eslint-disable-line
+    if (!allFilled) return;
+    const timer = setTimeout(() => onComplete(errors), 1100);
+    return () => clearTimeout(timer);
+  }, [allFilled, errors, onComplete]);
 
   const handleOption = (lineIdx, word) => {
     const blank = blankByLine[lineIdx];
@@ -93,62 +57,20 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
     } else {
       setErrorIdx(lineIdx);
       setLastWrong({ lineIdx, word });
-      setErrors(errors + 1);
+      setErrors(count => count + 1);
       onError({ line: lineIdx, picked: word, answer: blank.answer });
     }
   };
 
-  // Lift board state for the tutor: clean attempt lines (resolved / still-blank)
-  // + a note saying exactly where the student is, and a structured `focus` the
-  // tutor panel uses to open ON the current step instead of a generic greeting.
-  // NOTE: question.pseudocode arrives PRE-BLANKED ("___" already in the line) —
-  // resolved lines must substitute the filled answer back in.
   useEffect(() => {
-    if (!onStateChange) return;
-    const lines = question.pseudocode.map((line, i) => {
-      const b = blankByLine[i];
-      if (!b) return line;                                             // pre-given line
-      if (filled[b.idx] !== null) return line.replace('___', filled[b.idx]);  // resolved
-      return line;                                                     // still blank (has ___)
-    });
-    let note = null;
-    let focus = null;
-    if (!allFilled) {
-      const activeLine = question.blanks[activeIdx]?.line ?? activeIdx;
-      // Carry the LINE TEXT, not just the number: "step 2" alone forces the model
-      // to map a 1-based step onto the 0-based attempt array, and it gets it wrong.
-      focus = {
-        kind:   'blank',
-        stepNo: activeLine + 1,
-        total:  question.pseudocode.length,
-        line:   question.pseudocode[activeLine],
-        // step_hints are written as Socratic prompts, not answer statements, and
-        // are already shown under the line on a wrong pick — reusing one here
-        // leaks nothing the student can't already see.
-        hint:   question.step_hints?.[activeLine] ?? null,
-        solved: filled.filter(f => f !== null).length,
-        lastWrong: lastWrong?.lineIdx === activeLine ? lastWrong.word : null,
-      };
-      note = `Student is on step ${focus.stepNo} of ${focus.total}: "${focus.line}"`;
-      if (focus.solved > 0) note += `; the ${focus.solved} blank(s) before it are already filled in correctly`;
-      if (focus.lastWrong) note += `; last tried '${focus.lastWrong}' in this blank — wrong`;
-      note += '.';
-      if (focus.hint) note += ` This step's teaching point: ${focus.hint}`;
-    }
-    onStateChange({ lines, note, focus });
-  }, [filled, lastWrong]); // eslint-disable-line
+    onStateChange?.(board);
+  }, [board, onStateChange]);
 
-  const isCorrect = allFilled && executed;
-
-  // ── Current animated state (step-states path) ──────────────────────────────
-  const curState = stepStates
-    ? (completedSteps > 0
-        ? stepStates[Math.min(completedSteps - 1, stepStates.length - 1)]
-        : { values: initialValues, cursor: null, hi: null, note: 'Initial list' })
-    : null;
+  const stateTitle = allFilled ? 'Result' : !board.execution ? 'Initial state'
+    : board.focus.stepNo > 1 ? `Current state after step ${board.focus.stepNo - 1}` : 'Current state before step 1';
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 min-w-0">
       {/* Pseudocode lines */}
       <div className="bg-white rounded-xl border border-gray-200 p-4">
         <p className="text-xs font-semibold text-gray-400 mb-3 uppercase tracking-wide">
@@ -167,8 +89,8 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
               <div key={lineIdx}>
                 <div className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-sm transition-all border ${
                   isDone    ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
+                  hasError  ? 'bg-red-50 border-red-200 text-gray-800' :
                   isActive  ? 'bg-violet-50 border-violet-300 text-gray-800' :
-                  hasError  ? 'bg-red-50 border-red-200 text-gray-500' :
                               'bg-gray-50 border-gray-100 text-gray-400'
                 }`}>
                   <span className="text-gray-300 text-xs w-4 shrink-0">{lineIdx + 1}</span>
@@ -220,39 +142,10 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
 
       {/* List state */}
       <div className="bg-white rounded-xl border border-gray-200 p-4">
-        <p className="text-gray-400 text-xs font-medium mb-1">
-          {isCorrect ? 'Result' : 'Current state'}
-        </p>
-
-        {curState ? (
-          <>
-            <div className="bg-gray-50 rounded-xl p-4 border border-gray-100 min-h-[88px] flex items-center overflow-x-auto">
-              {curState.values.length === 0 ? (
-                <div className="flex items-center gap-2 text-gray-400 italic text-sm">
-                  <span className="w-8 h-8 rounded-full border-2 border-dashed border-gray-300 flex items-center justify-center text-xs">∅</span>
-                  Empty list
-                </div>
-              ) : (
-                <div className="flex items-center gap-1 flex-nowrap">
-                  {curState.values.map((val, i) => (
-                    <span key={val} className="flex items-center gap-1">
-                      <AnimNode
-                        v={val}
-                        show
-                        color={curState.hi && curState.hi.value === val ? curState.hi.kind : 'normal'}
-                        isCursor={curState.cursor === i}
-                        isHead={i === 0}
-                      />
-                      {i < curState.values.length - 1 && <Arrow />}
-                    </span>
-                  ))}
-                  <span className="text-gray-400 text-xs ml-1">→ null</span>
-                </div>
-              )}
-            </div>
-            <p className="text-sm text-indigo-600 font-medium text-center mt-2 min-h-[20px]">{curState.note}</p>
-          </>
-        ) : question.isMerge ? (
+        <p className="text-slate-600 text-xs font-semibold mb-2">{stateTitle}</p>
+        {board.execution ? (
+          <ExecutionSnapshot state={board.execution} />
+        ) : question.isMerge && !allFilled ? (
           <div className="space-y-2">
             <div>
               <p className="text-gray-400 text-[11px] font-medium mb-0.5">List 1</p>
@@ -265,9 +158,9 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
           </div>
         ) : (
           <LinkedListVisualiser
-            values={getCurrentPattern(nodes)}
+            values={allFilled ? question.goalPattern : getCurrentPattern(question.initialNodes ?? [])}
             emptyLabel="Empty list"
-            highlight={isCorrect}
+            highlight={allFilled}
             goalValues={question.goalPattern}
             cycleTo={question.cycleTo ?? null}
           />

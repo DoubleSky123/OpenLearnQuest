@@ -175,12 +175,16 @@ def test_earlier_beliefs_that_apply_here_are_listed_resolved_ones_are_not(db, st
 
 def test_the_note_carries_beliefs_never_corrections_or_the_template():
     """The correction is this exercise's answer in plain English; the solving
-    rule forbids that, so it never reaches the prompt."""
+    rule forbids that, so it never reaches the prompt. Nor what the pick did on
+    the board: every student's tutor gets that ([WHAT THEIR ANSWER DOES]), so
+    the arms differ only by the diagnosis (2026-12-20)."""
     for m in mc.CATALOG.values():
         op = next(iter(m.mutants))
         note = mm.tutor_note([{"id": m.id, "where": "this_question", "line": 0, "option": "x",
-                               "consequence": None, "earlier_questions": 2, "earlier_operations": [op]}])
+                               "consequence": "the list ends up 1 -> 2", "earlier_questions": 2,
+                               "earlier_operations": [op]}])
         assert m.belief in note and m.correction not in note
+        assert "the list ends up" not in note and "When run" not in note
         assert not any(step in note for step in T[op]), m.id
 
 
