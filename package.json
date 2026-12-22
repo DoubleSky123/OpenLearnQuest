@@ -2,6 +2,7 @@
   "name": "openlearnquest",
   "private": true,
   "scripts": {
+    "demo:tutor": "npm --prefix frontend run build:tutor && venv\\Scripts\\python.exe backend/lab_demo.py",
     "frontend": "cd frontend && npm run dev",
     "backend": "cd backend && ../venv/Scripts/uvicorn app.main:app --reload --port 8000",
     "dev": "start npm run backend && npm run frontend"

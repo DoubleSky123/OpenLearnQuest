@@ -185,6 +185,7 @@ function StartCard({ view, onLab }) {
   const status = view.screen === 'recommend' || view.screen === 'result'
     ? `Your suggested start: ${view.recommendation?.title ?? ''}`
     : view.screen === 'start' ? 'Not sure where to begin? A few small tasks suggest a first exercise.'
+    : view.screen === 'done' ? 'Your Adaptive Lab summary is ready.'
     : 'You have a starting point in progress.';
   const btn = (label, action, primary) => (
     <button key={label} onClick={() => onLab(action)} style={{
@@ -197,6 +198,7 @@ function StartCard({ view, onLab }) {
     <div style={{ background: 'white', borderRadius: 16, padding: '16px 20px', marginBottom: 24, border: `2px solid ${violet}33` }}>
       {fresh ? (
         <>
+          <p style={{ margin: '0 0 4px', fontSize: 12, fontWeight: 700, color: violet }}>Adaptive Lab</p>
           <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: C.ink }}>Start where you are</h3>
           <p style={{ margin: '6px 0 12px', fontSize: 14, lineHeight: 1.5, color: '#374151' }}>
             Click a few nodes on a linked list and I'll suggest your first exercise. At most 4 small tasks, no points, no timer.

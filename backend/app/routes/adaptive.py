@@ -29,6 +29,8 @@ from ..models import AdaptiveEvent, AdaptivePractice, User
 from ..services import adaptive_controller as controller
 from ..services import adaptive_research as research
 from ..services import study
+from ..services import lab_inspector
+from .admin import require_admin
 
 router = APIRouter(prefix="/api/adaptive", tags=["adaptive"])
 
@@ -73,6 +75,34 @@ def _present(row: AdaptivePractice | None) -> dict:
 @router.get("/status")
 def status(user: User = Depends(get_current_user)):
     return {"enabled": available()}
+
+
+@router.post("/admin/preview")
+def preview(body: lab_inspector.DemoReplay, admin: User = Depends(require_admin)):
+    if not available():
+        raise HTTPException(403, "The lab is not open.")
+    try:
+        return lab_inspector.preview(body)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/admin/decisions/{user_id}")
+def decisions(user_id: str, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    # Do not expose classroom or pilot activity in the teaching dashboard.
+    if not available() or settings.adaptive_lab_pilot:
+        raise HTTPException(403, "Live observation is unavailable for this session.")
+    row = db.get(AdaptivePractice, user_id)
+    if not row:
+        return None
+    if row.consented is not None or row.consent_version or row.withdrawn_at:
+        raise HTTPException(403, "Pilot history is private.")
+    events = db.query(AdaptiveEvent).filter(
+        AdaptiveEvent.user_id == user_id, AdaptiveEvent.revision <= row.revision,
+    ).order_by(AdaptiveEvent.revision.desc()).limit(12).all()
+    history = [{k: getattr(e, k) for k in ("revision", "policy", "task", "choice", "action", "outcome", "decision")}
+               for e in reversed(events)]
+    return lab_inspector.inspect(row.state, history, row.revision)
 
 
 @router.get("/current")

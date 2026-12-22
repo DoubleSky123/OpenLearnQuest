@@ -75,7 +75,11 @@ ORDER_IDS = {"start": 0, "walk": 1, "create": 2, "link": 3}
 VALID_ORDERS = {tuple(order) for order in valid_orders_for("insertAtTail")}
 TAIL_READY = board(TAIL_VALUES, *TAIL[:3])
 YES_NO = (("yes", "Yes"), ("no", "No"))
-PREDICT = (("d", "69"), ("null", "NULL"))
+# The exercise already showed the student the heap just after creating 69.
+# Probe on a fresh list. A masked edge is rendered without reachability groups.
+PROBE_VALUES = (9, 17, 26)
+PROBE_LINES = (*TAIL[:2], "newNode = createNode(32);")
+PREDICT = (("d", "32"), ("null", "NULL"))
 MOVE = "curr = newNode;"
 HEAD_MOVE = "head = newNode;"
 HEAD_BUG = ("n = createNode(9);", "head = n;", "n.next = head;")
@@ -167,12 +171,12 @@ TASKS = {
                  caption="After line 3", active_line=3, operation="insertAtTail",
                  hint="Which part of node 65 determines where a walk goes next?"),
     "Q1": Task("probe", "K2", "Pause after creation",
-               "Stop just after creating 69. From 65, where does one next step lead?",
-               board(TAIL_VALUES, *TAIL[:3], mask="c"), "null", TAIL[:3], PREDICT,
-               caption="After line 3"),
+               "Start with 9 → 17 → 26 → NULL. Just after creating 32, where does 26.next lead?",
+               board(PROBE_VALUES, *PROBE_LINES, mask="c"), "null", PROBE_LINES, PREDICT,
+               caption="New example • Stop after line 3"),
     "Q2": Task("probe", "K2", "Try your assignment",
-               "Now run your line. From 65, where does one next step lead?",
-               board(TAIL_VALUES, *TAIL[:3], mask="c"), "null", (*TAIL[:3], MOVE), PREDICT,
+               "On this same example, run your assignment. Where does 26.next lead now?",
+               board(PROBE_VALUES, *PROBE_LINES, mask="c"), "null", (*PROBE_LINES, MOVE), PREDICT,
                caption="Before your assignment", active_line=3),
     "createDemo": Task("demo", "K2", "What creation changes",
                        "Line 3 makes a separate node. newNode points to 69. "

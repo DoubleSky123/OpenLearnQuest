@@ -134,7 +134,7 @@ def test_an_episode_reads_back_from_the_log():
     events[3]["view_ms"] = 5400                     # "continue": the move demo was open 5.4 s
     (ep,) = research.reconstruct(events)["episodes"]
     assert ep["trigger"] == "curr" and ep["questions"] == "Q1=null, Q2=d" and ep["hypothesis"] == "move"
-    assert ep["steps"].split(" > ") == ["ASK:teach.ask_q1", "ASK:probe.q1_null", "DEMO:probe.q2_69",
+    assert ep["steps"].split(" > ") == ["ASK:teach.ask_q1", "ASK:probe.q1_null", "DEMO:probe.q2_new",
                                         "TRY:demo.then_diagram", "RETRY:aside.done", "RESULT:answer.correct"]
     assert ep["demos"] == "moveDemo" and ep["demo_ms"] == "5400"
     assert ep["how"] == ac.ASSISTED and ep["corrected"] and ep["errors"] == 1

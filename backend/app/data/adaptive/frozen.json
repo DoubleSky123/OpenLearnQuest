@@ -5,6 +5,18 @@
       "bank": "e2b53e14bfd2",
       "trace": "60346f66d2ef0658",
       "frozen_at": "2026-12-21T07:24:40Z"
+    },
+    {
+      "policy": "p3-demo-2026-12-21",
+      "bank": "b60108243bb4",
+      "trace": "52d36f3f3110cd37",
+      "frozen_at": "2026-12-21T23:49:27Z"
+    },
+    {
+      "policy": "p3-demo-2026-12-21.1",
+      "bank": "b60108243bb4",
+      "trace": "2e692798623c66ae",
+      "frozen_at": "2026-12-21T23:52:28Z"
     }
   ]
 }

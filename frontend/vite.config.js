@@ -8,6 +8,12 @@ import react from '@vitejs/plugin-react'
 // backend-dependent app at "/". The default build is unchanged.
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  ...(mode === 'tutor-demo' && {
+    build: {
+      outDir: 'dist-tutor-demo',
+      rollupOptions: { input: fileURLToPath(new URL('./tutor-demo.html', import.meta.url)) },
+    },
+  }),
   ...(mode === 'prototype' && {
     build: {
       outDir: 'dist-prototype',

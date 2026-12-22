@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:tutor": "vite build --mode tutor-demo",
     "build:prototype": "vite build --mode prototype",
     "lint": "eslint .",
     "preview": "vite preview",

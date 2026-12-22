@@ -162,6 +162,8 @@ def lab(db, monkeypatch):
     db.commit()
     monkeypatch.setattr(settings, "adaptive_lab_enabled", True)
     monkeypatch.setattr(settings, "study_enabled", False)
+    monkeypatch.setattr(settings, "adaptive_lab_pilot", False)
+    monkeypatch.setattr(settings, "adaptive_lab_teach", "on")
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[get_current_user] = lambda: user
     client = TestClient(app)
@@ -199,6 +201,46 @@ def test_closed_by_default_and_during_a_study(lab, monkeypatch):
     monkeypatch.setattr(settings, "study_enabled", True)
     assert lab.client.get("/api/adaptive/status").json() == {"enabled": False}
     lab.move("begin", expect=403)
+
+
+def test_teacher_replay_is_read_only_and_matches_the_student(lab):
+    preview = "/api/adaptive/admin/preview"
+    live = f"/api/adaptive/admin/decisions/{lab.user.id}"
+    assert lab.client.post(preview, json={}).status_code == 403
+    assert lab.client.get(live).status_code == 403
+    moves = [{"action": v[1:]} if v.startswith("/") else {"action": "answer", "choice": v}
+             for v in ("/begin", "b", "c", "c", "b", "/start", "curr", "null", "d")]
+    lab.user.is_admin = True
+    assert lab.client.get(live).json() is None
+    assert lab.client.post(preview, json={"moves": [{"action": "answer"}]}).status_code == 422
+    demo = lab.client.post(preview, json={"moves": moves}).json()
+    assert demo["teacher"]["recent"][0]["act"] == "DEMO"
+    assert "curr" in demo["teacher"]["hypothesis"]
+    assert lab.db.query(AdaptivePractice).count() == lab.db.query(AdaptiveEvent).count() == 0
+    lab.user.is_admin = False
+    for move in moves:
+        result = lab.move(**move)
+        assert not {"teacher", "decision", "hypothesis", "recent"} & result.keys()
+    assert lab.view == demo["view"]
+    lab.user.is_admin = True
+    assert lab.client.get(live).json() == demo["teacher"]
+    assert lab.db.query(AdaptiveEvent).count() == len(moves)
+
+
+def test_teacher_cannot_watch_pilot_or_classroom_activity(lab, monkeypatch):
+    lab.move("begin")
+    lab.user.is_admin = True
+    live = f"/api/adaptive/admin/decisions/{lab.user.id}"
+    monkeypatch.setattr(settings, "study_enabled", True)
+    assert lab.client.get(live).status_code == 403
+    assert lab.client.post("/api/adaptive/admin/preview", json={}).status_code == 403
+    monkeypatch.setattr(settings, "study_enabled", False)
+    monkeypatch.setattr(settings, "adaptive_lab_pilot", True)
+    assert lab.client.get(live).status_code == 403
+    monkeypatch.setattr(settings, "adaptive_lab_pilot", False)
+    lab.db.get(AdaptivePractice, lab.user.id).consented = False
+    lab.db.commit()
+    assert lab.client.get(live).status_code == 403
 
 
 def test_skip_resume_and_changing_the_suggestion_never_change_old_progress(lab):
@@ -424,6 +466,7 @@ def test_declining_ends_the_automatic_help_until_they_ask():
     assert events[-1]["detail"]["declined"]
     state, events = _play(state, ("answer", "curr"))
     assert state["screen"] == "result" and events[-1]["decision"]["rule"] == "teach.declined"   # no question pops up
+    assert ac.public_view(state)["result"]["hint"] is None and not events[-1]["shown"]["hint"]
     assert {a["id"] for a in ac.public_view(state)["actions"]} >= {"retry", "help", "next", "choose"}
     state, _ = _play(state, "help")                                       # asked: one step, for their last pick
     assert (state["screen"], state["task"]) == ("demo", "moveDemo") and not state["trial"]["declined"]
@@ -433,6 +476,25 @@ def test_declining_ends_the_automatic_help_until_they_ask():
     state, events = _play(state, "decline")
     assert (state["screen"], state["task"]) == ("trial", "tail")
     assert events[-1]["task"] == "createDemo" and events[-1]["detail"]["declined"]
+
+
+def test_help_survives_reselect_and_new_plan():
+    state, _ = _play(_at_scenario(), "help", "continue", ("answer", "c>d"), "choose")
+    for route in (["start"], ["redo", *(("answer", p) for p in ("b", "c", "c", "b")), "start"]):
+        done, events = _play(state, *route, ("answer", "curr.next"))
+        assert done["finished_tasks"]["tail"] == ac.ASSISTED
+        assert events[-1]["detail"]["helped_before"] and not events[-1]["detail"]["first_try"]
+    first, events = _play(_at_scenario(), ("answer", "head"))
+    assert not events[-1]["detail"]["helped_before"]
+    _, events = _play(first, "continue", ("answer", "c>d"), ("answer", "curr.next"))
+    assert events[-1]["detail"]["helped_before"]
+
+
+def test_head_insertion_reports_both_locating_and_fixing_in_sequence():
+    state, _ = _play(ac.start_state(), "begin", *(("answer", p) for p in ("b", "b", "c", "null")),
+                     "start", ("answer", "line2"), "next", ("answer", "preserve"), "next",
+                     ("answer", "curr.next"), "next", ("answer", "b>null"), "next")
+    assert [item["task"] for item in ac.public_view(state)["summary"]] == ["find", "fix", "tail", "unlink"]
 
 
 def test_wrong_again_after_help_names_the_arrow_then_shows_the_program():
@@ -561,9 +623,12 @@ def _links(t):
 
 def test_the_p2_answer_keys_are_what_the_code_does():
     vals = (16, 41, 65)
-    # Q1: after creating 69, 65's arrow; Q2: after the student's `curr = newNode`
-    assert _next_of(run_board(vals, *TAIL[:3]), "c") is None and TASKS["Q1"].answer == "null"
-    assert _next_of(run_board(vals, *TAIL[:3], MOVE), "c") is None and TASKS["Q2"].answer == "null"
+    # Verify the actual, fresh probe program and the masked edge.
+    for name in ("Q1", "Q2"):
+        probe = TASKS[name]
+        assert not set(vals + (69,)).intersection(n["value"] for n in probe.board["nodes"])
+        assert _next_of(run_board((9, 17, 26), *probe.code), "c") is None and probe.answer == "null"
+        assert run_board((9, 17, 26), *probe.code[:3], mask="c") == probe.board
     # repair: of every single arrow, only the one the right line draws walks 16, 41, 65, 69
     goal = _walk(run_board(vals, *TAIL))
     assert goal == [16, 41, 65, 69]

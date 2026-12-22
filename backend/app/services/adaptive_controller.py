@@ -11,10 +11,10 @@ P2. From there a short plan leads to the shared scenario, appending 69 to
 the tail link of another list, with no hints. A wrong pick in the scenario starts
 a teaching episode (`_teach_wrong` / `_teach_probe`, the design's sections 6-7):
 
-  picked `curr`  Q1 "only up to creating 69: from 65, one step leads where?"
-                 69   -> it thinks creating links: show the creation step
-                 NULL -> Q2 "now run your line: from 65, one step leads where?"
-                         69   -> it thinks moving curr links: show that step
+  picked `curr`  Q1 "new example: after creating 32, where does 26.next lead?"
+                 32   -> it thinks creating links: show the creation step
+                 NULL -> Q2 "now run your line: from 26, one step leads where?"
+                         32   -> it thinks moving curr links: show that step
                          NULL -> it traced both right: straight back to the blank
                  not sure (either question) -> a smaller list first
   picked `head`  show what moving head does
@@ -51,7 +51,7 @@ from dataclasses import dataclass
 
 from .adaptive_lessons import TASKS, Task
 
-POLICY_VERSION = "p3-2026-12-20"
+POLICY_VERSION = "p3-demo-2026-12-21.1"
 TEACH_MODES = ("on", "shadow")
 
 MAX_ENTRY = 4
@@ -160,7 +160,7 @@ ACTION_LABELS = {
 # never the token that fills the blank.
 SAY = {
     "ask": "Not yet. Before you change it, one question about what the code does.",
-    "ask2": "One more question.",
+    "ask2": "Keep the same starting list. Predict the effect of one more line.",
     "slip": "You traced both steps right. Try line 4 again.",
     "repaired": "You made the walk from head reach 69. Now write that change as line 4.",
     "back": "Back to line 4. Your earlier picks are shown.",
@@ -169,8 +169,8 @@ SAY = {
     "not_yet_link": "Not yet: follow the arrows from head and see where the walk ends. Try another arrow.",
     "not_yet": "Not yet. Look at the diagram again and try another answer.",
     "recheck": "Now a new list, on your own.",
-    "demo_create": "Here is what line 3 does on its own.",
-    "demo_yours": "Here is what your line does.",
+    "demo_create": "On the original list, watch what line 3 does on its own.",
+    "demo_yours": "Back on the original list, watch what your line changes.",
     "demo_wrong": "Not quite. Here is what your line does.",
     "demo_linked": "Here is the finished program.",
     "demo_transfer": "Not this time. Watch it on a different list, then try a new one.",
@@ -276,7 +276,7 @@ RULES = {
     "route.example_first": "the suggestion starts with an example (reading a diagram was not sure yet)",
     "answer.correct": "the exercise is solved",
     "answer.wrong": "a wrong answer where the lab does not teach: the plain result",
-    "teach.ask_q1": "picked curr, no question asked yet: ask what creating 69 does to 65's arrow",
+    "teach.ask_q1": "The student picked curr. A new list tests whether they expect creation alone to change a link.",
     "teach.head": "picked head: show what moving head does",
     "teach.questions_used": "picked curr again, both questions used: show what their line does",
     "teach.declined": "wrong after 'I'll fix it myself': the plain result, no automatic help",
@@ -284,10 +284,10 @@ RULES = {
     "teach.after_help.program": "wrong a second time after help: show the finished program",
     "teach.after_help.done": "wrong a third time after help: the plain result",
     "teach.shadow": "teaching is in shadow mode: the plain result; `would` is what it would have done",
-    "probe.q1_69": "said creating 69 links 65 to it: show the creation step",
-    "probe.q1_null": "said creating leaves 65's arrow alone: ask about their own line",
-    "probe.q2_69": "said their line links 65 to 69: show what it does",
-    "probe.q2_null": "traced both steps right: back to the blank, no help",
+    "probe.q1_new": "They predicted a link from 26 to 32 after creation alone. Show that step on the original list.",
+    "probe.q1_null": "They correctly predicted that 26.next stays NULL after creation. Now isolate the effect of moving curr.",
+    "probe.q2_new": "They predicted a link from 26 to 32 only after moving curr. Replay their assignment on the original list.",
+    "probe.q2_null": "Both predictions were correct. Let the student retry without a hint.",
     "probe.unsure": "not sure: the same change on a one-node list first",
     "aside.done": "the step on the side is done: back to their blank",
     "aside.again": "not yet on the side step: the same board again",
@@ -365,7 +365,7 @@ def _teach_probe(ep: dict, key: str, choice: str) -> tuple[str, str | None, str,
         ep["hypothesis"] = "create"
         ep["helped"].append("createDemo")
         ep["say"] = "demo_create"
-        return "demo", "createDemo", "DEMO", "probe.q1_69"
+        return "demo", "createDemo", "DEMO", "probe.q1_new"
     if key == "Q1":
         ep["asked"] = 2
         ep["say"] = "ask2"
@@ -374,7 +374,7 @@ def _teach_probe(ep: dict, key: str, choice: str) -> tuple[str, str | None, str,
         ep["hypothesis"] = "move"
         ep["helped"].append("moveDemo")
         ep["say"] = "demo_yours"
-        return "demo", "moveDemo", "DEMO", "probe.q2_69"
+        return "demo", "moveDemo", "DEMO", "probe.q2_new"
     ep["hypothesis"] = "slip"
     ep["say"] = "slip"
     return "trial", SCENARIO, "RETRY", "probe.q2_null"     # no help given
@@ -397,12 +397,14 @@ def start_state(trials: int = 0, skipped: bool = False) -> dict:
         "after_demo": None,   # where Continue goes: start | trial | repair | return | recheck
         "skipped": skipped,
         "finished_tasks": {},  # exercise -> independent | corrected | after_example | assisted | missed | skipped
+        "exposure": {},  # bounded by the fixed task bank; survives re-selection, redo and restart
     }
 
 
 def _fresh(state: dict) -> dict:
-    """Start over, keeping the exercise counter (trial numbers stay unique)."""
-    return start_state(state.get("trials", 0), state.get("skipped", False))
+    """Clear the plan, not prior attempts or assistance on the same items."""
+    fresh = start_state(state.get("trials", 0), state.get("skipped", False))
+    return {**fresh, "exposure": state.get("exposure", {})}
 
 
 def normalize(state: dict | None) -> dict:
@@ -419,6 +421,14 @@ def normalize(state: dict | None) -> dict:
         return start_state()
     if state["screen"] in ("trial", "result", "probe", "aside") and not state.get("trial"):
         return start_state()
+    if "exposure" not in state:
+        # v3 checkpoints from before per-task tracking retain some evidence.
+        history = {k: {"attempts": 1, "help": v in (ASSISTED, AFTER_EXAMPLE)}
+                   for k, v in state.get("finished_tasks", {}).items()}
+        ep = state.get("trial")
+        if ep:
+            history[ep["task"]] = {"attempts": ep["tries"], "help": bool(ep["helped"] or ep["saw_example"])}
+        return {**state, "exposure": history}
     return state
 
 
@@ -504,7 +514,11 @@ def summary(state: dict) -> list[dict]:
     unfinished is not listed, the scenario and the transfer always are."""
     done = state["finished_tasks"]
     out = []
-    for key in (*TRIALS, TRANSFER):
+    # Follow the exercises actually attempted, including "fix" which is a
+    # follow-up, never an entry choice. Fold the recheck into the transfer.
+    for key in done:
+        if key == RECHECK or key not in TASKS:
+            continue
         how = done.get(key)
         if how is None or (how == SKIPPED and key != SCENARIO):
             continue
@@ -514,6 +528,12 @@ def summary(state: dict) -> list[dict]:
                     "kind": "transfer" if key == TRANSFER else "practice",
                     "text": f"{TASKS[key].title}: {HOW_TEXT[how]}"})
     return out
+
+
+def _result_hint(trial: dict) -> str | None:
+    if trial["correct"] or trial["declined"] or trial["task"] in (TRANSFER, RECHECK):
+        return None
+    return TASKS[trial["task"]].hint
 
 
 def public_view(state: dict) -> dict:
@@ -539,12 +559,11 @@ def public_view(state: dict) -> dict:
                                   "trial": {"key": r.trial, "title": TASKS[r.trial].title}}
     if screen == "result":
         t = TASKS[trial["task"]]
-        no_hint = trial["task"] in (TRANSFER, RECHECK)       # a transfer has no hints
         view["result"] = {
             "task": trial["task"], "title": t.title, "correct": trial["correct"], "tries": trial["tries"],
             "message": ("That's right." if trial["correct"]
                         else "Not this time. Your earlier progress is unchanged."),
-            "hint": None if trial["correct"] or no_hint else t.hint,
+            "hint": _result_hint(trial),
         }
         nxt = _upcoming(state)
         view["next"] = {"key": nxt, "title": TASKS[nxt].title} if nxt else None
@@ -628,6 +647,19 @@ def advance(state: dict, action: str, choice: str | None = None, *, teach: str =
     if (choice is not None) != (action == "answer"):
         raise ValueError("Only an answer carries a choice.")
     new, outcome, decision, detail = _move(state, action, choice, teach)
+    # Count only submitted answers on the exercise itself. An example can
+    # be seen before the first attempt; keep that evidence even on "choose".
+    ep = new.get("trial")
+    if ep:
+        key = ep["task"]
+        history = state["exposure"]
+        prior = history.get(key, {})
+        submitted = state["screen"] == "trial" and action == "answer"
+        if submitted and outcome == "wrong" and new["screen"] == "result" and _result_hint(ep):
+            ep["saw_hint"] = True
+        evidence = {"attempts": prior.get("attempts", 0) + int(submitted),
+                    "help": bool(prior.get("help") or ep["helped"] or ep["saw_example"] or ep.get("saw_hint"))}
+        new = {**new, "exposure": {**history, key: evidence}}
     trial = state.get("trial") or {}
     task = state["task"] or (trial.get("task") if state["screen"] == "result" else None)
     event = {"screen": state["screen"], "action": action, "task": task,
@@ -742,7 +774,9 @@ def _recommend(state: dict, finished: bool) -> dict:
 def _new_trial(state: dict, task: str, chosen: str, saw_example: bool = False,
                teach: str = "on") -> tuple[dict, dict]:
     n = state.get("trials", 0) + 1
+    previous = state["exposure"].get(task, {})
     ep = {"n": n, "task": task, "chosen": chosen, "teach": teach, "tries": 0,
+          "prior_help": previous.get("help", False), "prior_attempts": previous.get("attempts", 0),
           "saw_example": saw_example, "correct": None,
           # the scenario's teaching episode
           "errors": 0, "picks": [], "asked": 0, "q1": None, "q2": None, "hypothesis": None,
@@ -786,12 +820,16 @@ def _next(state: dict, ep: dict, teach: str) -> dict:
     return _to_trial(new, ep2)
 
 
+def _helped(ep: dict) -> bool:
+    return bool(ep["helped"] or ep["saw_example"] or ep.get("saw_hint") or ep.get("prior_help"))
+
+
 def _how(ep: dict) -> str:
     if ep["task"] == RECHECK:
         return INDEPENDENT if ep["tries"] == 1 else CORRECTED
-    if ep["helped"] or ep["saw_example"]:
+    if _helped(ep):
         return ASSISTED
-    return INDEPENDENT if ep["tries"] == 1 else CORRECTED
+    return INDEPENDENT if ep["tries"] == 1 and not ep.get("prior_attempts") else CORRECTED
 
 
 def _episode_detail(ep: dict) -> dict:
@@ -811,7 +849,8 @@ def _answer_exercise(state: dict, ep: dict, choice: str) -> tuple[dict, str, dic
     ep["tries"] += 1
     ep["say"] = None
     detail = dict(trial=ep["n"], route=state["route"], chosen=ep["chosen"], attempt=ep["tries"],
-                  first_try=ep["tries"] == 1, saw_example=ep["saw_example"])
+                  first_try=ep["tries"] == 1 and not ep.get("prior_attempts") and not ep.get("prior_help"),
+                  saw_example=ep["saw_example"], helped_before=_helped(ep))
     if outcome == "correct":
         ep["correct"] = True
         how = _how(ep)

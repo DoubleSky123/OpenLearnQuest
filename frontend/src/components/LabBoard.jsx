@@ -95,6 +95,23 @@ export default function LabBoard({ board, mode = 'view', picked = null, link = n
   const label = id => `${byId[id].value}${tagOf(id) ? ` ${tagOf(id)}` : ''}`;
   const arrowText = next => (next === '?' ? '?' : isNull(next) ? 'NULL' : byId[next] ? label(next) : '?');
   const names = id => Object.entries(board.pointers).filter(([, v]) => v === id).map(([k]) => k);
+  // Grouping a node as detached would implicitly answer the question.
+  // Keep the same neutral heap layout regardless of the masked edge's value.
+  if (board.nodes.some(n => n.next === '?')) {
+    return (
+      <ul aria-label="Node fields" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {board.nodes.map(n => (
+          <li key={n.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center">
+            <div className="min-h-5 text-xs font-medium text-violet-700">{names(n.id).join(', ')}</div>
+            <div className="font-mono text-lg font-bold text-slate-900">{label(n.id)}</div>
+            <div className={`font-mono text-sm ${n.next === '?' ? 'font-bold text-violet-700' : 'text-slate-600'}`}>
+              next → {arrowText(n.next)}
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  }
   const chains = detachedChains(board, byId, path);
   const nullPointers = Object.entries(board.pointers).filter(([, v]) => isNull(v));
   const clickable = mode !== 'view';

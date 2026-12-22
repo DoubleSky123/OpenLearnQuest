@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { LinkedListVisualiser } from './GoalPattern';
 import { getCurrentPattern } from '../utils/helpers';
 import { executeLinkedListOperation } from '../services/linkedListOperations';
@@ -17,6 +17,10 @@ export default function FindBugBoard({ question, onComplete, onError, onStateCha
   const [wrongFix,    setWrongFix]    = useState(null);
   const [nodes,       setNodes]       = useState(question.initialNodes ?? []);
   const [errors,      setErrors]      = useState(0);
+  const timer = useRef(null);
+  // The parent keys the board by question. Never complete the next question
+  // from an animation started on the previous one.
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   // Lift board state for the tutor (services/tutorOpener.js): the buggy code as
   // shown, where the student is, and the `focus` the tutor panel opens on.
@@ -24,15 +28,6 @@ export default function FindBugBoard({ question, onComplete, onError, onStateCha
     if (!onStateChange) return;
     onStateChange(findBugState(question, { phase, selectedLine, wrongLine, wrongFix }));
   }, [phase, wrongLine, wrongFix]); // eslint-disable-line
-
-  useEffect(() => {
-    setPhase('identify');
-    setSelectedLine(null);
-    setWrongLine(null);
-    setWrongFix(null);
-    setNodes(question.initialNodes ?? []);
-    setErrors(0);
-  }, [question.id]); // eslint-disable-line
 
   const handleLineClick = (lineIdx) => {
     if (phase !== 'identify') return;
@@ -46,7 +41,8 @@ export default function FindBugBoard({ question, onComplete, onError, onStateCha
       setErrors(next);
       // kind 'suspect': a correct line was taken for the bug (no option was chosen)
       onError({ kind: 'suspect', line: lineIdx, picked: question.pseudocode[lineIdx],
-                answer: `line ${question.bug_line + 1}` });
+                answer: `line ${question.bug_line + 1}` },
+              findBugState(question, { phase, selectedLine, wrongLine: lineIdx }));
     }
   };
 
@@ -56,7 +52,7 @@ export default function FindBugBoard({ question, onComplete, onError, onStateCha
       setWrongFix(null);
       setPhase('done');
       // Execute correct operation to show result
-      setTimeout(() => {
+      timer.current = setTimeout(() => {
         try {
           const r = executeLinkedListOperation(
             question.operation,
@@ -65,14 +61,17 @@ export default function FindBugBoard({ question, onComplete, onError, onStateCha
             question.operationPosition,
           );
           setNodes(r.nodes);
-        } catch (_) {}
-        setTimeout(() => onComplete(errors), 600);
+        } catch {
+          // A missing visualization should not discard a correct fix.
+        }
+        timer.current = setTimeout(() => onComplete(errors), 600);
       }, 400);
     } else {
       setWrongFix(fix);
       const next = errors + 1;
       setErrors(next);
-      onError({ line: question.bug_line, picked: fix, answer: question.fix });
+      onError({ line: question.bug_line, picked: fix, answer: question.fix },
+              findBugState(question, { phase, selectedLine, wrongFix: fix }));
     }
   };
 

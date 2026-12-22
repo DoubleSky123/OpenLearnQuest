@@ -160,6 +160,8 @@ export const studyApi = {
 
 // Admin
 export const adminApi = {
+  previewLab: moves => request('POST', '/api/adaptive/admin/preview', { moves }),
+  labDecisions: id => request('GET', '/api/adaptive/admin/decisions/' + encodeURIComponent(id)),
   getOverview: () => request("GET", "/api/admin/overview"),
   getStudents: () => request("GET", "/api/admin/users"),
   getEmotionTimeline: (userId) => request("GET", `/api/admin/users/${userId}/emotion-timeline`),

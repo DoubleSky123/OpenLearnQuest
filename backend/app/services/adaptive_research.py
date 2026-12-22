@@ -283,7 +283,7 @@ def reconstruct(events: list[dict]) -> dict[str, list[dict]]:
             practice.append({"seq": i + 1, "trial": n, "task": e["task"], "skill": e.get("skill"),
                              "chosen": d.get("chosen"), "attempt": d.get("attempt"), "first_try": d.get("first_try"),
                              "outcome": e["outcome"], "how": d.get("how"), "saw_example": d.get("saw_example"),
-                             "helped_before": bool(d.get("helped")) or bool(d.get("saw_example")),
+                             "helped_before": d.get("helped_before", bool(d.get("helped")) or bool(d.get("saw_example"))),
                              "teach": dec.get("teach")})
         if e["action"] == "answer" and e.get("purpose") == "transfer":
             tests.append({"seq": i + 1, "trial": n, "task": e["task"], "attempt": d.get("attempt"),

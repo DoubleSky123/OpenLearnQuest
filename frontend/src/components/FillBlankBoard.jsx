@@ -13,8 +13,7 @@ import { fillBlankState } from '../services/tutorOpener';
  * Props:
  *   question       – question object with pseudocode, blanks, initialNodes, goalPattern
  *   onComplete(errorCount) – called when all blanks are correctly filled
- *   onError(pick)  – called each time a wrong option is chosen; pick = { line, picked, answer }
- *                    (item analysis: which distractor students actually choose)
+ *   onError(pick, board) – pass the wrong pick and its board snapshot together
  */
 export default function FillBlankBoard({ question, onComplete, onError, onStateChange }) {
   const [filled,   setFilled]   = useState(() => question.blanks.map(() => null));
@@ -58,7 +57,8 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
       setErrorIdx(lineIdx);
       setLastWrong({ lineIdx, word });
       setErrors(count => count + 1);
-      onError({ line: lineIdx, picked: word, answer: blank.answer });
+      onError({ line: lineIdx, picked: word, answer: blank.answer },
+        fillBlankState(question, filled, { lineIdx, word }));
     }
   };
 

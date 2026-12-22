@@ -173,9 +173,9 @@ function TaskCard({ task, progress, onAnswer, busy, actions, onAct, onBack, mess
           <button key={a.id} type="button" disabled={busy} onClick={() => onAct(a.id)}
             className="text-sm font-semibold text-slate-600 underline hover:text-violet-700">{a.label}</button>
         ))}
-        <button type="button" onClick={onBack} className="text-sm font-semibold text-slate-600 underline hover:text-violet-700">
+        {onBack && <button type="button" onClick={onBack} className="text-sm font-semibold text-slate-600 underline hover:text-violet-700">
           Leave for now
-        </button>
+        </button>}
       </div>
     </div>
   );
@@ -187,7 +187,7 @@ function Demo({ task, actions, onAct, busy, message }) {
       <Note text={message} />
       <h2 className="text-lg font-bold text-slate-900">Example · {task.title}</h2>
       <Code lines={task.code} active={task.active_line} caption={task.caption} activeLabel="this step" />
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))' }}>
         {task.before && (
           <div>
             <p className="text-xs font-semibold text-slate-500 mb-1">Before the highlighted line</p>
@@ -226,7 +226,7 @@ export default function AdaptiveLab({ onBack, initialAction = null }) {
       setView(await adaptiveApi.act(base.revision, action, choice, viewMs));
     } catch (e) {
       setError(e.message || 'That did not go through.');
-      load();                                   // an out-of-date page resyncs to where the student is
+      await load();                             // wait until the displayed revision is current
     } finally {
       setBusy(false);
     }
@@ -238,28 +238,28 @@ export default function AdaptiveLab({ onBack, initialAction = null }) {
     setView(v);
     if (initialAction && !started.current && v.actions.some(a => a.id === initialAction)) {
       started.current = true;
-      act(initialAction, null, v);
+      return act(initialAction, null, v);
     }
   }, [initialAction, act]);
 
   useEffect(() => {
-    adaptiveApi.current().then(arrive).catch(e => setError(e.message || 'The lab is not available right now.'));
+    let active = true;
+    adaptiveApi.current().then(v => { if (active) arrive(v); })
+      .catch(e => { if (active) setError(e.message || 'The lab is not available right now.'); });
+    return () => { active = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const answerConsent = async agree => {
     setBusy(true);
     setError(null);
     try {
-      arrive(await adaptiveApi.consent(agree));
+      await arrive(await adaptiveApi.consent(agree));
     } catch (e) {
       setError(e.message || 'That did not go through.');
     } finally {
       setBusy(false);
     }
   };
-
-  const actions = view?.actions ?? [];
-  const answer = choice => act('answer', choice);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
@@ -272,7 +272,18 @@ export default function AdaptiveLab({ onBack, initialAction = null }) {
         {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
         {!view && !error && <p className="text-slate-500">Loading…</p>}
 
-        {view && (
+        {view && <LabScreen {...{ view, busy, act, onBack, answerConsent }} />}
+      </div>
+    </div>
+  );
+}
+
+// The teacher sandbox renders the exact student controls against a synthetic
+// replay. It cannot call the signed-in student's session or consent endpoints.
+export function LabScreen({ view, busy, act, onBack, answerConsent }) {
+  const actions = onBack ? view.actions : view.actions.filter(a => a.id !== 'skip');
+  const answer = choice => act('answer', choice);
+  return (
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             {view.screen === 'consent' && view.consent && (
               <div className="space-y-3">
@@ -328,7 +339,7 @@ export default function AdaptiveLab({ onBack, initialAction = null }) {
                 <div className="space-y-1 text-[15px] text-slate-700">
                   {view.recommendation.why.map((w, i) => <p key={i}>{w}</p>)}
                 </div>
-                <Buttons actions={actions} onAct={act} busy={busy} extra={(
+                <Buttons actions={actions} onAct={act} busy={busy} extra={onBack && (
                   <button type="button" onClick={onBack}
                     className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-400">
                     Back to the map
@@ -344,7 +355,7 @@ export default function AdaptiveLab({ onBack, initialAction = null }) {
                   {view.result.message}
                 </p>
                 {view.result.hint && <p className="text-[15px] text-slate-700">Something to check: {view.result.hint}</p>}
-                <Buttons actions={actions} onAct={act} busy={busy} extra={(
+                <Buttons actions={actions} onAct={act} busy={busy} extra={onBack && (
                   <button type="button" onClick={onBack}
                     className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-400">
                     Back to the map
@@ -370,7 +381,7 @@ export default function AdaptiveLab({ onBack, initialAction = null }) {
                   );
                 })}
                 <p className="text-sm text-slate-600">Your progress on the map is unchanged. Practice there counts as usual.</p>
-                <Buttons actions={actions} onAct={act} busy={busy} plain extra={(
+                <Buttons actions={actions} onAct={act} busy={busy} plain extra={onBack && (
                   <button type="button" onClick={onBack}
                     className="rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700">
                     Back to the map
@@ -379,8 +390,5 @@ export default function AdaptiveLab({ onBack, initialAction = null }) {
               </div>
             )}
           </div>
-        )}
-      </div>
-    </div>
   );
 }

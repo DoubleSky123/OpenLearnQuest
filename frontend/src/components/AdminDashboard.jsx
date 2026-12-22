@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { adminApi, studyApi } from '../services/api';
+import { adaptiveApi, adminApi, studyApi } from '../services/api';
+import ControllerStudio, { LiveDecisions } from './ControllerStudio';
 
 // The classroom study at a glance (counts only, no student data). Hidden when
 // STUDY_ENABLED is off. Refresh with the button during class.
@@ -90,6 +91,8 @@ function formatConfidence(c) {
 }
 
 export default function AdminDashboard({ onBack }) {
+  const [labOpen, setLabOpen] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [overview, setOverview] = useState(null);
   const [students, setStudents] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -97,6 +100,7 @@ export default function AdminDashboard({ onBack }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    adaptiveApi.status().then(r => setLabOpen(r.enabled)).catch(() => {});
     Promise.all([adminApi.getOverview(), adminApi.getStudents()])
       .then(([ov, st]) => { setOverview(ov); setStudents(st); })
       .catch(() => {})
@@ -110,12 +114,17 @@ export default function AdminDashboard({ onBack }) {
       .catch(() => setTimeline([]));
   };
 
+  if (preview) return <ControllerStudio onBack={() => setPreview(false)} />;
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Top bar */}
       <div className="bg-slate-900 sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-8 py-3 flex items-center gap-4">
           <span className="text-white font-bold text-lg">Admin Dashboard</span>
+          {labOpen && <button onClick={() => setPreview(true)}
+            className="rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-violet-500">
+            Controller demo
+          </button>}
           <button onClick={onBack}
             className="ml-auto border border-slate-600 rounded-lg px-3 py-1.5 text-slate-300 text-sm font-semibold hover:bg-slate-800">
             Logout
@@ -197,9 +206,10 @@ export default function AdminDashboard({ onBack }) {
 
         {/* Right: emotion timeline */}
         <div className="flex-1 min-w-0">
+          {labOpen && selected && <LiveDecisions key={selected.id} student={selected}/>}
           {!selected ? (
             <div className="bg-white rounded-xl border border-gray-200 flex items-center justify-center h-64">
-              <p className="text-gray-400">Select a student to view their emotion timeline</p>
+              <p className="text-gray-400">Select a student to view {labOpen ? 'teaching decisions and their emotion timeline' : 'their emotion timeline'}</p>
             </div>
           ) : (
             <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">

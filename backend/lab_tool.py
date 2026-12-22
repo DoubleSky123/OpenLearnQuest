@@ -226,7 +226,7 @@ practice.csv   every exercise attempt (purpose practice). helped_before = a demo
                example or a diagram step came before this attempt.
 tests.csv      every transfer attempt (purpose transfer). Never mixed with practice.
 episodes.csv   one row per teaching episode on the shared exercise: the trigger (the
-               wrong pick), the questions and answers (Q1/Q2 = 69 is node d), the
+               wrong pick), the questions and answers (Q1/Q2 use d for the new node), the
                hypothesis (create | move | head | slip), every step as act:rule, the
                demos shown and the ms on each, declined / asked for help, how it ended
                (how, corrected) and the first transfer attempt after it.

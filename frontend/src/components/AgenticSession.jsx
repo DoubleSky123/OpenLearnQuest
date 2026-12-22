@@ -19,6 +19,7 @@ import GameTimer from './GameTimer';
 import TutorChat from './TutorChat';
 import FinalHintCard from './FinalHintCard';
 import { finalHintFor } from '../services/finalHint';
+import { createPushGate } from '../services/pushGate';
 import ConceptMasteryPanel from './ConceptMasteryPanel';
 import SessionSummaryOverlay from './SessionSummaryOverlay';
 import { LinkedListVisualiser } from './GoalPattern';
@@ -29,7 +30,7 @@ import AnalysisCard from './AnalysisCard';
 
 const MAX_LIVES = 5;
 
-export default function AgenticSession({ moduleId, xp: initialXp, mode, operation: chosenOperation = null, onBack, onXpGained, onComplete }) {
+export default function AgenticSession({ moduleId, xp: initialXp, mode, operation: chosenOperation = null, onBack, onComplete }) {
   const isCompetitive = mode === 'competitive';
 
   // ── Session state ────────────────────────────────────────────────────────────
@@ -53,9 +54,11 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
   const [finalHintOpenId, setFinalHintOpenId] = useState(null);  // which step's final hint the student opened
   const [orderingHint,  setOrderingHint]  = useState(null);  // step-hint decision chain output (ordering)
   const [showOpHint,    setShowOpHint]    = useState(false); // LC-style collapsed hint (Advanced ops only)
-  const boardStateRef   = useRef(null);      // ref mirrors for effects with stale closures
-  const assemblyAreaRef = useRef([]);
-  useEffect(() => { boardStateRef.current = boardState; }, [boardState]);
+  // The push belongs to a specific submission. Board rendering and the
+  // child's onStateChange effect can be one React commit behind that click.
+  const submissionRef = useRef(null);
+  const cancelPushRef = useRef(null);
+  useEffect(() => () => cancelPushRef.current?.(), []);
   const conceptMasteryRef = useRef({});
   const answerTimeMsRef   = useRef(0);
   useEffect(() => { conceptMasteryRef.current = conceptMastery; }, [conceptMastery]);
@@ -74,8 +77,6 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
   const [nodes,        setNodes]        = useState([]);
   const [codePool,     setCodePool]     = useState([]);
   const [assemblyArea, setAssemblyArea] = useState([]);
-  // must live BELOW the declaration — deps arrays are evaluated at render time (TDZ)
-  useEffect(() => { assemblyAreaRef.current = assemblyArea; }, [assemblyArea]);
   const [isCorrect,    setIsCorrect]    = useState(false);
   const [opExecuted,   setOpExecuted]   = useState(false);
   const [errorDetails, setErrorDetails] = useState(null);
@@ -97,7 +98,7 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
   const [activeLevel,      setActiveLevel]      = useState(1);      // type the student is practicing (<= ceiling)
   const [showLevelUp,      setShowLevelUp]      = useState(false);  // level-up choice popup (non-dismissing)
   const levelUpPromptedRef = useRef(false);                        // popup shown once per gap
-  const proactiveTriggeredRef = useRef(false);
+  const [pushGate] = useState(createPushGate);    // one push per question, about the latest mistake
   const tutorOpenKeyRef       = useRef(null);    // board situation the tutor last opened on (tutorOpener.openingKey)
   const animAutoOpenedRef     = useRef(false);   // animation auto-opened once this question
   const maxScaffoldRef        = useRef(0);       // highest scaffold level reached this question (telemetry)
@@ -137,32 +138,32 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
   useEffect(() => {
     // Socratic band (scaffold ≥2) AND a second mistake on THIS question: the first
     // mistake belongs to the animation. Waits while the animation is still open.
-    if (scaffold.level < 2 || errorCountRef.current < 2 || proactiveTriggeredRef.current || showTutor || showHintAnim) return;
+    if (scaffold.level < 2 || errorCountRef.current < 2 || showTutor || showHintAnim) return;
     const q = qRef.current;
-    if (!q || !sessionId) return;
-    proactiveTriggeredRef.current = true;
+    const submission = submissionRef.current;
+    if (!q || !sessionId || !submission || submission.question !== q) return;
+    // A newer mistake while a push is still being written replaces it (services/pushGate.js).
+    const start = pushGate.begin(submission);
+    if (!start) return;
+    if (start.replace) cancelPushRef.current?.();
 
     const qType = q.question_type || 'ordering';
     const proactiveInit = stuckMessage(errorCountRef.current);
-    const pushedFor = openingKey(boardStateRef.current?.focus ?? null);
-    const attemptNow = qType === 'ordering'
-      ? assemblyToText(assemblyAreaRef.current ?? [], q.pseudocode, q.distractors)
-      : (boardStateRef.current?.lines ?? []);
+    const { focus, lines: attemptNow, note, run } = submission.board;
+    const pushedFor = openingKey(focus);
     const correctAnswer = tutorReference(q, attemptNow);
     let accumulated = "";
-    streamTutorChat(
+    cancelPushRef.current = streamTutorChat(
       {
         session_id:      sessionId,   // persists the proactive exchange into memory
         question_title:  q.title,
         question_id:     q.id ?? null,
         operation:       q.operation,
         question_type:   qType,
-        your_answer:     qType === 'ordering'
-          ? assemblyToText(assemblyAreaRef.current ?? [], q.pseudocode, q.distractors)
-          : (boardStateRef.current?.lines ?? []),
-        board_note:      boardStateRef.current?.note ?? null,
-        board_phase:     boardStateRef.current?.focus?.kind ?? null,
-        answer_run:      boardStateRef.current?.run ?? null,
+        your_answer:     attemptNow,
+        board_note:      note,
+        board_phase:     focus?.kind ?? null,
+        answer_run:      run,
         correct_answer:  correctAnswer,
         error_count:     errorCountRef.current,
         messages:        [],
@@ -175,13 +176,18 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
           { role: "user",      content: proactiveInit },
           { role: "assistant", content: accumulated },
         ];
-        if (!accumulated) return;   // an error or a rate-limit notice: no push this time
+        // false: replaced, or a newer mistake came in (the next run of this effect pushes for it)
+        if (!pushGate.end(submission, submissionRef.current)) return;
+        if (!accumulated || modalShownRef.current) return;   // an error or a rate-limit notice: no push this time
         tutorOpenKeyRef.current = pushedFor;
         setProactiveMessage(accumulated);
         setProactiveHistory(history);
         setShowToast(true);
       },
-      (err) => console.warn("[proactive tutor failed]", err),
+      (err) => {
+        pushGate.fail(submission);
+        console.warn("[proactive tutor failed]", err);
+      },
     );
   }, [scaffold.level, errorCount, showHintAnim]); // eslint-disable-line
 
@@ -228,6 +234,9 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
 
   // ── Board init ────────────────────────────────────────────────────────────────
   const initBoard = useCallback((q, { resetErrors = true } = {}) => {
+    cancelPushRef.current?.();
+    cancelPushRef.current = null;
+    submissionRef.current = null;
     if (!q.question_type || q.question_type === 'ordering') {
       const items = q.pseudocode.map((_, i) => ({ index: i, isDistractor: false }));
       const dist  = (q.distractors ?? []).map((_, i) => ({ index: i, isDistractor: true }));
@@ -252,7 +261,7 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
     setProactiveMessage(null);
     setProactiveHistory(null);
     setShowToast(false);
-    proactiveTriggeredRef.current = false;
+    pushGate.reset();
     tutorOpenKeyRef.current = null;
     animAutoOpenedRef.current = false;
     maxScaffoldRef.current = 0;
@@ -265,7 +274,7 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
     setOrderingHint(null);
     setShowOpHint(false);
     setQuestion(q);
-  }, []);
+  }, [pushGate]);   // stable: created once per session
 
   // ── Session start ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -356,14 +365,15 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
       console.warn('[recordResult failed]', e);
       setTimeout(() => setShowSuccess(true), 300);
     });
-  }, [sessionId, questionNumber, onXpGained, recordQuestion, startPrefetch, inferEmotion, emotion]);
+  }, [sessionId, questionNumber, recordQuestion, startPrefetch, inferEmotion, emotion]);
 
   // pick = { line, picked, answer } from the board: WHICH wrong option was chosen.
   // Item analysis (distractor choice rates) needs it; the tutor's [STUDENT HISTORY]
   // shows it as "line 3: curr.next.next". Join to question_attempts on question_id.
   // kind 'suspect' (find_bug): a correct line was taken for the bug — no option
   // was picked, so there is nothing for misconception diagnosis to tag.
-  const handleBoardError = useCallback((pick) => {
+  const handleBoardError = useCallback((pick, board) => {
+    submissionRef.current = { question: qRef.current, board };
     const next = errorCountRef.current + 1;
     setErrorCount(next);
     errorCountRef.current = next;
@@ -414,8 +424,13 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
     } else if (!opExecuted && validation.errors) {
       setErrorDetails(validation.errors);
       // step-hint decision chain: distractor -> altitude escalation -> first-wrong step
-      setOrderingHint(selectOrderingHint(q, assemblyToText(assemblyArea, q.pseudocode, q.distractors)));
+      const lines = assemblyToText(assemblyArea, q.pseudocode, q.distractors);
+      const hint = selectOrderingHint(q, lines);
+      setOrderingHint(hint);
       if (full && !lastErrorRef.current) {
+        submissionRef.current = { question: q, board: orderingState(q, lines, {
+          wrong: true, check: hint?.kind === 'step' ? q.pseudocode[hint.lineIdx] : null,
+        }) };
         const next = errorCountRef.current + 1;
         setErrorCount(next);
         errorCountRef.current = next;
@@ -843,6 +858,7 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
               )}
               {q.question_type === 'find_bug' && (
                 <FindBugBoard
+                  key={q.id}
                   question={q}
                   onComplete={handleBoardComplete}
                   onError={handleBoardError}
