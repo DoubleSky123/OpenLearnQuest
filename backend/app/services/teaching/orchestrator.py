@@ -1,0 +1,2638 @@
+"""A Tutor Agent run: what is on screen, what a move does, what comes next.
+
+One request = one transaction (doc 03.4, transaction A):
+  1. the run must be the caller's; a request id seen before returns its stored
+     response (a resend is never graded twice); the same id with other content
+     is refused;
+  2. the page's revision must be the run's (an old tab gets 409) and the answer
+     must fit the instance on screen (else 422, nothing recorded);
+  3. the help this instance has had is read from the facts BEFORE the answer is
+     graded, so a fact can never claim help that came later;
+  4. compare-and-set the revision, append the facts, move the screen, store the
+     response as the request's receipt, commit. Nothing else writes the run, except
+     a decision resolved after the response (decisions.resolve): it locks the run and
+     runs only if the run is still where the decision was asked.
+
+Who decides what comes next (TA5, doc 7): a policy proposes, the server checks and
+executes. policies.RulePolicy is the baseline (a first plan = the reviewed opening
+path, then the old Game Master's selection on this student's own record; inside the
+tail scenario the lab's section 7 branches); a challenge is a fixed list
+(ScriptPolicy). With TUTOR_AGENT_POLICY agent / agent_memory and TUTOR_AGENT_MODE=on
+the model's planner proposes from the same candidates (decisions.py), never inside
+this transaction: inside an item the move returns `pending` (HTTP 202) and the page
+re-reads; between items the next item is asked for ahead and built when ready.
+In shadow mode the rule runs and the agent's proposal is only logged.
+
+Inside an item the teacher can offer a resource (accept / decline), put a side item
+on screen inside the episode (a prediction on a new list: purpose probe; a smaller
+task, the change on the diagram, naming the arrow: purpose guided), deliver a demo,
+a hint or a video as help on the student's own item, or send them back to it (their
+earlier picks shown). A side item is never a plan item and never a sample: a
+prediction is `probe_answered` (diagnostic), a guided side task `repair_performed`
+(guided). After the tail scenario is solved the student may explain why it works
+(ta:tailWhy, purpose explain).
+
+A challenge (TA4, doc 6.5) is a run whose list is assessment.challenge_plan's:
+unseen items that could close one skill's gaps, one try each, no help. A delayed
+retention check uses an item the rubric reserves (purpose `assessment`: no
+feedback, no episode, never in the planner's context). After every request the
+judgements are brought up to date (assessment.apply) in the same transaction.
+
+A lesson (TA6.5) is a run of the regular game (plan "game", course.py): its
+questions are the game's, and a practice or review question that closes writes the
+game's record once (attempt, mastery, mistakes; never the XP total, the course's
+misconception evidence or the old tutor's tables). Inside a lesson question Group A's
+teaching is the game's own, moved to the server (baseline.py): every wrong answer the
+step's hint, the first one the animation, the second what the answer does on this list,
+the final hint at scaffold 4; the student chooses a newly unlocked question type
+(advance / stay). Group B's fallback is the same rule. Any other run writes no course
+data, and the old routes refuse a `ti_` id.
+
+Group B on a lesson question (TA6.5 phase C, contract v2: `_decide_lesson`): a wrong
+answer, "Show me a hint" or a typed question is a decision the model's planner answers
+after the response, while the page waits (lesson_teacher.build: the question, the
+student's answers, what each does when run, the help so far; never the answer). It
+chooses how to teach (what their answer does, a question, a smaller example, the
+animation, the step's hint, an offer, or a quiet try) and writes Mira's words, which
+the server checks (guards.check_lesson, delivery.py) before they show. A move it may
+not make, or words that fail a check, run Group A's move for the same moment (the
+same line, never said twice in a row). The final hint stays the rule's in both groups.
+After "I'll fix it myself" on a step, a wrong answer on it gets a quiet line and no call.
+
+A student's first lesson opens with a warm-up (TA6.5 phase D, placement.py): two to
+four of the starting-point lab's diagram questions, chosen by the lab's routing, the
+same in every group, no model. Its questions are predictions (no marks, "Not sure" is
+an answer), never lesson questions; "See an example first" and "Skip the warm-up" are
+on its first screen, skip on each question too. Then the lesson's first screen comes
+back and its first question is next.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import random
+from dataclasses import dataclass, field
+from types import SimpleNamespace
+
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from ...models.teaching import (LearnerProfile, LearningEvidence, MasteryAssessment, TeachingDecision,
+                                TeachingEvent, TeachingInstance, TeachingRequest, TeachingRun)
+from .. import adaptive_controller as lab
+from .. import rand
+from ..adaptive_lessons import TASKS as LAB_TASKS
+from . import (assessment, assign, baseline, catalog, course, decisions, grading, lesson_teacher, memory,
+               placement, projection, questions, runtime, tasks)
+from . import turns
+from . import candidates as C
+from . import events as ev
+from . import items as ta_items
+from .contracts import (DEFAULT_SCOPE, INTERRUPTING, ActionRequest, AskRequest, CreateRun, SeenRequest,
+                        ShownRequest)
+from .policies import (POLICIES, SCRIPT as _SCRIPT, Proposal, RulePolicy, entry_of, opening_left,  # noqa: F401
+                       purpose_of)
+
+STATE_VERSION = 2               # 2 (TA5): plan, parent, teach, pending, turn, why, explain_ok
+INTRA = 2                       # game items: the middle of the difficulty knob
+SCRIPT = _SCRIPT                # the opening path (tests replace it)
+
+# what each purpose allows: one try (a check, a prediction, a challenge) and help (practice only)
+SINGLE_ATTEMPT = {"transfer", "diagnose", "probe", "challenge", "assessment", "explain"}
+HELP_PURPOSES = {"practice", "review"}
+# a prediction is recorded, never marked right or wrong; a retention check is not shown either
+NO_FEEDBACK = {"diagnose", "probe", "assessment"}
+# side items, put on screen inside a teaching step: never plan items, never samples
+MEMBER_PURPOSES = {"probe", "guided", "explain"}
+NO_EPISODE = NO_FEEDBACK | MEMBER_PURPOSES
+PURPOSE_ACTION = {"transfer": "transfer", "probe": "probe", "diagnose": "diagnose", "challenge": "challenge",
+                  "assessment": "assess"}
+
+ALLOWED = {
+    "welcome": {"start"},
+    # reveal = open the final hint (a lesson question at scaffold 4); animate = the game's
+    # animation button (a lesson question)
+    "task": {"submit", "help", "accept", "decline", "skip", "pause", "reveal", "animate"},
+    # advance / stay = the student's choice when a question type was unlocked (a lesson)
+    "result": {"next", "explain", "pause", "advance", "stay"},
+    "help": {"continue", "decline", "pause"},
+    "paused": {"resume"},
+    "summary": {"finish"},
+    "ended": set(),
+}
+NEEDS_INSTANCE = {"submit", "help", "accept", "decline", "skip", "reveal", "animate"}
+PARENT_KEYS = ("screen", "instance", "progress", "result", "offer", "declined", "last_target", "message", "help",
+               "why")
+
+SAY = {
+    "welcome": "A short practice plan on linked lists. Every answer is checked on the server, so take your time.",
+    "right_more": "Right. On to the next part.",
+    "right_done": "Done.",
+    "wrong": "Not this one. Try again, or ask for a hint.",
+    "wrong_offer": "Still not it. Would a hint help? You can also keep going on your own.",
+    "declined": "OK. Keep going on your own; ask whenever you want a hint.",
+    "recorded": "Your answer is saved.",
+    "check_right": "Right, on your own.",
+    "check_wrong": "Not this time. This one was a check without hints, so we move on.",
+    "skipped": "Skipped. This kind of exercise can come back later.",
+    "paused": "Paused. Your place is saved.",
+    "summary": "That is the end of this plan.",
+    "ended": "This plan is finished.",
+    "lesson_summary": "That is the end of this lesson.",       # a unit's lesson is not a "plan" to the student
+    "lesson_ended": "This lesson is finished.",
+}
+
+HOW = {
+    "independent": "on your own, first try.",
+    "corrected": "on your own, after another try.",
+    "assisted": "with help.",
+    "missed": "not yet on your own.",
+    "skipped": "not finished.",
+    "recorded": "your prediction is saved.",
+    "saved": "your answer is saved.",
+}
+
+# The lab's own demos, for the tail blank: what the student's last wrong pick does.
+LAB_PICK_DEMO = {("tail", "curr"): "moveDemo", ("tail", "head"): "headMoveDemo"}
+OFFER_KIND = {"ask": "trace", "repair": "trace", "demonstrate": "demo", "explain": "hint", "video": "video"}
+# What a milestone says, by what the rubric checked (assessment.judge_*): a skill needs
+# several kinds of exercise; an operation needs every step on a first try and the whole
+# operation once (one full fill-in can do both); a scope, every skill and operation in it.
+MILESTONE_SAY = {
+    # a skill's name is a noun phrase ("A variable versus a link"): it stands on its own
+    "verified": "Checked: {name}. You got it right on your own, in different kinds of exercises.",
+    "verified_operation": "Checked: every step of {name} on your own, first try, and the whole operation once.",
+    "verified_scope": "Checked: every skill and operation in {name}.",
+    "retained": "{name}: still right on your own, a week or more after it was checked.",
+    "needs_check": "{name}: something since the check says it is worth checking again.",
+}
+
+
+class Conflict(Exception):
+    """409: the page is out of date, or the run has ended."""
+
+
+class Raced(Conflict):
+    """Opening a plan: another request changed the active plan between our read and our
+    write (two tabs, a double click, React's development double mount resending the same
+    request). `open_run` reads again once; a second race is a plain 409."""
+
+
+class Invalid(Exception):
+    """422: a move or answer that does not fit what is on screen. Nothing recorded."""
+
+
+class NotFound(Exception):
+    """404: no such run for this student (never says whose it is)."""
+
+
+def policy_for(run: TeachingRun):
+    """Who decides when the rule decides: a challenge's fixed list, else the rule."""
+    return POLICIES["script"] if (run.state or {}).get("plan") == "fixed" else POLICIES["rule"]
+
+
+# ── state ──────────────────────────────────────────────────────────────────────
+
+def initial_state(script=None, plan: str = "opening") -> dict:
+    if script is None:
+        script = list(SCRIPT) if plan == "opening" else []
+    return {"v": STATE_VERSION, "screen": "welcome", "plan": plan, "script": list(script), "step": 0,
+            "instance": None, "prepared": None, "progress": _fresh_progress(), "result": None,
+            "offer": None, "help": None, "declined": False, "paused_from": None, "finished": [],
+            "message": "welcome", "last_target": None, "episode": None, "parent": None, "parent_key": None,
+            "teach": None, "pending": None, "turn": {"key": "welcome", "rev": 0}, "why": None, "explain_ok": False,
+            "game": None, "effect": None, "unlock": None, "unlock_asked": {}}
+
+
+def _fresh_progress() -> dict:
+    return {"solved": {}, "attempts": {}, "wrong": {}, "helps": [], "last_lab_choice": None, "picks": []}
+
+
+def _teach(st: dict) -> dict:
+    """The teaching state of the open episode (lab section 7: asked, helped, ...)."""
+    if not st.get("teach"):
+        st["teach"] = {"accepted": False, "asked": 0, "q1": None, "helped": [], "after_help": 0,
+                       "member_wrong": 0, "last_demo": None, "choice": None, "tags": []}
+    return st["teach"]
+
+
+def _member(st: dict, inst: TeachingInstance | None) -> bool:
+    return bool(st.get("parent")) and inst is not None and inst.purpose in MEMBER_PURPOSES
+
+
+def _lesson_item(st: dict, inst: TeachingInstance | None) -> bool:
+    """One of a lesson's own questions (the game's), not a side item inside a teaching step."""
+    return (st.get("plan") == "game" and inst is not None and inst.item_key.startswith("op:")
+            and not _member(st, inst))
+
+
+def _game_item(st: dict, inst: TeachingInstance | None) -> bool:
+    """A lesson's practice or review question: the game's own teaching applies (Group A)."""
+    return _lesson_item(st, inst) and inst.purpose in HELP_PURPOSES
+
+
+def actions(state: dict, inst: TeachingInstance | None) -> list[str]:
+    screen = state["screen"]
+    acts = set(ALLOWED.get(screen, set()))
+    if screen == "welcome" and placement.running(state):
+        acts |= {"help", "skip"}                     # the warm-up: see an example first, or skip it
+    if screen == "task":
+        if not state.get("offer"):
+            acts.discard("accept")
+        if _member(state, inst):
+            acts -= {"help", "skip", "accept"}          # decline = "I'll fix it myself" / "never mind"
+        else:
+            if not state.get("offer"):
+                acts.discard("decline")
+            if inst is None or inst.purpose not in HELP_PURPOSES:
+                acts.discard("help")
+        if not _game_item(state, inst):
+            acts -= {"reveal", "animate"}
+        elif not (state.get("game") or {}).get("final_ready"):
+            acts.discard("reveal")
+    elif screen == "result":
+        if not state.get("explain_ok"):
+            acts.discard("explain")
+        if state.get("unlock"):
+            acts.discard("next")                         # the student chooses first, as in the game
+        else:
+            acts -= {"advance", "stay"}
+    elif screen == "help":
+        if not (state.get("help") or {}).get("teach"):
+            acts.discard("decline")
+    return sorted(acts)
+
+
+def _planned(state: dict) -> int:
+    if state.get("plan") in (None, "opening", "fixed"):
+        return len(state.get("script") or [])
+    if state.get("plan") == "game":
+        return course.MAX_ITEMS                       # a lesson ends after the game's session length
+    return C.SESSION_LEN
+
+
+def _text(state: dict, key: str | None) -> str | None:
+    if not key:
+        return None
+    if key in SAY:
+        return SAY[key]
+    line = turns.LINES.get(key)
+    if not line or not line[1]:
+        return None
+    back = "line 4" if state.get("parent_key") == "lab:tail" else "your exercise"
+    return line[1].format(back_line=back)
+
+
+def _say(m: "Move", key: str | None, **kw) -> None:
+    """What the screen's message and the teacher's turn say now (the same reviewed line)."""
+    m.state["message"] = key
+    if key is None:
+        m.state["turn"] = None
+    else:
+        turns.set_turn(m.state, key, m.facts.revision, **kw)
+
+
+# ── the public view (an allow-list: nothing private is ever copied in) ────────
+
+def view(db: Session, run: TeachingRun, state: dict | None = None) -> dict:
+    state = state if state is not None else run.state
+    screen = state["screen"]
+    inst = db.get(TeachingInstance, state["instance"]) if state.get("instance") else None
+    out = {
+        "run_id": run.id, "revision": run.revision, "status": run.status, "screen": screen,
+        "actions": actions(state, inst),
+        "message": _text(state, state.get("message")),
+        "progress": {"done": len(state.get("finished") or []), "planned": _planned(state)},
+    }
+    if inst is not None and screen in ("task", "result", "help"):
+        task = tasks.view(inst.public_payload, state.get("progress"))
+        task.update(instance_id=inst.id, purpose=inst.purpose)
+        # the wrong picks on the step on screen: a wrong blank on line 2 is no earlier try at
+        # line 3, nor a wrong line an earlier try at its fix
+        step = grading.open_target(inst.private_grading, state.get("progress"))
+        earlier = [p for p in (state.get("progress") or {}).get("picks") or []
+                   if p.get("outcome") == "wrong" and step is not None and p.get("target") == step]
+        if earlier and inst.purpose not in NO_FEEDBACK:
+            task["earlier"] = [{"target": p["target"], "choice": p["choice"]} for p in earlier]
+        if (screen == "result" and task.get("kind") == "find_bug" and task.get("phase") == "done"
+                and _lesson_item(state, inst)):
+            # the game's "Why was this a bug?" once it is fixed: the answer is on the board by now
+            task["explanation"] = (inst.private_grading.get("question") or {}).get("bug_explanation")
+        out["task"] = task
+    if state.get("parent") and screen in ("task", "help"):
+        out["side"] = {"of": state["parent"].get("title")}
+    if state.get("result") and screen in ("task", "result"):
+        out["result"] = copy.deepcopy(state["result"])
+    if state.get("offer") and screen == "task":
+        out["offer"] = {"help": state["offer"].get("help")}
+    if state.get("help") and screen == "help":
+        out["help"] = {k: copy.deepcopy(v) for k, v in state["help"].items() if k != "teach"}
+    game = state.get("game") or {}
+    if screen == "task" and game.get("final_ready") and _game_item(state, inst):
+        final = {"available": True}           # the answer itself only once the student opened it, for this step
+        shown_for = game.get("final") or {}
+        if shown_for.get("target") == grading.open_target(inst.private_grading, state.get("progress")):
+            final.update({k: shown_for.get(k) for k in ("step", "label", "answer", "why", "help_id")})
+        out["final_hint"] = final
+    effect = state.get("effect")
+    if effect and effect.get("rev") == run.revision and screen in ("task", "help"):
+        out["effect"] = {k: effect.get(k) for k in ("kind", "help_id", "operation")}
+    if state.get("unlock") and screen == "result":
+        u = state["unlock"]
+        out["unlock"] = {"operation": u["operation"], "from": baseline.TYPE_NAME.get(u["active"]),
+                         "to": baseline.TYPE_NAME.get(u["ceiling"]), "fresh": u["fresh"]}
+    if state.get("pending") and run.status == "active":
+        out["pending"] = {"retry_after_ms": decisions.RETRY_AFTER_MS}
+        if state["pending"].get("lesson"):          # Mira writes her own line: the page waits longer
+            out["pending"]["wait_ms"] = decisions.wait_ms(state["pending"])
+            out["pending"]["about"] = state["pending"].get("trigger")   # wrong_answer / help / question
+    if screen in ("summary", "ended"):
+        out["summary"] = [{k: f.get(k) for k in ("title", "item_key", "purpose", "how", "how_text", "attempts", "helps",
+                                                    "retried")}
+                          for f in state.get("finished") or []]
+    if _lesson_item(state, inst) and screen in ("task", "result"):
+        # a lesson's question says why it comes now as the game does: its banner (none for practice)
+        kind = (inst.private_grading.get("course") or {}).get("purpose")
+        if kind in baseline.BANNER:
+            out["banner"] = {"kind": kind, "text": baseline.BANNER[kind]}
+    else:
+        why = turns.why(state.get("why")) if screen in ("task", "result") and inst is not None else None
+        if why and not state.get("parent"):
+            out["why"] = why
+    turn = turns.compose(state, out)
+    if turn is not None:
+        out["teacher_turn"] = turn
+    ms = milestones(db, run)
+    if ms:
+        out["milestones"] = ms
+    if state.get("plan") == "game" and run.focus:
+        out["lesson"] = course.lesson_view(db, run)
+    pl = state.get("placement")
+    if pl and (pl.get("status") == "running" or screen == "welcome"):
+        out["placement"] = {"status": pl["status"], "asked": len(pl.get("answers") or {}), "most": placement.MOST,
+                            "labels": placement.labels(pl["status"], out["actions"])}
+    return out
+
+
+def _subject_name(subject: str) -> str:
+    if subject.startswith("op:"):
+        return baseline.op_title(subject[3:])
+    if subject.startswith("scope:"):
+        sc = (assessment.rubric().get("scopes") or {}).get(subject[6:]) or {}
+        return sc.get("say") or "the basics"
+    return (catalog.kcs().get(subject) or {}).get("name") or subject
+
+
+def _exercises(db: Session, accepted_ids: list[str]) -> int:
+    """How many exercises a judgement's accepted evidence came from: its evidence rows
+    (one per step or skill, several from one fill-in) and whole-operation passes
+    (`instance:<id>`), counted by the instance they were answered on."""
+    inst = {i.split(":", 1)[1] for i in accepted_ids if i.startswith("instance:")}
+    rows = [i for i in accepted_ids if not i.startswith("instance:")]
+    if rows:
+        inst |= set(db.execute(select(LearningEvidence.instance_id).where(LearningEvidence.id.in_(rows))).scalars())
+    inst.discard(None)
+    return len(inst)
+
+
+def milestones(db: Session, run: TeachingRun) -> list[dict]:
+    """Judgements worth telling the student once (UI doc 5: a skill checked, still
+    there a week later, worth checking again), until the page says it showed them.
+    Only a subject's current conclusion (TA6.5 section 8): a judgement a later one
+    replaced is never shown, seen or not ("checked", then "worth checking again"
+    before the page showed the first: only the second), and that is decided before
+    the last three are kept."""
+    evs = list(db.execute(select(TeachingEvent).where(
+        TeachingEvent.user_id == run.user_id, TeachingEvent.module_id == run.module_id,
+        TeachingEvent.scope == run.scope, TeachingEvent.kind.in_(("assessment_recorded", "milestone_seen")))
+        .order_by(TeachingEvent.seq)).scalars())
+    seen = {e.payload.get("event_id") for e in evs if e.kind == "milestone_seen"}
+    current = {(e.payload or {}).get("subject"): e.id for e in evs if e.kind == "assessment_recorded"}
+    last_ret: dict[str, str | None] = {}
+    out = []
+    for e in evs:
+        if e.kind != "assessment_recorded":
+            continue
+        p = e.payload or {}
+        subj = p.get("subject") or ""
+        ret = (p.get("retention") or {}).get("status")
+        typ = None
+        if p.get("result") == "verified" and p.get("previous") != "verified":
+            typ = "verified"
+        elif p.get("result") == "needs_check" and p.get("previous") == "verified":
+            typ = "needs_check"
+        elif ret == "retained" and last_ret.get(subj) != "retained":
+            typ = "retained"
+        last_ret[subj] = ret
+        if typ is None or e.id in seen or current.get(subj) != e.id:
+            continue
+        name = _subject_name(subj)
+        ids = db.execute(select(MasteryAssessment.accepted_ids).where(MasteryAssessment.event_id == e.id)).scalar()
+        n = _exercises(db, ids or [])
+        say = MILESTONE_SAY.get(f"{typ}_{p.get('kind')}") or MILESTONE_SAY[typ]
+        out.append({"event_id": e.id, "type": typ, "scope": subj, "kind": p.get("kind"), "name": name,
+                    "status": p.get("result"), "issued_at": e.occurred_at.isoformat() if e.occurred_at else None,
+                    "says": say.format(name=name),
+                    "evidence_summary": (f"From {n} exercise{'s' if n != 1 else ''} done on your own, first try."
+                                         if n else None),
+                    "allowed_action": "challenge" if typ == "needs_check" and subj.startswith("KC") else None})
+    return out[-3:]
+
+
+# ── requests: receipts and digests ─────────────────────────────────────────────
+
+def digest_of(path: str, body: dict) -> str:
+    data = {k: v for k, v in body.items() if k != "request_id"}
+    raw = json.dumps({"path": path, "body": data}, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _receipt(db: Session, user_id: str, request_id: str) -> TeachingRequest | None:
+    return db.execute(select(TeachingRequest).where(TeachingRequest.user_id == user_id,
+                                                    TeachingRequest.request_id == request_id)).scalar_one_or_none()
+
+
+def _replay(db: Session, rec: TeachingRequest, digest: str, run_id: str | None = None) -> dict:
+    if rec.digest != digest or (run_id is not None and rec.run_id != run_id):
+        raise Invalid("This request id was already used for a different request.")
+    out = copy.deepcopy(rec.response)
+    run = db.get(TeachingRun, rec.run_id) if rec.run_id else None
+    out["replayed"] = True
+    out["current_revision"] = run.revision if run is not None else None
+    return out
+
+
+def _store(db: Session, run: TeachingRun, user_id: str, request_id: str, digest: str, response: dict) -> None:
+    db.add(TeachingRequest(user_id=user_id, scope=run.scope, run_id=run.id, request_id=request_id, digest=digest,
+                           accepted_revision=run.revision, response=response, created_at=ev.now()))
+
+
+# ── reading ────────────────────────────────────────────────────────────────────
+
+def active_run(db: Session, user_id: str, module_id: str = "singly", scope: str = DEFAULT_SCOPE) -> TeachingRun | None:
+    return db.execute(select(TeachingRun).where(TeachingRun.user_id == user_id, TeachingRun.module_id == module_id,
+                                                TeachingRun.scope == scope, TeachingRun.active_slot == "1")
+                      ).scalar_one_or_none()
+
+
+def owned_run(db: Session, user_id: str, run_id: str) -> TeachingRun:
+    run = db.get(TeachingRun, run_id) if isinstance(run_id, str) and len(run_id) <= 40 else None
+    if run is None or run.user_id != user_id:
+        raise NotFound()
+    return run
+
+
+# ── opening a run ──────────────────────────────────────────────────────────────
+
+def _plan_for(db: Session, user_id: str, module_id: str, scope: str, assigned: str) -> str:
+    """A new practice run's plan: the agent's own (mode on, an agent policy), else the
+    reviewed opening path until every item of it was closed once, then the rule's
+    adaptive plan."""
+    if assigned in ("agent", "agent_memory") and runtime.mode() == "on":
+        return "agent"
+    snap = decisions.snapshot(db, SimpleNamespace(user_id=user_id, module_id=module_id, scope=scope), {})
+    done = {c["item_key"] for c in snap.closed if c.get("how") != "skipped"}
+    return "opening" if any(entry_of(e)[0] not in done for e in SCRIPT) else "adaptive"
+
+
+def _end_reason(body: CreateRun, current: TeachingRun, switching: bool) -> str:
+    """Why opening a plan ends the active one: an old practice plan moved into the
+    game (migrated), another unit or skill (restart / challenge), start over."""
+    if body.restart or not switching:
+        return "restart"
+    if body.intent == "lesson":
+        return "migrated" if not (current.objective or "").startswith("lesson:") else "restart"
+    return "challenge"
+
+
+def open_run(db: Session, user_id: str, body: CreateRun) -> dict:
+    """Resume the active run, or (restart, a challenge of another skill, or none
+    active) start a new one. Exposure is never reset: an item seen in an earlier run
+    is not new. Resuming judges again with the clock (a check can lapse with time),
+    and finishes a decision that was left waiting past its deadline with the rule.
+
+    Two opens at once: the one that loses the race to end the old plan (or to recover
+    a decision left waiting) starts over from a fresh read, where it answers like a
+    resend of the winner (the same request id: its stored response) or resumes the
+    plan the winner opened. Found in the lesson walk: a unit card opened after a
+    finished lesson showed "This plan just changed" (the development double mount)."""
+    try:
+        return _open_run(db, user_id, body)
+    except Raced:
+        db.rollback()
+        return _open_run(db, user_id, body)
+
+
+def _open_run(db: Session, user_id: str, body: CreateRun) -> dict:
+    digest = digest_of("runs", body.model_dump(mode="json"))
+    rec = _receipt(db, user_id, body.request_id)
+    if rec is not None:
+        return _replay(db, rec, digest)
+    scope = DEFAULT_SCOPE
+    current = active_run(db, user_id, body.module_id, scope)
+    objective, script, unit = "singly_basics", None, None
+    if body.intent == "challenge":
+        if body.goal not in assessment.rubric()["skills"]:
+            raise Invalid("Say which skill to check.")
+        objective = f"challenge:{body.goal}"
+    elif body.intent == "lesson":                   # a unit card of the regular game (TA6.5)
+        op = body.focus.operation if body.focus else None
+        unit = course.unit_for(course.gm.get_mastery_map(db, user_id, body.module_id), op)
+        if unit is None:
+            raise Conflict("This unit is not open yet.")
+        objective = f"lesson:{unit.id}"
+    # a lesson whose last question closed (its summary is up) is over: a unit card opens a new one
+    over = current is not None and (current.state or {}).get("plan") == "game" and current.screen == "summary"
+    switching = (body.intent in ("challenge", "lesson")
+                 and (current is None or current.objective != objective or over))
+    if current is not None and not body.restart and not switching:
+        if decisions.orphaned((current.state or {}).get("pending")):
+            _recover(db, current, body.request_id, digest)
+        _project(db, ev.Facts(db, current, current.revision, request_id=body.request_id, digest=digest))
+        response = view(db, current)
+        _store(db, current, user_id, body.request_id, digest, response)
+        return _commit(db, user_id, body.request_id, digest, response)
+    assigned = assign.resolve(db, user_id, body.module_id, scope)     # before anything the groups do differently
+    plan = "fixed"
+    if body.intent == "lesson":
+        plan = "game"
+    elif body.intent == "challenge":
+        found = assessment.challenge_plan(db, user_id, body.goal, module_id=body.module_id, scope=scope)
+        if not found["items"]:
+            raise Conflict(found["say"])
+        script = [{"item": x["item_key"], "purpose": x["purpose"], "target": x.get("target"),
+                   "intra": x.get("intra"), "seed": x.get("seed")} for x in found["items"]]
+    else:
+        plan = _plan_for(db, user_id, body.module_id, scope, assigned.policy)
+    restart_of = None
+    if current is not None:
+        new_rev = current.revision + 1
+        if not _bump(db, current, current.revision, new_rev):
+            raise Raced("This plan just changed. Reload and try again.")
+        state = copy.deepcopy(current.state)
+        facts = ev.Facts(db, current, new_rev, request_id=body.request_id, digest=digest)
+        _end(db, facts, current, state, reason="finished" if over else _end_reason(body, current, switching))
+        db.flush()                     # the old run leaves the active slot before the new one takes it
+        restart_of = current.id
+    state0 = initial_state(script, plan)
+    if unit is not None:                            # a lesson opens on its unit, as the path shows it
+        title, text = baseline.lesson_welcome(unit)
+        state0["message"] = None
+        warm = placement.due(db, user_id, body.module_id, scope)
+        if warm is not None:                        # the first lesson: the warm-up comes first (placement.py)
+            state0["placement"] = warm
+            turns.set_turn(state0, "placement_welcome", 0, text=f"{unit.big_idea} {placement.WARM_UP}", title=title)
+        else:
+            back = _welcome_back(db, user_id, body.module_id, scope, assigned.policy, state0)
+            turns.set_turn(state0, "lesson_welcome", 0, text=f"{back} {text}" if back else text, title=title)
+    run = TeachingRun(id=ev.new_id("tr"), user_id=user_id, module_id=body.module_id, scope=scope,
+                      objective=objective, assigned_policy=assigned.policy,
+                      policy_version=decisions.POLICY_VERSION, revision=0,
+                      screen="welcome", state=state0, status="active", active_slot="1",
+                      started_at=ev.now(), updated_at=ev.now())
+    if unit is not None:
+        run.focus = {"operation": body.focus.operation, "unit": unit.id}
+        run.course_session_id = course.open_session(db, user_id, body.module_id).id
+    db.add(run)
+    try:
+        db.flush()
+    except IntegrityError:             # another tab opened one first: resume it
+        db.rollback()
+        current = active_run(db, user_id, body.module_id, scope)
+        if current is None:
+            raise Conflict("Could not open a plan. Try again.") from None
+        return view(db, current)
+    facts = ev.Facts(db, run, 0, request_id=body.request_id, digest=digest)
+    facts.add("run_started", {"policy": policy_for(run).name, "assigned_policy": run.assigned_policy,
+                              "assignment": {"id": assigned.id, "source": assigned.source,
+                                             "since": assigned.assigned_at.isoformat()},
+                              "objective": objective, "script": run.state["script"], "plan": plan,
+                              "focus": run.focus, "course_session_id": run.course_session_id,
+                              "mode": decisions.mode_for(run), "policy_version": decisions.POLICY_VERSION,
+                              "bank_version": tasks.BANK_VERSION, "state_version": STATE_VERSION,
+                              "restart_of": restart_of})
+    if decisions.mode_for(run) == "agent" and not placement.running(run.state):   # the first item, asked ahead
+        state = copy.deepcopy(run.state)
+        m = Move(db, run, state, None, facts, None)
+        _request_between(m, "start")
+        run.state = m.state
+    _project(db, facts)
+    response = view(db, run)
+    _store(db, run, user_id, body.request_id, digest, response)
+    return _commit(db, user_id, body.request_id, digest, response)
+
+
+def _welcome_back(db: Session, user_id: str, module_id: str, scope: str, policy: str, state0: dict) -> str | None:
+    """A new lesson after an earlier one (spec section 8, "Returning learner"): only the
+    memory group (agent_memory, while its planner decides) hears how the last lesson
+    went, counted from its record; Group A and the no-memory group (`agent`) get the
+    unit's welcome alone, as anyone does with nothing to count."""
+    if policy != "agent_memory" or decisions.mode_for(SimpleNamespace(state=state0, assigned_policy=policy)) != "agent":
+        return None
+    last = db.execute(select(TeachingRun).where(TeachingRun.user_id == user_id, TeachingRun.module_id == module_id,
+                                                TeachingRun.scope == scope, TeachingRun.status == "ended",
+                                                TeachingRun.objective.like("lesson:%"))
+                      .order_by(TeachingRun.ended_at.desc(), TeachingRun.started_at.desc()).limit(1)).scalar()
+    if last is None:
+        return None
+    done = [f for f in (last.state or {}).get("finished") or [] if f.get("how") != "skipped"]
+    # right on the first try with no help, on this question (seen before or not: the recap's "on your own")
+    own = sum(1 for f in done if f.get("how") in ("independent", "corrected") and not f.get("retried"))
+    return turns.welcome_back(len(done), own)
+
+
+def reassign(db: Session, user_id: str, policy: str, *, by: str, reason: str,
+             module_id: str = "singly", scope: str = DEFAULT_SCOPE) -> dict:
+    """The server-side tool's way to move a student to another teaching policy
+    (`teaching_tool.py assign`): the assignment changes and the active plan, if
+    any, ends (reason `reassigned`) in one transaction, so the next plan starts
+    under the new policy and no plan changes policy halfway."""
+    row, before = assign.reassign(db, user_id, module_id, scope, policy, by=by, reason=reason)
+    ended = None
+    current = active_run(db, user_id, module_id, scope)
+    if current is not None:
+        new_rev = current.revision + 1
+        if not _bump(db, current, current.revision, new_rev):
+            db.rollback()
+            raise Conflict("This plan just changed. Try again.")
+        state = copy.deepcopy(current.state)
+        facts = ev.Facts(db, current, new_rev, request_id=f"tool_{runtime.hex24()}")
+        _end(db, facts, current, state, reason="reassigned")
+        _project(db, facts)
+        ended = current.id
+    db.commit()
+    return {"policy": row.policy, "previous": before, "ended_run": ended}
+
+
+def _recover(db: Session, run: TeachingRun, request_id: str, digest: str) -> None:
+    """A decision left waiting past its deadline (the server restarted, the planner
+    call died): the rule's proposal from the same eligible set runs now."""
+    new_rev = run.revision + 1
+    if not _bump(db, run, run.revision, new_rev):
+        raise Raced("This plan just changed. Reload and try again.")
+    state = copy.deepcopy(run.state)
+    row = db.get(TeachingDecision, state["pending"]["decision"])
+    facts = ev.Facts(db, run, new_rev, request_id=request_id, digest=digest)
+    facts.episode = state.get("episode")
+    inst = db.get(TeachingInstance, state["instance"]) if state.get("instance") else None
+    m = Move(db, run, state, inst, facts, None)
+    state["pending"] = None
+    if row is not None and row.status in decisions.ACTIVE:
+        p = decisions.copy_rule(row)
+        facts.add("fallback_used", {"reason": "orphaned", "decision_id": row.id}, decision_id=row.id,
+                  instance_id=state.get("instance"))
+        _execute_in_item(m, p, row.id, "rule", row.trigger, always_record=True)
+        row.status, row.executor, row.fallback_reason = "executed", "rule", "orphaned"
+        row.executed, row.resolved_at = p.as_dict(), ev.now()
+    _save(m)
+
+
+def _commit(db: Session, user_id: str, request_id: str, digest: str, response: dict) -> dict:
+    try:
+        db.commit()
+    except IntegrityError:             # a racing resend of this request landed first
+        db.rollback()
+        rec = _receipt(db, user_id, request_id)
+        if rec is not None:
+            return _replay(db, rec, digest)
+        raise Conflict("This page is out of date. Reload and try again.") from None
+    return response
+
+
+def _bump(db: Session, run: TeachingRun, expected: int, new_rev: int) -> bool:
+    res = db.execute(update(TeachingRun)
+                     .where(TeachingRun.id == run.id, TeachingRun.revision == expected)
+                     .values(revision=new_rev, updated_at=ev.now())
+                     .execution_options(synchronize_session=False))
+    if res.rowcount != 1:
+        return False
+    run.revision = new_rev
+    return True
+
+
+# ── a move ─────────────────────────────────────────────────────────────────────
+
+@dataclass
+class Move:
+    db: Session
+    run: TeachingRun
+    state: dict
+    inst: TeachingInstance | None
+    facts: ev.Facts
+    body: ActionRequest | None
+    graded: grading.Graded | None = None
+    help_before: list = field(default_factory=list)
+    rendered: list = field(default_factory=list)    # decisions whose move this request put on the page
+
+
+def act(db: Session, user_id: str, run_id: str, body: ActionRequest) -> dict:
+    run = owned_run(db, user_id, run_id)
+    digest = digest_of(f"runs/{run.id}/actions", body.model_dump(mode="json"))
+    rec = _receipt(db, user_id, body.request_id)
+    if rec is not None:
+        return _replay(db, rec, digest, run.id)
+    if run.status != "active":
+        raise Conflict("This plan has ended.")
+    if body.revision != run.revision:
+        raise Conflict("This page is out of date. Reload to see where you are.")
+    state = copy.deepcopy(run.state)
+    inst = db.get(TeachingInstance, state["instance"]) if state.get("instance") else None
+    if body.action not in actions(state, inst):
+        raise Invalid(f"'{body.action}' is not available on this screen.")
+    if body.action in NEEDS_INSTANCE and state["screen"] != "welcome":
+        if not body.instance_id:
+            raise Invalid("Say which exercise this is for.")
+        if inst is None or body.instance_id != inst.id:
+            raise Conflict("This page is out of date. Reload to see where you are.")
+    elif body.instance_id is not None and state["screen"] == "welcome":
+        raise Invalid("Nothing is on screen to name yet.")
+    graded, help_before = None, []
+    if body.action == "submit":
+        if body.answer is None:
+            raise Invalid("Send an answer.")
+        try:
+            graded = grading.grade(inst.private_grading, inst.public_payload, state["progress"], body.answer)
+        except grading.GradingError as e:
+            raise Invalid(str(e)) from None
+        evs = ev.of_instance(db, inst.id)
+        if _placement_item(state, inst):           # a warm-up answer: the example watched before it is help
+            evs = placement.example_facts(db, run.user_id, run.module_id, run.scope,
+                                          (state.get("placement") or {}).get("examples")) + evs
+        help_before = ev.assistance(evs)           # before this answer, from the facts
+    elif body.answer is not None:
+        raise Invalid("Only a submission carries an answer.")
+
+    new_rev = run.revision + 1
+    if not _bump(db, run, body.revision, new_rev):
+        db.rollback()
+        rec = _receipt(db, user_id, body.request_id)
+        if rec is not None:
+            return _replay(db, rec, digest, run_id)
+        raise Conflict("This page is out of date. Reload to see where you are.")
+    # The run row is ours now. A next item asked for ahead may have been built since
+    # the state above was read (that changes no revision): take it from the row.
+    fresh = db.execute(select(TeachingRun.state).where(TeachingRun.id == run.id)).scalar()
+    if fresh is not None:
+        state["prepared"] = copy.deepcopy(fresh.get("prepared"))
+    facts = ev.Facts(db, run, new_rev, request_id=body.request_id, digest=digest)
+    facts.episode = state.get("episode")
+    if state.get("pending"):                       # the student moved first: that decision will not run
+        decisions.discard(db, state["pending"].get("decision"))
+        state["pending"] = None
+    m = Move(db, run, state, inst, facts, body, graded, help_before)
+    HANDLERS[body.action](m)
+    _save(m)
+    _project(db, facts)
+    response = view(db, run, m.state)
+    _store(db, run, user_id, body.request_id, digest, response)
+    return _commit(db, user_id, body.request_id, digest, response)
+
+
+def _save(m: Move) -> None:
+    m.run.state = m.state
+    m.run.screen = m.state["screen"]
+    m.run.current_instance_id = m.state.get("instance")
+    m.run.pending_decision_id = (m.state.get("pending") or {}).get("decision")
+    m.run.updated_at = ev.now()
+    _keep_rendered(m)
+
+
+def _keep_rendered(m: Move) -> None:
+    """What the page is given for each decision whose move ran in this request, kept on
+    its row for the teacher (TA6.5 section 9: proposed, rendered and seen are told apart;
+    `seen` is the page's help_shown / item_shown fact). Mira's words and the help they
+    carry, the screen; never the student's words (a typed question is not in the turn).
+    A reviewed line is kept by its key: the replay reference."""
+    if not m.rendered:
+        return
+    st = m.state
+    t = st.get("turn") or {}
+    snap = {"revision": m.facts.revision, "screen": st.get("screen"), "instance": st.get("instance")}
+    turn = {k: t[k] for k in ("key", "ref", "title", "text", "question", "help_id") if t.get(k)}
+    if turn:
+        snap["turn"] = turn
+    if t.get("buttons"):
+        snap["buttons"] = [b[0] for b in t["buttons"]]
+    for k, keys in (("offer", ("help", "resource")), ("help", ("kind", "help_id")), ("effect", ("kind", "help_id"))):
+        v = st.get(k)
+        if isinstance(v, dict):
+            snap[k] = {x: v[x] for x in keys if v.get(x) is not None}
+    for k in ("message", "why"):
+        if st.get(k):
+            snap[k] = st[k]
+    for did in dict.fromkeys(m.rendered):
+        row = m.db.get(TeachingDecision, did)
+        if row is not None and row.rendered is None:
+            row.rendered = copy.deepcopy(snap)
+    m.rendered.clear()
+
+
+def _project(db: Session, facts: ev.Facts) -> None:
+    """The student model, the episodes, then the judgements, in this request's
+    transaction (doc 3.4 A): if any fails, nothing of the request is kept. A recorded
+    judgement is a fact too: the folds pass over it so they stay at the last seq."""
+    projection.apply(db, facts.profile)
+    memory.apply(db, facts.profile)
+    if assessment.apply(db, facts):
+        projection.apply(db, facts.profile)
+        memory.apply(db, facts.profile)
+
+
+def _view_ms(m: Move) -> dict:
+    return {"view_ms": m.body.view_ms} if m.body is not None and m.body.view_ms is not None else {}
+
+
+def _start(m: Move) -> None:
+    m.facts.add("navigated", {"action": "start", "from": "welcome", **_view_ms(m)})
+    _advance(m, "start")
+
+
+# ── between items: what comes next ─────────────────────────────────────────────
+
+def _rule_between(m: Move, trigger: str) -> tuple[Proposal, TeachingDecision, decisions.C.Snapshot, list]:
+    """The rule (or a challenge's list) decides now, and the decision is recorded."""
+    st = m.state
+    snap = decisions.snapshot(m.db, m.run, st)
+    if st.get("plan") == "game":
+        cards = []
+        p = course.rule_next(m.db, m.run, st)
+    else:
+        cards = C.between(snap) if st.get("plan") not in ("opening", "fixed") else []
+        p = policy_for(m.run).next(st, snap, cards)
+    row = decisions.create(m.db, m.run, kind="between", trigger=trigger, status="executed", executor="rule",
+                           base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq, rule=p, cards=[])
+    _if_switched_off(m, row)
+    return p, row, snap, cards
+
+
+def _if_switched_off(m: Move, row: TeachingDecision, instance_id: str | None = None) -> None:
+    """A plan the model would decide while the model is switched off: the rule's
+    decision is recorded as a fallback, so the record says why the model was not asked."""
+    if decisions.switched_off(m.run):
+        row.fallback_reason = "model_off"
+        m.facts.add("fallback_used", {"decision_id": row.id, "reason": "model_off"}, instance_id=instance_id,
+                    decision_id=row.id)
+
+
+def _shadow_between(m: Move, trigger: str, rule: Proposal, snap, cards: list) -> None:
+    """Shadow mode: the agent is asked on the side after the response; nothing runs.
+    Over the budget or the student's rate it is not asked at all."""
+    if decisions.mode_for(m.run) != "shadow" or decisions.limit_reason(m.db, m.run):
+        return
+    if m.state.get("plan") == "game":
+        cards = course.cards(m.db, m.run, rule)
+    elif not cards:
+        cards = C.between(snap)
+    _sync_state(m)
+    inp = decisions.input_between(m.db, m.run, m.state, trigger, snap, cards, rule,
+                                  decisions.used(m.db, m.run.id))
+    row = decisions.create(m.db, m.run, kind="between", trigger=trigger, status="shadow",
+                           base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq, rule=rule, inp=inp)
+    m.rendered.append(row.id)                     # what the rule's move put on the page
+
+
+def _sync_state(m: Move) -> None:
+    """The run row's state = this move's, so the planner's context reads the screen as it is."""
+    m.run.state = copy.deepcopy(m.state)
+
+
+def _fallback(m: Move, row: TeachingDecision, reason: str, instance_id: str | None = None) -> None:
+    """The rule decided an agent run's decision without asking the model, and why."""
+    row.fallback_reason = reason
+    m.facts.add("fallback_used", {"decision_id": row.id, "reason": reason}, instance_id=instance_id,
+                decision_id=row.id)
+
+
+def _request_between(m: Move, trigger: str) -> None:
+    """An agent run: ask for the next item ahead (resolved after the response).
+    Over the plan's budget or the student's rate the rule prepares it now."""
+    limited = decisions.limit_reason(m.db, m.run)
+    if limited:
+        p, row, _snap, _cards = _rule_between(m, trigger)
+        _fallback(m, row, limited)
+        _between(m, p, row.id, "rule", trigger, now=False)
+        return
+    st = m.state
+    snap = decisions.snapshot(m.db, m.run, st)
+    if st.get("plan") == "game":
+        rule = course.rule_next(m.db, m.run, st)
+        cards = course.cards(m.db, m.run, rule)
+    else:
+        cards = C.between(snap)
+        rule = RulePolicy().next(st, snap, cards)
+    _sync_state(m)
+    inp = decisions.input_between(m.db, m.run, st, trigger, snap, cards, rule, decisions.used(m.db, m.run.id))
+    row = decisions.create(m.db, m.run, kind="between", trigger=trigger, status="requested",
+                           base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq, rule=rule, inp=inp)
+    m.facts.add("decision_requested", {"decision_id": row.id, "kind": "between", "trigger": trigger,
+                                       "policy": m.run.assigned_policy}, decision_id=row.id)
+    st["prepared"] = {"decision": row.id}
+
+
+def _advance(m: Move, trigger: str) -> None:
+    """Put the next item on screen: the one prepared ahead, or a decision now."""
+    if placement.running(m.state):                 # the first lesson's warm-up comes first
+        _placement_next(m, trigger)
+        return
+    st = m.state
+    prepared = st.get("prepared") or {}
+    st["prepared"] = None
+    if prepared.get("instance"):
+        inst = m.db.get(TeachingInstance, prepared["instance"])
+        if inst is not None and inst.status == "prepared":
+            _issue(m, inst)
+            st["why"] = prepared.get("why")
+            _intro(m)
+            if prepared.get("decision"):
+                m.rendered.append(prepared["decision"])
+            return
+    if prepared.get("finish"):
+        _to_summary(m)
+        if prepared.get("decision"):
+            m.rendered.append(prepared["decision"])
+        return
+    if prepared.get("pause"):
+        if prepared.get("decision"):
+            m.rendered.append(prepared["decision"])
+        m.facts.add("paused", {"from": "between", "by": "plan"})
+        st.update(paused_from="between", screen="paused", instance=None, result=None, offer=None, help=None)
+        _say(m, "paused")
+        return
+    if prepared.get("decision"):                   # asked ahead, not ready: the rule decides now
+        row = m.db.get(TeachingDecision, prepared["decision"])
+        if row is not None and row.status in decisions.ACTIVE:
+            p = decisions.copy_rule(row)
+            why = "not_ready" if runtime.model_on() else "model_off"
+            row.status, row.executor, row.fallback_reason = "superseded", "rule", why
+            row.executed, row.resolved_at = p.as_dict(), ev.now()
+            m.facts.add("fallback_used", {"reason": why, "decision_id": row.id}, decision_id=row.id)
+            _between(m, p, row.id, "rule", trigger, now=True)
+            return
+    p, row, snap, cards = _rule_between(m, trigger)
+    _between(m, p, row.id, "rule", trigger, now=True)
+    _shadow_between(m, trigger, p, snap, cards)
+
+
+# ── the first lesson's warm-up (placement.py) ─────────────────────────────────
+
+def _placement_item(st: dict, inst: TeachingInstance | None) -> bool:
+    """A warm-up question: one of the lab's entry tasks in a lesson, never a lesson question."""
+    return (st.get("plan") == "game" and inst is not None and inst.purpose == "diagnose"
+            and inst.item_key in placement.ITEMS)
+
+
+def _placement_next(m: Move, trigger: str) -> None:
+    """The warm-up's next question (the lab's routing on the answers so far), or its end.
+    Code decides it in every group: a decision row says which rule, no model is asked."""
+    pl = m.state["placement"]
+    task = placement.next_task(pl["answers"])
+    if task is None:
+        _placement_end(m, stopped=False)
+        return
+    p = placement.proposal(task, pl["answers"])
+    row = decisions.create(m.db, m.run, kind="between", trigger=trigger, status="executed", executor="script",
+                           base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq, rule=p, cards=[])
+    _between(m, p, row.id, "script", trigger, now=True)
+    m.state["why"] = None                          # the warm-up says what it is in Mira's line
+    turns.set_turn(m.state, "placement_intro", m.facts.revision,
+                   text=placement.INTRO.format(n=len(pl["answers"]) + 1))
+
+
+def _placement_end(m: Move, *, stopped: bool) -> None:
+    """The warm-up is over (the lab's routing has enough, or the student skipped it):
+    recorded once, then the lesson's first screen again, its first question next."""
+    st = m.state
+    pl = st["placement"]
+    how = placement.how_it_ended(pl["answers"], stopped)
+    pl["status"] = how
+    m.facts.add("placement_ended", dict(placement.summary(pl["answers"], how),
+                                        examples=list(pl.get("examples") or [])))
+    st.update(screen="welcome", instance=None, result=None, offer=None, help=None, why=None, message=None)
+    m.inst = None
+    turns.set_turn(st, "placement_done", m.facts.revision, text=f"{placement.DONE[how]} {baseline.LESSON_HOW}",
+                   title=placement.DONE_TITLE[how])
+    if decisions.mode_for(m.run) == "agent":       # the first question is asked for ahead, as at the start
+        _request_between(m, "start")
+
+
+def _placement_example(m: Move) -> None:
+    """"See an example first": the lab's start-screen example, as help before the
+    warm-up (every warm-up answer after it lists it as help before it)."""
+    st = m.state
+    hid = ev.new_id("th")
+    m.facts.add("help_requested", {"target": None, "item_key": None, "placement": placement.VERSION,
+                                   **_view_ms(m)})
+    m.facts.add("help_delivered", {"help_id": hid, "help_kind": "demo", "ref": f"lab:{placement.EXAMPLE}",
+                                   "target": None, "item_key": None, "by": "teacher", "covers": None,
+                                   "placement": placement.VERSION})
+    st["placement"].setdefault("examples", []).append(hid)
+    st.update(screen="help", help={"help_id": hid, "kind": "demo", "teach": False, "back": "welcome",
+                                   "demo": placement.example_view()})
+    turns.set_turn(st, "placement_example", m.facts.revision, text=placement.EXAMPLE_LINE)
+
+
+def _prepare_next(m: Move) -> None:
+    """Decide the next item while the student reads this result, and build it.
+    A prepared item is not exposure: only issuing puts it on screen."""
+    if decisions.mode_for(m.run) == "agent":
+        _request_between(m, "item_done")
+        return
+    p, row, snap, cards = _rule_between(m, "item_done")
+    _between(m, p, row.id, "rule", "item_done", now=False)
+    _shadow_between(m, "item_done", p, snap, cards)
+
+
+def _between(m: Move, p: Proposal, decision_id: str, executor: str, trigger: str, *, now: bool) -> None:
+    """A between-item decision onto the run: put its item on screen (now) or build it
+    ahead (prepared), or finish / pause the plan."""
+    st = m.state
+    if now:
+        m.rendered.append(decision_id)
+    if p.action == "finish":
+        _executed(m, p, trigger, decision_id=decision_id, executor=executor)
+        if now:
+            _to_summary(m)
+        else:
+            st["prepared"] = {"finish": True, "decision": decision_id}
+        return
+    if p.action == "pause":
+        _executed(m, p, trigger, decision_id=decision_id, executor=executor)
+        st["prepared"] = {"pause": True, "decision": decision_id}
+        if now:
+            _advance(m, trigger)
+        return
+    if now:
+        _executed(m, p, trigger, decision_id=decision_id, executor=executor)
+        inst = _prepare(m, p, decision_id=decision_id)
+        _issue(m, inst)
+        st["why"] = p.reason_code
+        _intro(m)
+        return
+    inst = _prepare(m, p, decision_id=decision_id)
+    _executed(m, p, trigger, instance_id=inst.id, decision_id=decision_id, executor=executor)
+    st["prepared"] = {"instance": inst.id, "decision": decision_id, "why": p.reason_code}
+
+
+def _intro(m: Move) -> None:
+    code = m.state.get("why")
+    _say(m, None)
+    if _game_item(m.state, m.inst):
+        q = m.inst.private_grading["question"]
+        title, text = baseline.intro_line(q, m.inst.private_grading["qtype"],
+                                          first=not (m.state.get("finished") or []))
+        turns.set_turn(m.state, "game_intro", m.facts.revision, text=text, title=title)
+        return
+    if code in turns.WHY:
+        turns.set_turn(m.state, "intro", m.facts.revision, text=turns.WHY[code])
+
+
+def _executed(m: Move, p: Proposal, trigger: str, instance_id: str | None = None, *,
+              decision_id: str | None = None, executor: str = "rule") -> None:
+    payload = {"action": p.action, "policy": executor if executor == "agent" else policy_for(m.run).name,
+               "assigned_policy": m.run.assigned_policy, "trigger": trigger,
+               "rule": p.rule, "reason": p.reason, "reason_code": p.reason_code,
+               "basis": p.basis, "item_key": p.item_key, "purpose": p.purpose,
+               "target_misconception": p.target, "candidate": p.candidate, "ref": p.ref,
+               "hypotheses": p.hypotheses, "evidence": p.evidence, "executor": executor}
+    if p.strategy is not None:                  # a Group B move on a lesson question: how it was meant
+        payload.update(strategy=p.strategy, diagnosis=p.diagnosis)
+    m.facts.add("action_executed", payload, instance_id=instance_id, decision_id=decision_id)
+
+
+def _prepare(m: Move, p: Proposal, *, member: bool = False, decision_id: str | None = None) -> TeachingInstance:
+    seed = runtime.seed()
+    form = p.seed if p.seed is not None else seed % 1000
+    with rand.seeded(seed):                         # one seed = one board (board_seed rebuilds it)
+        built = tasks.build(p.item_key, intra=p.intra or INTRA, seed=form, target_misconception=p.target,
+                            rng=random.Random(seed))
+    private = dict(built.private, target_keys=built.target_keys, targets=built.targets)
+    if (p.basis or {}).get("course"):               # a lesson's question: what the course records
+        private.update(course=p.basis["course"], intra=p.intra or INTRA, emotion=p.basis.get("emotion"))
+    inst = TeachingInstance(
+        id=tasks.new_instance_id(), run_id=m.run.id, user_id=m.run.user_id, item_key=built.item_key,
+        family_id=None, exposure_key=built.exposure_key, bank_version=tasks.BANK_VERSION, board_seed=str(seed),
+        board_json=built.board, public_payload=built.public, private_grading=private, purpose=p.purpose,
+        skill_map_version=None, status="prepared", created_at=ev.now())
+    m.db.add(inst)
+    m.db.flush()
+    if member and m.state.get("episode"):
+        m.state["episode"].setdefault("members", []).append(inst.id)
+        m.facts.episode = m.state["episode"]
+    m.facts.add("candidate_prepared", {"item_key": built.item_key, "purpose": p.purpose,
+                                       "exposure_key": built.exposure_key, "bank_version": tasks.BANK_VERSION,
+                                       "targets": built.targets, "target_misconception": p.target},
+                instance_id=inst.id, decision_id=decision_id)
+    if not member:
+        m.state["step"] = m.state.get("step", 0) + 1
+    return inst
+
+
+def _issue(m: Move, inst: TeachingInstance, *, member: bool = False) -> None:
+    inst.status = "issued"
+    inst.issued_at = ev.now()
+    priors = {t: _prior_exposures(m.db, m.run, inst, key)
+              for t, key in (inst.private_grading.get("target_keys") or {}).items()}
+    m.facts.add("item_issued", {"item_key": inst.item_key, "purpose": inst.purpose,
+                                "exposure_key": inst.exposure_key, "bank_version": inst.bank_version,
+                                "target_keys": inst.private_grading.get("target_keys") or {},
+                                "prior_exposures": priors}, instance_id=inst.id)
+    m.inst = inst
+    m.state.update(screen="task", instance=inst.id, progress=_fresh_progress(), result=None, offer=None,
+                   help=None, declined=False, message=None, last_target=None)
+    m.state.pop("declined_on", None)
+    if not member:
+        m.state.update(parent=None, parent_key=None, teach=None, explain_ok=False, pending=None, effect=None,
+                       unlock=None)
+        m.state["game"] = (baseline.fresh(inst.private_grading.get("emotion"))
+                           if _game_item(m.state, inst) else None)
+
+
+def _prior_exposures(db: Session, run: TeachingRun, inst: TeachingInstance, target_key: str) -> int:
+    """Earlier items this student was shown with the same target (any run, same scope)."""
+    rows = db.execute(select(TeachingInstance.private_grading)
+                      .join(TeachingRun, TeachingRun.id == TeachingInstance.run_id)
+                      .where(TeachingInstance.user_id == inst.user_id,
+                             TeachingInstance.exposure_key == inst.exposure_key,
+                             TeachingInstance.id != inst.id,
+                             TeachingInstance.issued_at.isnot(None),
+                             TeachingRun.scope == run.scope)).scalars()
+    return sum(1 for priv in rows if target_key in ((priv or {}).get("target_keys") or {}).values())
+
+
+def _answer_kind(inst: TeachingInstance) -> str:
+    if inst.purpose in ("diagnose", "probe", "explain"):
+        return "probe_answered"
+    if inst.purpose == "guided" or inst.private_grading.get("task") == "repair":
+        return "repair_performed"
+    return "answer_graded"
+
+
+# ── an answer ──────────────────────────────────────────────────────────────────
+
+def _submit(m: Move) -> None:
+    g, inst, st = m.graded, m.inst, m.state
+    prog = st["progress"]
+    prog["attempts"][g.target] = prog["attempts"].get(g.target, 0) + 1
+    attempt = prog["attempts"][g.target]
+    private = inst.private_grading
+    target_key = (private.get("target_keys") or {}).get(g.target)
+    if g.outcome == "wrong" and inst.purpose not in NO_EPISODE:
+        _open_episode(m, inst)
+    m.facts.add(_answer_kind(inst), {
+        "item_key": inst.item_key, "bank_version": inst.bank_version, "purpose": inst.purpose,
+        "interaction": g.interaction, "target": g.target, "exposure_key": target_key,
+        "operation": private.get("operation"), "choice_ref": g.choice_ref, "choice_text": g.choice_text,
+        "outcome": g.outcome, "attempt_index": attempt, "assistance_before": m.help_before,
+        "prior_exposures": _prior_exposures(m.db, m.run, inst, target_key) if target_key else 0,
+        "misconception_candidates": g.misconception_candidates,
+        "misconceptions_available": grading.available(private, g.target),
+        "step": grading.step_of(private, g.target), "detail": g.detail, **_view_ms(m),
+        **({"placement": placement.VERSION} if _placement_item(st, inst) else {}),
+    }, instance_id=inst.id)
+    if g.outcome == "correct":
+        prog["solved"][g.target] = g.solved
+    elif g.outcome == "wrong":
+        prog["wrong"][g.target] = prog["wrong"].get(g.target, 0) + 1
+        if private.get("source") == "lab":
+            prog["last_lab_choice"] = g.detail.get("lab_choice")
+    pick = {"target": g.target, "choice": g.choice_text, "outcome": g.outcome}
+    if g.target == "line" and "line" in g.detail:
+        pick["line"] = g.detail["line"]                 # find_bug: which line they clicked (texts can repeat)
+    prog.setdefault("picks", []).append(pick)
+    st["last_target"] = g.target
+    if _member(st, inst):
+        _member_answered(m, g)
+        return
+    single = inst.purpose in SINGLE_ATTEMPT
+    result = {"target": g.target, "attempt": attempt, "choice": g.choice_text}
+    if inst.purpose not in NO_FEEDBACK:
+        result["outcome"] = g.outcome
+    if g.target == "line" and "line" in g.detail:
+        result["line"] = g.detail["line"]               # the line they clicked, right or wrong (texts can repeat)
+    # One try per step: a check ends at a step answered wrong, a right one goes on to
+    # the next step (a challenge's fill-in asks every blank of its set; find_bug, the
+    # line then the fix). An item without feedback ends at its first answer: going on
+    # would say it was right (rubric_check keeps reserved items to one step).
+    complete = ((single and (g.outcome != "correct" or inst.purpose in NO_FEEDBACK))
+                or grading.open_target(private, prog) is None)
+    result["complete"] = complete
+    st["result"] = result
+    st["offer"] = None
+    if complete and _placement_item(st, inst):     # a warm-up answer: no marks, the next one at once
+        _close(m, "answered")
+        st["placement"]["answers"][private["task"]] = g.outcome
+        _placement_next(m, "placement_answer")
+        return
+    if complete:
+        if inst.purpose in NO_FEEDBACK:
+            key = "recorded"
+        elif single:
+            key = "check_right" if g.outcome == "correct" else "check_wrong"
+        else:
+            key = "right_done"
+        game = _game_item(st, inst)
+        how = _close(m, "answered" if single else "solved")
+        st["screen"] = "result"
+        st["explain_ok"] = (inst.item_key == C.EPISODE_ITEM and inst.purpose in HELP_PURPOSES
+                            and how in ("independent", "corrected", "assisted"))
+        if game:
+            _game_done(m)
+        else:
+            _say(m, "explain_offer" if st["explain_ok"] else key)
+        st["message"] = key
+        _prepare_next(m)
+        return
+    st["screen"] = "task"
+    if g.outcome == "correct":
+        if _game_item(st, inst):
+            _game_step(m, g)
+        else:
+            _say(m, "right_more")
+        return
+    teach = _teach(st)
+    if teach["helped"]:
+        teach["after_help"] += 1
+    if private.get("source") == "lab":
+        teach["choice"] = g.detail.get("lab_choice")
+    teach["tags"] = list(g.misconception_candidates or [])
+    _decide_in_item(m, "wrong_answer")
+
+
+def _member_answered(m: Move, g: grading.Graded) -> None:
+    """An answer on a side item inside a teaching step."""
+    inst, st = m.inst, m.state
+    teach = _teach(st)
+    if inst.purpose == "explain":
+        _close_member(m, "answered")
+        if g.outcome == "correct":
+            _restore_parent(m)
+            _say(m, "explain_right")
+            return
+        content = {"kind": "compare", "ref": f"{inst.item_key}:compare",
+                   "compare": ta_items.compare(inst.private_grading["task"])}
+        _deliver(m, inst, content, teach_step=False, extra={"back": "result"})
+        _say(m, "explain_wrong")
+        return
+    if inst.purpose == "probe":
+        choice = g.detail.get("lab_choice")
+        if inst.item_key == "lab:Q1":
+            teach["q1"] = choice
+        _close_member(m, "answered")
+        _restore_parent(m)
+        _decide_in_item(m, "probe_answered", member=inst.item_key, member_choice=choice)
+        return
+    if g.outcome == "correct":
+        teach["member_wrong"] = 0
+        _close_member(m, "solved")
+        _restore_parent(m)
+        _decide_in_item(m, "guided_answered", member=inst.item_key, outcome="correct")
+        return
+    teach["member_wrong"] += 1
+    _decide_in_item(m, "guided_answered", member=inst.item_key, outcome="wrong")
+
+
+def _open_episode(m: Move, inst: TeachingInstance) -> None:
+    """A difficulty begins (doc 5.2): the first wrong answer or help request on an
+    item. Every later fact about the item carries the episode id until it closes.
+    An item put on screen inside the episode (`members`) opens no second one."""
+    ep = m.state.get("episode") or {}
+    if inst.id == ep.get("instance") or inst.id in (ep.get("members") or []):
+        return
+    m.state["episode"] = {"id": ev.new_id("ep"), "instance": inst.id, "members": []}
+    m.state["teach"] = None
+    m.facts.episode = m.state["episode"]
+
+
+def _close(m: Move, reason: str) -> str:
+    inst, st = m.inst, m.state
+    how = _how(m.db, m.run, inst, st["progress"], reason)
+    inst.status = "closed"
+    inst.closed_at = ev.now()
+    m.facts.add("item_closed", {"reason": reason, "how": how,
+                                "attempts": dict(st["progress"]["attempts"]),
+                                "helps": list(st["progress"]["helps"])}, instance_id=inst.id)
+    if (st.get("episode") or {}).get("instance") == inst.id:
+        st["episode"] = None                      # the item closed, and its episode with it
+        m.facts.episode = None
+    st["teach"] = None
+    if _placement_item(st, inst):                  # a warm-up question: not in the lesson's list, no record
+        return how
+    credit = (course.record(m.db, m.run, inst, st["progress"], how,
+                            scaffold_level=(st.get("game") or {}).get("max_level"))
+              if course.counts_for_course(m.run, inst) else None)
+    entry = {"instance": inst.id, "item_key": inst.item_key, "purpose": inst.purpose,
+             "title": inst.public_payload.get("title"), "how": how, "how_text": HOW.get(how),
+             "attempts": sum(st["progress"]["attempts"].values()), "helps": len(st["progress"]["helps"]),
+             # "corrected" also covers right on the first try on an item seen before: the recap
+             # must not tell that student they needed another try
+             "retried": bool(st["progress"]["wrong"])}
+    if credit is not None:
+        entry["course"] = {k: credit.get(k) for k in ("operation", "passed", "errors", "xp_gained", "purpose",
+                                                      "question_type", "ceiling_before", "ceiling", "active",
+                                                      "mastered_before", "mastered", "unit_done", "next_unit")}
+    st["course"] = entry.get("course")              # this question's, never an earlier one's
+    st["finished"].append(entry)
+    return how
+
+
+def _close_member(m: Move, reason: str) -> None:
+    """A side item leaves the screen (answered, done, left for a demo, declined). It
+    is recorded like any item but never joins the plan's list."""
+    inst, st = m.inst, m.state
+    if inst is None or inst.status == "closed":
+        return
+    prog = st["progress"]
+    targets = inst.private_grading.get("targets") or []
+    if inst.purpose in ("probe", "explain"):
+        how = "recorded" if prog["attempts"] else "skipped"       # left before answering: nothing recorded
+    elif all(t in prog["solved"] for t in targets):
+        how = "guided"
+    else:
+        how = "skipped" if reason in ("declined", "skipped") else "missed"
+    inst.status = "closed"
+    inst.closed_at = ev.now()
+    m.facts.add("item_closed", {"reason": reason, "how": how, "attempts": dict(prog["attempts"]),
+                                "helps": list(prog["helps"]), "side": True}, instance_id=inst.id)
+
+
+def _how(db: Session, run: TeachingRun, inst: TeachingInstance, prog: dict, reason: str) -> str:
+    """How this item went, from what happened on it (the summary's words; TA2's
+    evidence rules decide what it counts for)."""
+    if reason == "skipped" or reason in INTERRUPTING:
+        return "skipped"
+    if inst.purpose == "assessment":
+        return "saved"
+    if inst.purpose in NO_FEEDBACK:
+        return "recorded"
+    targets = inst.private_grading.get("targets") or []
+    if any(t not in prog["solved"] for t in targets):
+        return "missed"
+    if prog["helps"]:
+        return "assisted"
+    seen = any(_prior_exposures(db, run, inst, k) for k in (inst.private_grading.get("target_keys") or {}).values())
+    if not prog["wrong"] and not seen:
+        return "independent"
+    return "corrected"
+
+
+# ── inside an item: the teacher's decisions ────────────────────────────────────
+
+def _parent_inst(m: Move) -> TeachingInstance | None:
+    st = m.state
+    if st.get("parent"):
+        return m.db.get(TeachingInstance, st["parent"]["instance"])
+    return m.inst
+
+
+def _situation(m: Move, trigger: str, **extra) -> C.ItemSituation:
+    st = m.state
+    parent = _parent_inst(m)
+    pst = st["parent"] if st.get("parent") else st
+    prog = pst.get("progress") or {}
+    teach = _teach(st)
+    return C.ItemSituation(
+        parent_key=parent.item_key, operation=parent.private_grading.get("operation"), trigger=trigger,
+        member=extra.get("member"), member_choice=extra.get("member_choice"), outcome=extra.get("outcome"),
+        choice=teach.get("choice"), wrong_on_step=(prog.get("wrong") or {}).get(pst.get("last_target"), 0),
+        help_purpose=parent.purpose in HELP_PURPOSES, declined=bool(pst.get("declined")),
+        accepted=bool(teach.get("accepted")), asked=teach.get("asked", 0), q1=teach.get("q1"),
+        helped=tuple(teach.get("helped") or ()), after_help=teach.get("after_help", 0),
+        member_wrong=teach.get("member_wrong", 0), last_demo=extra.get("last_demo"))
+
+
+def _unresolved(m: Move) -> tuple:
+    ms = m.facts.profile.misconception_states or {}
+    return tuple(sorted(k for k, v in ms.items() if (v or {}).get("status") in ("active", "suspected")))
+
+
+def _decide_in_item(m: Move, trigger: str, **extra) -> None:
+    """What the teacher does about this step: the rule now, or (an agent run) the
+    planner after the response while the page waits (`pending`)."""
+    st = m.state
+    game_item = trigger == "wrong_answer" and _game_item(st, m.inst)
+    mode = decisions.mode_for(m.run)
+    if game_item and mode == "agent":
+        _decide_lesson(m, trigger)              # Group B on a lesson question (contract v2)
+        return
+    s = _situation(m, trigger, **extra)
+    resources = C.in_item(s)
+    if game_item:
+        # Group A inside a lesson question (and Group B's fallback): the game's own rule
+        rule = baseline.decide(st.get("game") or baseline.fresh(m.inst.private_grading.get("emotion")),
+                               sum(st["progress"]["wrong"].values()))
+    else:
+        rule = RulePolicy().in_item(s, resources)
+    limited = decisions.limit_reason(m.db, m.run) if mode in ("agent", "shadow") else None
+    inp = None
+    if mode in ("agent", "shadow") and not limited:
+        _sync_state(m)
+        if game_item:                           # shadow: what Group B's planner would be asked
+            inp = _lesson_input(m, trigger)
+        else:
+            check = (_parent_inst(m).purpose in SINGLE_ATTEMPT)
+            unresolved = (_unresolved(m) if decisions.memory_mode(m.run) == "structured"
+                          else decisions.run_tags(m.db, m.run))
+            inp = decisions.input_in_item(m.db, m.run, s, resources, tags=list(_teach(st).get("tags") or []),
+                                          unresolved=unresolved, used=decisions.used(m.db, m.run.id), check=check)
+    current = st.get("instance")
+    if mode == "agent" and not limited:
+        row = decisions.create(m.db, m.run, kind="in_item", trigger=trigger, status="requested",
+                               base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq, rule=rule,
+                               inp=inp, instance_id=current)
+        m.facts.add("decision_requested", {"decision_id": row.id, "kind": "in_item", "trigger": trigger,
+                                           "policy": m.run.assigned_policy}, instance_id=current, decision_id=row.id)
+        st["pending"] = {"decision": row.id, "trigger": trigger, "deadline": decisions.deadline()}
+        if trigger == "wrong_answer":
+            st["message"] = "wrong"
+        turns.set_turn(st, "thinking", m.facts.revision)
+        return
+    row = decisions.create(m.db, m.run, kind="in_item", trigger=trigger, status="executed", executor="rule",
+                           base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq, rule=rule,
+                           instance_id=current, cards=[{"id": r["id"], "action": r["action"]} for r in resources])
+    if limited and mode == "agent":
+        _fallback(m, row, limited, current)
+    else:
+        _if_switched_off(m, row, current)
+    _execute_in_item(m, rule, row.id, "rule", trigger)
+    if mode == "shadow" and not limited:
+        shadow = decisions.create(m.db, m.run, kind="in_item", trigger=trigger, status="shadow",
+                                  base_revision=row.base_revision, as_of_seq=row.as_of_seq, rule=rule, inp=inp,
+                                  instance_id=current)
+        m.rendered.append(shadow.id)
+
+
+def _execute_in_item(m: Move, p: Proposal, decision_id: str, executor: str, trigger: str, *,
+                     always_record: bool = False) -> None:
+    """An in-item decision onto the screen. The rule's plain "let them retry" is no
+    fact (TA1 wrote none); everything else is an action_executed fact."""
+    st = m.state
+    on = _parent_inst(m)
+    if decision_id:
+        m.rendered.append(decision_id)
+    if executor == "agent" or always_record or p.action != "retry":
+        _executed(m, p, trigger, instance_id=on.id if on is not None else None, decision_id=decision_id,
+                  executor=executor)
+    a = p.action
+    if a == "feedback":
+        _game_feedback(m, p, decision_id)
+        return
+    if _game_item(st, m.inst):                  # Group B on a lesson question, or the rule in its place
+        _lesson_execute(m, p, decision_id, executor, trigger)
+        return
+    if a == "offer":
+        r = C.resource(p.candidate, on.private_grading.get("operation") if on is not None else None)
+        st["offer"] = {"help": OFFER_KIND.get(r[0], "hint"), "resource": p.candidate, "ref": r[1], "action": r[0],
+                       "target": st.get("last_target"), "decision": decision_id}
+        _say(m, turns.OFFER_LINE.get(p.candidate, "wrong_offer"))
+        if p.candidate == "res-hint":
+            st["message"] = "wrong_offer"
+        return
+    if a in ("ask", "repair"):
+        _put_member(m, p.ref, decision_id)
+        return
+    if a in ("demonstrate", "explain", "video"):
+        _teach_help(m, a, p.ref, decision_id)
+        return
+    if a == "back":
+        key = {"probe.q2_null": "slip"}.get(p.rule, "back")
+        if p.rule == "aside.done" and (p.basis or {}).get("side") in ("lab:repair", "lab:oneNode"):
+            key = "repaired"
+        _back(m, key)
+        return
+    if a == "pause":
+        m.facts.add("paused", {"from": st["screen"], "by": "teacher"}, instance_id=st.get("instance"))
+        st.update(paused_from=st["screen"], screen="paused")
+        _say(m, "paused")
+        return
+    # retry: stay on what is on screen
+    if _member(st, m.inst):
+        link = (m.inst.public_payload.get("pick") == "link")
+        _say(m, "not_yet_link" if link else "not_yet")
+    else:
+        _say(m, "wrong")
+
+
+def _save_parent(m: Move) -> None:
+    st = m.state
+    if st.get("parent"):
+        return
+    saved = {k: copy.deepcopy(st.get(k)) for k in PARENT_KEYS}
+    if saved["screen"] == "help":
+        saved["screen"], saved["help"] = "task", None
+    saved["title"] = m.inst.public_payload.get("title") if m.inst is not None else None
+    st["parent"] = saved
+    st["parent_key"] = m.inst.item_key if m.inst is not None else None
+
+
+def _restore_parent(m: Move) -> None:
+    st = m.state
+    par = st.get("parent")
+    if not par:
+        return
+    for k in PARENT_KEYS:
+        st[k] = copy.deepcopy(par.get(k))
+    st["parent"] = None
+    m.inst = m.db.get(TeachingInstance, st["instance"]) if st.get("instance") else None
+
+
+def _put_member(m: Move, ref: str, decision_id: str | None) -> None:
+    """A side item on screen inside the episode; the student's own item waits, their
+    progress kept."""
+    st = m.state
+    if st.get("parent") and _member(st, m.inst):
+        _close_member(m, "left")
+    _save_parent(m)
+    task = ref.split(":", 1)[1]
+    source = ref.split(":", 1)[0]
+    if source == "ta":
+        purpose = "explain"
+    else:
+        purpose = "probe" if LAB_TASKS[task].phase == "probe" else "guided"
+    inst = _prepare(m, Proposal("ask", ref, purpose, rule="side"), member=True, decision_id=decision_id)
+    _issue(m, inst, member=True)
+    teach = _teach(st)
+    if purpose == "probe":
+        teach["asked"] = teach.get("asked", 0) + 1
+    elif purpose == "guided":
+        teach["helped"].append(ref)
+        teach["member_wrong"] = 0
+    st["why"] = None
+    _say(m, turns.RESOURCE_LINE.get(ref, "explain_ask" if purpose == "explain" else "back"))
+
+
+def _back(m: Move, key: str = "back") -> None:
+    if _member(m.state, m.inst):
+        _close_member(m, "left")
+    _restore_parent(m)
+    m.state.update(result=None, offer=None, help=None, screen="task" if m.state.get("instance") else m.state["screen"])
+    _say(m, key)
+
+
+def _teach_help(m: Move, action: str, ref: str | None, decision_id: str | None) -> None:
+    """A demo, a hint or a video, delivered by the teacher as help on the student's
+    own item (the open step and the later steps it covers)."""
+    st = m.state
+    if _member(st, m.inst):
+        _close_member(m, "left")
+    _restore_parent(m)
+    inst = m.inst
+    target = grading.open_target(inst.private_grading, st["progress"])
+    if action == "demonstrate":
+        task = ref.split(":", 1)[1]
+        content = {"kind": "demo", "ref": ref, "demo": lab._public_task(task)}
+        _teach(st)["last_demo"] = ref
+        key = turns.RESOURCE_LINE.get(ref, "demo_yours")
+    elif action == "video":
+        concept = (ref or "").split(":", 1)[-1]
+        from ..tutor_agent import CONCEPT_RESOURCE_LIBRARY
+        vids = CONCEPT_RESOURCE_LIBRARY.get(concept) or []
+        v = vids[0] if isinstance(vids, list) and vids else (vids if isinstance(vids, dict) else {})
+        content = {"kind": "video", "ref": ref, "video": {"title": v.get("title"), "url": v.get("url")}}
+        key = "video"
+    else:
+        content = _help_content(inst, st, target, demo_ok=False)
+        key = "hint"
+    _deliver(m, inst, content, teach_step=action == "demonstrate", decision_id=decision_id)
+    _teach(st)["helped"].append(content["ref"])
+    _say(m, key)
+
+
+def _deliver(m: Move, inst: TeachingInstance, content: dict, *, teach_step: bool, decision_id: str | None = None,
+             extra: dict | None = None) -> None:
+    st = m.state
+    target = grading.open_target(inst.private_grading, st["progress"]) or st.get("last_target")
+    help_id = ev.new_id("th")
+    m.facts.add("help_delivered", {"help_id": help_id, "help_kind": content["kind"], "ref": content["ref"],
+                                   "target": target, "item_key": inst.item_key, "by": "teacher",
+                                   "step": grading.step_of(inst.private_grading, target),
+                                   "covers": grading.covered(inst.private_grading, st["progress"], target)},
+                instance_id=inst.id, decision_id=decision_id)
+    st["progress"]["helps"].append(help_id)
+    public = {"help_id": help_id, "kind": content["kind"], "teach": teach_step}
+    public.update({k: content[k] for k in ("text", "demo", "video", "compare") if k in content})
+    public.update(extra or {})
+    st.update(screen="help", help=public, offer=None)
+
+
+# ── a lesson question: the game's own teaching (Group A, baseline.py) ──────────
+
+def _deliver_inline(m: Move, inst: TeachingInstance, kind: str, ref: str, *, decision_id: str | None = None,
+                    covers: list | None = None, by: str = "teacher") -> str:
+    """Help that comes with Mira's line or opens over the board (the step's hint, the
+    consequence of an answer, the animation, the final hint): recorded like any help,
+    while the board stays on screen. The page confirms it was shown (help_id)."""
+    st = m.state
+    prog = st["progress"]
+    target = grading.open_target(inst.private_grading, prog) or st.get("last_target")
+    hid = ev.new_id("th")
+    m.facts.add("help_delivered", {"help_id": hid, "help_kind": kind, "ref": ref, "target": target,
+                                   "item_key": inst.item_key, "by": by, "inline": True,
+                                   "step": grading.step_of(inst.private_grading, target),
+                                   "covers": covers if covers is not None
+                                   else grading.covered(inst.private_grading, prog, target)},
+                instance_id=inst.id, decision_id=decision_id)
+    prog["helps"].append(hid)
+    return hid
+
+
+def _open_targets(inst: TeachingInstance, prog: dict) -> list[str]:
+    solved = prog.get("solved") or {}
+    return [t for t in inst.private_grading.get("targets") or [] if t not in solved]
+
+
+def _game_feedback(m: Move, p: Proposal, decision_id: str | None) -> None:
+    """Group A's answer to a wrong answer (baseline.decide): the step's hint as Mira's
+    line, the animation on the first one, what the answer does on this list on the
+    second, the final hint made available at scaffold 4."""
+    st, inst = m.state, m.inst
+    priv, prog = inst.private_grading, st["progress"]
+    game = st.get("game") or baseline.fresh(priv.get("emotion"))
+    st["game"] = game
+    b = p.basis or {}
+    pick = next(x for x in reversed(prog["picks"]) if x.get("outcome") == "wrong")
+    target = grading.open_target(priv, prog)
+    content = _help_content(inst, st, target)
+    said = baseline.feedback(priv, pick, prog["wrong"].get(pick["target"], 0), content, priv.get("valid_orders"),
+                             push=bool(b.get("push")))
+    if decisions.mode_for(m.run) == "agent" and _said_before(game, said["text"]):
+        # Group B's fallback: Mira does not say the same line twice; the game's plain line, no help
+        title, text, _ = baseline.wrong_line(priv, pick, prog["wrong"].get(pick["target"], 0), None,
+                                             priv.get("valid_orders"))
+        said = {"title": title, "text": text, "help": None, "push": False}
+    title, text = said["title"], said["text"]
+    hid = (_deliver_inline(m, inst, said["help"], content["ref"], decision_id=decision_id)
+           if said["help"] else None)
+    if b.get("animation"):
+        aid = _deliver_inline(m, inst, "animation", f"animation:{priv['operation']}", decision_id=decision_id,
+                              covers=_open_targets(inst, prog))
+        st["effect"] = {"kind": "animation", "help_id": aid, "operation": priv["operation"],
+                        "rev": m.facts.revision}
+        game["animated"] = True
+    if b.get("push"):
+        game["pushed"] = True                    # once per question, said or not (as the game's push)
+    if b.get("final_hint"):
+        game["final_ready"] = True
+        text = f"{text} {baseline.FINAL_HINT_NOTE}"
+    game["max_level"] = max(game.get("max_level") or 0, b.get("level") or 0)
+    st["message"] = "wrong"
+    turns.set_turn(st, "game_push" if said["push"] else "game_wrong", m.facts.revision, text=text,
+                   title=title, help_id=hid)
+    _note_said(m, p, "rule", target)
+
+
+def _game_hint(m: Move, content: dict, *, lead: str | None = None, title: str | None = None,
+               decision_id: str | None = None, by: str = "student") -> None:
+    """Help the student asked for on a lesson question (the button or a typed question):
+    the step's hint as Mira's line, recorded like any help; the board stays. Group B's
+    planner may say a line of its own before it (`lead`) and title it; `by` = who asked
+    (the teacher, after a wrong answer)."""
+    st, inst = m.state, m.inst
+    priv = inst.private_grading
+    hid = _deliver_inline(m, inst, content["kind"], content["ref"], decision_id=decision_id, by=by)
+    st["declined"] = False                       # asking for help lifts "I'll fix it myself"
+    teach = _teach(st)
+    teach["accepted"] = True
+    teach["helped"].append(content["ref"])
+    last = _last_wrong(st, "order")
+    hint_title, text = baseline.hint_line(priv, content, priv.get("valid_orders"),
+                                          last["choice"].split("\n") if last else None)
+    if lead:
+        text = f"{lead} {text}".strip()
+    st.update(offer=None, message=None)
+    turns.set_turn(st, "game_hint", m.facts.revision, text=text, title=title or hint_title, help_id=hid)
+
+
+def _game_step(m: Move, g: grading.Graded) -> None:
+    st = m.state
+    pick = st["progress"]["picks"][-1]
+    title, text = baseline.step_line(m.inst.private_grading, pick,
+                                     corrected=st["progress"]["wrong"].get(g.target, 0) > 0)
+    st["message"] = "right_more"
+    if st.get("game"):
+        st["game"]["final"] = None               # a final hint shown was for the step just solved
+    turns.set_turn(st, "game_step", m.facts.revision, text=text, title=title)
+
+
+def _unlock_due(st: dict, credit: dict | None) -> dict | None:
+    """A question type the student has unlocked but is not playing: offered when it was
+    just unlocked, or once per lesson for an older gap (they chose to stay before)."""
+    if not credit or credit.get("purpose") == "review" or not credit.get("operation"):
+        return None
+    ceiling, active = credit.get("ceiling") or 0, credit.get("active") or 0
+    if ceiling <= active:
+        return None
+    fresh = ceiling > (credit.get("ceiling_before") or 0)
+    if not fresh and (st.get("unlock_asked") or {}).get(credit["operation"]) == ceiling:
+        return None
+    return {"operation": credit["operation"], "active": active, "ceiling": ceiling, "fresh": fresh}
+
+
+def _game_done(m: Move) -> None:
+    """The question is done: the game's completion line, then the course's news (an
+    operation mastered, a unit finished) and a newly open question type (the student
+    chooses: advance / stay)."""
+    st, inst = m.state, m.inst
+    prog = st["progress"]
+    title, text = baseline.done_line(inst.private_grading["qtype"], sum(prog["wrong"].values()),
+                                     bool(prog["helps"]))
+    parts, buttons = [text], None
+    credit = st.get("course")
+    news = baseline.mastery_news(credit) if credit else None
+    if news:
+        title = news[0]
+        parts.append(news[1])
+    unlock = _unlock_due(st, credit)
+    if unlock:
+        title, line, buttons = baseline.unlock_line(unlock["operation"], unlock["active"], unlock["ceiling"],
+                                                    unlock["fresh"])
+        parts.append(line)
+        st["unlock"] = unlock
+        st.setdefault("unlock_asked", {})[unlock["operation"]] = unlock["ceiling"]
+    turns.set_turn(st, "game_done", m.facts.revision, text=" ".join(parts), title=title, buttons=buttons)
+
+
+# ── a lesson question in Group B (TA6.5 phase C, contract v2) ─────────────────
+
+LESSON_HELP = {"explain": "explanation", "ask": "question", "smaller_example": "example"}
+OFFER_BUTTONS = {"res-hint": (("accept", "Show me a hint"), ("decline", "I'll keep going")),
+                 "res-anim": (("accept", "Show me"), ("decline", "I'll keep going"))}
+
+
+def _game_state(m: Move) -> dict:
+    st = m.state
+    if not st.get("game"):
+        st["game"] = baseline.fresh(m.inst.private_grading.get("emotion"))
+    return st["game"]
+
+
+def _declined_here(st: dict, target: str | None) -> bool:
+    """ "I'll fix it myself" on this step of this question (a lesson question's decline
+    is about the step the offer was for)."""
+    return bool(st.get("declined")) and target is not None and st.get("declined_on") == target
+
+
+def _turn_buttons(st: dict) -> list | None:
+    t = st.get("turn") or {}
+    if t.get("buttons") is not None:
+        return [list(b) for b in t["buttons"]]
+    line = turns.LINES.get(t.get("key") or "")
+    return [list(b) for b in line[2]] if line and line[2] else None
+
+
+def _said_before(game: dict, text: str | None) -> bool:
+    """The same words as one of Mira's last lines on this question."""
+    norm = " ".join((text or "").split())
+    return bool(norm) and any(" ".join((s.get("text") or "").split()) == norm
+                              for s in (game.get("said") or [])[-3:])
+
+
+def _note_said(m: Move, p: Proposal, executor: str, step: str | None) -> None:
+    """Mira's line on a lesson question, kept for Group B's next decision: what she
+    said and how it was meant (the repetition checks, a strategy that did not help).
+    Group A keeps nothing."""
+    if decisions.mode_for(m.run) not in ("agent", "shadow"):
+        return
+    t = m.state.get("turn") or {}
+    game = _game_state(m)
+    said = list(game.get("said") or [])
+    said.append({"rev": m.facts.revision, "step": step, "action": p.action, "strategy": p.strategy,
+                 "by": "model" if executor == "agent" else "rule", "text": t.get("text") or "",
+                 "question": t.get("question")})
+    game["said"] = said[-lesson_teacher.SAID_KEEP:]
+
+
+def _final_ok(game: dict, errors: int, trigger: str) -> bool:
+    """The final hint is open on this question, or opens with this wrong answer
+    (scaffold 4 after three wrong answers): the rule's, in both groups."""
+    if game.get("final_ready"):
+        return True
+    return (trigger == "wrong_answer"
+            and baseline.final_hint_ok(baseline.scaffold(game.get("emotion"), errors), errors))
+
+
+def _lesson_rule(m: Move, trigger: str, cls: str | None = None) -> Proposal:
+    """Group A's move for the same moment: what Group B falls back to."""
+    if trigger == "wrong_answer":
+        return baseline.decide(_game_state(m), sum(m.state["progress"]["wrong"].values()))
+    if trigger == "help":
+        return Proposal("hint", rule="baseline.hint", reason_code="offer_help",
+                        reason="Help asked for: the step's hint, as the game gives it.")
+    return Proposal("reply", rule="baseline.reply", reason_code="answer_question", basis={"class": cls},
+                    reason="A typed question: the reviewed reply (help asked for in words: the step's hint).")
+
+
+def _lesson_input(m: Move, trigger: str, cls: str | None = None) -> dict:
+    """What Group B's planner is asked about this moment (lesson_teacher.build)."""
+    st, inst = m.state, m.inst
+    priv, prog = inst.private_grading, st["progress"]
+    game = _game_state(m)
+    target = grading.open_target(priv, prog)
+    _sync_state(m)
+    m.db.flush()                                  # this move's facts: the help so far, the context
+    ctx = decisions._profile_context(m.db, m.run, [])
+    unresolved = _unresolved(m) if decisions.memory_mode(m.run) == "structured" else decisions.run_tags(m.db, m.run)
+    return lesson_teacher.build(
+        priv=priv, prog=prog, game=game, trigger=trigger,
+        hint=_help_content(inst, st, target) if target is not None else None,
+        final_ok=_final_ok(game, sum(prog["wrong"].values()), trigger), declined=_declined_here(st, target),
+        profile=ctx["context"], trace=ctx["trace"],
+        hypotheses=C.hypotheses(list((st.get("teach") or {}).get("tags") or []), unresolved),
+        used=decisions.used(m.db, m.run.id), decisions_max=decisions.MAX_DECISIONS,
+        helps=ev.assistance(ev.of_instance(m.db, inst.id)), question_class=cls)
+
+
+def _decide_lesson(m: Move, trigger: str, *, cls: str | None = None, text: str | None = None) -> None:
+    """Group B on a lesson question: a wrong answer, a request for help, a typed
+    question. The planner is asked after the response (the page waits, `pending`);
+    over the plan's budget or the student's rate, Group A's move runs now. After "I'll
+    fix it myself" on this step a wrong answer gets a quiet line and no call."""
+    st, inst = m.state, m.inst
+    current = st.get("instance")
+    target = grading.open_target(inst.private_grading, st["progress"])
+    if trigger == "wrong_answer" and _declined_here(st, target):
+        p = Proposal("retry", rule="lesson.declined", reason_code="respect_decline",
+                     reason="They said they would fix it themselves: a quiet line, no call.")
+        row = decisions.create(m.db, m.run, kind="in_item", trigger=trigger, status="executed", executor="rule",
+                               base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq, rule=p,
+                               instance_id=current, cards=[])
+        _execute_in_item(m, p, row.id, "rule", trigger, always_record=True)
+        return
+    rule = _lesson_rule(m, trigger, cls)
+    limited = decisions.limit_reason(m.db, m.run)
+    if limited:
+        row = decisions.create(m.db, m.run, kind="in_item", trigger=trigger, status="executed", executor="rule",
+                               base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq, rule=rule,
+                               instance_id=current, cards=[])
+        _fallback(m, row, limited, current)
+        _execute_in_item(m, rule, row.id, "rule", trigger, always_record=True)
+        return
+    inp = _lesson_input(m, trigger, cls)
+    row = decisions.create(m.db, m.run, kind="in_item", trigger=trigger, status="requested",
+                           base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq, rule=rule,
+                           inp=inp, instance_id=current)
+    if trigger == "question":
+        decisions.hold_question(row.id, text or "")
+    m.facts.add("decision_requested", {"decision_id": row.id, "kind": "in_item", "trigger": trigger,
+                                       "policy": m.run.assigned_policy, "contract": lesson_teacher.CONTRACT},
+                instance_id=current, decision_id=row.id)
+    st["pending"] = {"decision": row.id, "trigger": trigger, "deadline": decisions.deadline(lesson=True),
+                     "lesson": True}
+    if trigger == "wrong_answer":
+        st["message"] = "wrong"
+    # a finished question keeps its buttons (Next, the new question type) while Mira thinks
+    turns.set_turn(st, "thinking", m.facts.revision, buttons=_turn_buttons(st) if target is None else None)
+
+
+def _shadow_input(m: Move, trigger: str, cls: str | None = None) -> dict | None:
+    if decisions.mode_for(m.run) != "shadow" or decisions.limit_reason(m.db, m.run):
+        return None
+    return _lesson_input(m, trigger, cls)
+
+
+def _shadow_lesson(m: Move, trigger: str, inp: dict | None, *, cls: str | None = None,
+                   text: str | None = None) -> TeachingDecision | None:
+    """Shadow mode on a lesson question: Group A's move ran; what Group B's planner
+    would do is asked after the response and only kept in its decision row."""
+    if inp is None:
+        return None
+    row = decisions.create(m.db, m.run, kind="in_item", trigger=trigger, status="shadow",
+                           base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq,
+                           rule=_lesson_rule(m, trigger, cls), inp=inp, instance_id=m.state.get("instance"))
+    m.rendered.append(row.id)                     # Group A's move, on the page
+    if trigger == "question":
+        decisions.hold_question(row.id, text or "")
+    return row
+
+
+def _lesson_animation(m: Move, decision_id: str | None, *, by: str, title: str | None = None,
+                      text: str | None = None) -> None:
+    """The operation's animation over the board (help: it shows every step), with
+    Mira's line."""
+    st, inst = m.state, m.inst
+    op = inst.private_grading["operation"]
+    hid = _deliver_inline(m, inst, "animation", f"animation:{op}", decision_id=decision_id,
+                          covers=_open_targets(inst, st["progress"]), by=by)
+    st["effect"] = {"kind": "animation", "help_id": hid, "operation": op, "rev": m.facts.revision}
+    _game_state(m)["animated"] = True
+    dflt = lesson_teacher.DEFAULT["demonstrate"]
+    st["message"] = None
+    turns.set_turn(st, "game_teach", m.facts.revision, title=title or dflt[0], text=text or dflt[1])
+
+
+def _reply_text(state: dict, inst: TeachingInstance | None, cls: str | None) -> str:
+    """Group A's reviewed reply to a typed question it does not answer with help."""
+    if cls == "content_help":
+        purpose = inst.purpose if inst is not None else None
+        return questions.REPLIES["probe" if purpose in ("probe", "diagnose", "explain") else
+                                 "check" if purpose in SINGLE_ATTEMPT else "no_help_here"]
+    if cls == "self_explanation":
+        return questions.REPLIES["self_explanation"]
+    return questions.REPLIES["other"]
+
+
+def _lesson_execute(m: Move, p: Proposal, decision_id: str | None, executor: str, trigger: str) -> None:
+    """A lesson question's move onto the screen, Group B's or the rule's in its place:
+    Mira's line and the help it carries (recorded like any help; the board stays), the
+    animation, an offer, or a quiet line. A finished question gets words only. After a
+    wrong answer the final hint opens as the rule says, whoever chose the line."""
+    st, inst = m.state, m.inst
+    priv, prog = inst.private_grading, st["progress"]
+    target = grading.open_target(priv, prog)
+    said = p.delivery or {}
+    title = (said.get("title") or "").strip() or None
+    words = (said.get("text") or "").strip()
+    question = (said.get("question") or "").strip() or None
+    if question and not words:                    # a question alone is the whole line
+        words, question = question, None
+    by = "teacher" if trigger == "wrong_answer" else "student"
+    a = p.action
+    if a != "offer":
+        st["offer"] = None
+    if a == "reply":                              # the rule's answer to a typed question
+        if (p.basis or {}).get("class") == "content_help" and target is not None:
+            _game_hint(m, _help_content(inst, st, target), decision_id=decision_id)
+        else:
+            turns.set_turn(st, "game_answer", m.facts.revision, title=lesson_teacher.TITLE["answer"],
+                           text=_reply_text(st, inst, (p.basis or {}).get("class")),
+                           buttons=_turn_buttons(st) if target is None else None)
+    elif a == "hint":                             # the step's hint, after the planner's own line
+        _game_hint(m, _help_content(inst, st, target), lead=words or None, title=title, decision_id=decision_id,
+                   by=by)
+    elif a == "demonstrate":
+        _lesson_animation(m, decision_id, by=by, title=title, text=words or None)
+    elif a == "offer":
+        rid = p.candidate
+        action = lesson_teacher.RESOURCES[rid][0]
+        st["offer"] = {"help": OFFER_KIND.get(action, "hint"), "resource": rid, "ref": rid, "action": action,
+                       "target": st.get("last_target"), "decision": decision_id}
+        _game_state(m)["offered"] = True
+        dflt = lesson_teacher.DEFAULT[f"offer-{rid}"]
+        turns.set_turn(st, "game_offer", m.facts.revision, title=title or dflt[0], text=words or dflt[1],
+                       buttons=OFFER_BUTTONS[rid])
+    elif a == "retry":                            # a quiet line: the game's plain words, no help
+        pick = lesson_teacher.last_wrong(prog, target)
+        t, line, _ = baseline.wrong_line(priv, pick, prog["wrong"].get(pick["target"], 0), None,
+                                         priv.get("valid_orders"))
+        turns.set_turn(st, "game_quiet", m.facts.revision, title=t, text=line)
+    else:                                         # explain / ask / a smaller example: Mira's own line
+        hid = None
+        if target is not None:
+            kind = LESSON_HELP[a]
+            hid = _deliver_inline(m, inst, kind, f"mira:{kind}", decision_id=decision_id, by=by)
+        key = "game_ask" if a == "ask" else "game_answer" if trigger == "question" else "game_teach"
+        turns.set_turn(st, key, m.facts.revision,
+                       title=title or lesson_teacher.TITLE["answer" if trigger == "question" else a],
+                       text=words, question=question, help_id=hid,
+                       buttons=_turn_buttons(st) if target is None else None)
+    if trigger == "wrong_answer":
+        game = _game_state(m)
+        errors = sum(prog["wrong"].values())
+        level = baseline.scaffold(game.get("emotion"), errors)
+        if baseline.final_hint_ok(level, errors) and not game.get("final_ready"):
+            game["final_ready"] = True
+            t = st.get("turn") or {}
+            if t.get("text"):
+                t["text"] = f"{t['text']} {baseline.FINAL_HINT_NOTE}"
+        game["max_level"] = max(game.get("max_level") or 0, level)
+        st["message"] = "wrong"
+    if trigger == "question" and st.get("turn"):
+        st["turn"]["asked"] = True                # the page shows the question above her answer
+    _note_said(m, p, executor, target)
+
+
+def _ask_lesson(db: Session, run: TeachingRun, user_id: str, body: AskRequest, digest: str, state: dict,
+                inst: TeachingInstance, cls: str, asked: dict) -> dict:
+    """Group B: a typed question on a lesson question is a decision. The planner reads
+    the question (held in memory, never stored) and Mira answers after the response;
+    the page waits as for any decision. Help asked for in words is help asked for, as
+    the button."""
+    new_rev = run.revision + 1
+    if not _bump(db, run, body.revision, new_rev):
+        db.rollback()
+        raise Conflict("This page is out of date. Reload to see where you are.")
+    facts = ev.Facts(db, run, new_rev, request_id=body.request_id, digest=digest)
+    facts.episode = state.get("episode")
+    if state.get("pending"):
+        decisions.discard(db, state["pending"].get("decision"))
+        state["pending"] = None
+    m = Move(db, run, state, inst, facts, None)
+    facts.add("question_asked", dict(asked, answered="teacher"), instance_id=inst.id)
+    target = grading.open_target(inst.private_grading, state["progress"])
+    if cls == "content_help" and target is not None and state["screen"] == "task":
+        _open_episode(m, inst)
+        facts.add("help_requested", {"target": target, "offered": bool(state.get("offer")), "via": "question",
+                                     "item_key": inst.item_key, "step": grading.step_of(inst.private_grading, target),
+                                     "attempts": dict(state["progress"]["attempts"])}, instance_id=inst.id)
+        state.update(declined=False, offer=None)
+        state.pop("declined_on", None)
+    _decide_lesson(m, "question", cls=cls, text=body.text)
+    _save(m)
+    _project(db, facts)
+    response = {"reply": {"class": cls, "text": None, "pending": bool(state.get("pending")), "in_turn": True},
+                "view": view(db, run)}
+    _store(db, run, user_id, body.request_id, digest, response)
+    return _commit(db, user_id, body.request_id, digest, response)
+
+
+def _reveal(m: Move) -> None:
+    """The final hint, opened by the student (scaffold 4 after three wrong answers): the
+    answer for the step on screen only; the steps after it stay theirs."""
+    st, inst = m.state, m.inst
+    prog = st["progress"]
+    target = grading.open_target(inst.private_grading, prog)
+    last = _last_wrong(st, "order")
+    content = baseline.final_hint(inst.private_grading, target, last["choice"].split("\n") if last else None)
+    if content is None:
+        raise Invalid("There is no final hint for this step.")
+    _open_episode(m, inst)
+    m.facts.add("help_requested", {"target": target, "kind": "final_hint", "item_key": inst.item_key,
+                                   "step": grading.step_of(inst.private_grading, target),
+                                   "attempts": dict(prog["attempts"]), **_view_ms(m)}, instance_id=inst.id)
+    hid = _deliver_inline(m, inst, "final_hint", f"final_hint:{target}", covers=[target], by="student")
+    st["game"]["final"] = dict(content, target=target, help_id=hid)
+    st["message"] = None
+    turns.set_turn(st, "game_final", m.facts.revision, text=baseline.final_line(content),
+                   title="The answer for this step", help_id=hid)
+
+
+def _animate(m: Move) -> None:
+    """The game's animation button: the whole operation, step by step, over the board.
+    Help the student asked for (it shows every step). It does not count as the game's
+    own opening: that still comes once, on the first wrong answer (AgenticSession's
+    animAutoOpenedRef is set by the automatic opening only)."""
+    st, inst = m.state, m.inst
+    prog = st["progress"]
+    target = grading.open_target(inst.private_grading, prog)
+    _open_episode(m, inst)
+    m.facts.add("help_requested", {"target": target, "kind": "animation", "item_key": inst.item_key,
+                                   "step": grading.step_of(inst.private_grading, target),
+                                   "attempts": dict(prog["attempts"]), **_view_ms(m)}, instance_id=inst.id)
+    hid = _deliver_inline(m, inst, "animation", f"animation:{inst.private_grading['operation']}",
+                          covers=_open_targets(inst, prog), by="student")
+    st["effect"] = {"kind": "animation", "help_id": hid, "operation": inst.private_grading["operation"],
+                    "rev": m.facts.revision}
+
+
+def _discard_prepared(m: Move) -> None:
+    """The next item chosen ahead no longer fits (the student changed their level)."""
+    st = m.state
+    prepared = st.get("prepared") or {}
+    if prepared.get("instance"):
+        p = m.db.get(TeachingInstance, prepared["instance"])
+        if p is not None and p.status == "prepared":
+            p.status = "discarded"
+            p.closed_at = ev.now()
+    decisions.discard(m.db, prepared.get("decision"), "superseded")
+    st["prepared"] = None
+
+
+def _level_choice(m: Move, choice: str) -> None:
+    """The student's answer to a newly open question type (the game's unlock popup):
+    `advance` plays it from the next question of that operation on (the game's
+    level-up); `stay` keeps the type they practise. The next item is chosen again if
+    the level changed."""
+    st = m.state
+    u = st["unlock"]
+    before, after = course.choose_level(m.db, m.run, u["operation"], advance=choice == "advance")
+    m.facts.add("level_chosen", {"operation": u["operation"], "choice": choice, "from": before, "to": after,
+                                 "fresh": u["fresh"], **_view_ms(m)}, instance_id=st.get("instance"))
+    st["unlock"] = None
+    if after != before:
+        _discard_prepared(m)
+        _prepare_next(m)
+    st["message"] = None
+    turns.set_turn(st, "game_chosen", m.facts.revision, text=baseline.chosen_line(u["operation"], choice, before, after))
+
+
+def _advance_level(m: Move) -> None:
+    _level_choice(m, "advance")
+
+
+def _stay_level(m: Move) -> None:
+    _level_choice(m, "stay")
+
+
+# ── student moves ──────────────────────────────────────────────────────────────
+
+def _help(m: Move, *, shadow: bool = True) -> None:
+    """ "Show me one step" (TA1): the lab's demo of the last wrong pick, a task hint,
+    or the item's step hint. It lifts "I'll fix it myself". On a lesson question in
+    Group B the planner decides how to help (contract v2); in shadow mode Group A's hint
+    runs and the planner's choice is only logged (`shadow`=False: the caller logs it)."""
+    if m.state["screen"] == "welcome":             # the warm-up's "See an example first"
+        _placement_example(m)
+        return
+    inst, st = m.inst, m.state
+    target = grading.open_target(inst.private_grading, st["progress"])
+    _open_episode(m, inst)
+    m.facts.add("help_requested", {"target": target, "offered": bool(st.get("offer")), "item_key": inst.item_key,
+                                   "step": grading.step_of(inst.private_grading, target),
+                                   "attempts": dict(st["progress"]["attempts"]), **_view_ms(m)},
+                instance_id=inst.id)
+    content = _help_content(inst, st, target)
+    if _game_item(st, inst):                      # a lesson question: Mira says it, the board stays
+        mode = decisions.mode_for(m.run)
+        if mode == "agent":                       # Group B: the planner decides how to help
+            st.update(declined=False, offer=None)
+            st.pop("declined_on", None)
+            _decide_lesson(m, "help")
+            return
+        inp = _shadow_input(m, "help") if shadow else None
+        _game_hint(m, content)
+        _note_said(m, _lesson_rule(m, "help"), "rule", target)
+        _shadow_lesson(m, "help", inp)
+        return
+    help_id = ev.new_id("th")
+    m.facts.add("help_delivered", {"help_id": help_id, "help_kind": content["kind"], "ref": content["ref"],
+                                   "target": target, "item_key": inst.item_key,
+                                   "step": grading.step_of(inst.private_grading, target),
+                                   "covers": grading.covered(inst.private_grading, st["progress"], target)},
+                instance_id=inst.id)
+    st["progress"]["helps"].append(help_id)
+    st["declined"] = False            # asking for help lifts "I'll fix it myself"
+    teach = _teach(st)
+    teach["accepted"] = True
+    teach["helped"].append(content["ref"])
+    public = {"help_id": help_id, "kind": content["kind"], "teach": False}
+    public.update({k: content[k] for k in ("text", "demo") if k in content})
+    st.update(screen="help", help=public, offer=None, message=None)
+    turns.set_turn(st, "help_manual", m.facts.revision)
+
+
+FALLBACK_HINT = {"lab": "Follow the arrows from head, one at a time.",
+                 "item": "Run the code on the board one line at a time."}
+FOREIGN_HINT = "\"{line}\" isn't part of this operation — it solves a different problem."
+
+
+def _last_wrong(st: dict, target: str) -> dict | None:
+    return next((p for p in reversed((st.get("progress") or {}).get("picks") or [])
+                 if p.get("target") == target and p.get("outcome") == "wrong"), None)
+
+
+def ordering_hint(q: dict, valid_orders: list[list[int]], attempt: list[str]) -> dict | None:
+    """The main game's ordering hint (frontend services/stepHints.selectOrderingHint),
+    anchored on the first wrong slot against the valid order closest to the attempt: a
+    block from another operation is named as foreign; a mostly wrong order (half or
+    more) gets the operation-level hint; otherwise the misplaced step's own step hint."""
+    code = q.get("pseudocode") or []
+    if not code or not attempt:
+        return None
+    best, wrong = baseline.closest(q, valid_orders, attempt)
+    if not wrong:
+        return None
+    operation = {"kind": "hint", "ref": "item_hint", "text": q["hint"]} if q.get("hint") else None
+    if len(wrong) >= -(-len(best) // 2):
+        return operation
+    placed = attempt[wrong[0]] if wrong[0] < len(attempt) else None
+    if placed is None or placed not in code:
+        shown = (placed or "")[:40] + ("…" if len(placed or "") > 40 else "")
+        return {"kind": "hint", "ref": "foreign", "text": FOREIGN_HINT.format(line=shown)}
+    i = code.index(placed)
+    hints = q.get("step_hints") or []
+    return {"kind": "hint", "ref": f"step_hint:{i}", "text": hints[i]} if i < len(hints) and hints[i] else operation
+
+
+def _help_content(inst: TeachingInstance, st: dict, target: str | None, *, demo_ok: bool = True) -> dict:
+    """Authored help only, chosen as the main game chooses it: the lab's demo of what
+    the student's last wrong pick does, a lab task's hint, or a step hint. Step hints
+    are questions that never name what fills the step. Fill-in: the open blank's step.
+    Find the bug: while the line is still being looked for, never a hint about the bug
+    (finding it is the exercise): the hint of the line they wrongly suspected, as the
+    game gives it, else a neutral one; then the fix's step. Ordering: the game's own
+    choice for their last order (`ordering_hint`); before any order, the operation's."""
+    priv = inst.private_grading
+    if priv.get("source") in ("lab", "ta"):
+        task = priv["task"]
+        demo = LAB_PICK_DEMO.get((task, st["progress"].get("last_lab_choice"))) if demo_ok else None
+        if demo:
+            return {"kind": "demo", "ref": f"lab:{demo}", "demo": lab._public_task(demo)}
+        hint = LAB_TASKS[task].hint if priv["source"] == "lab" else None
+        return {"kind": "hint", "ref": f"lab:{task}:hint", "text": hint or FALLBACK_HINT["lab"]}
+    q = priv["question"]
+    hints = q.get("step_hints") or []
+    neutral = {"kind": "hint", "ref": "item_hint", "text": q.get("hint") or FALLBACK_HINT["item"]}
+    line = None
+    if priv["qtype"] == "fill_blank" and target in priv["slots"]:
+        line = priv["slots"][target]["line"]
+    elif priv["qtype"] == "find_bug" and target == "fix":
+        line = priv["bug_line"]
+    elif priv["qtype"] == "find_bug":
+        suspected = _last_wrong(st, "line")
+        line = suspected.get("line") if suspected else None
+        if line is None and suspected and suspected.get("choice") in (q.get("pseudocode") or []):
+            line = q["pseudocode"].index(suspected["choice"])
+        neutral = {"kind": "hint", "ref": "hunt_hint", "text": FALLBACK_HINT["item"]}
+    elif priv["qtype"] == "ordering":
+        last = _last_wrong(st, "order")
+        out = ordering_hint(q, priv.get("valid_orders") or [], last["choice"].split("\n")) if last else None
+        if out is not None:
+            return out
+    if line is not None and line < len(hints) and hints[line]:
+        return {"kind": "hint", "ref": f"step_hint:{line}", "text": hints[line]}
+    return neutral
+
+
+def _accept(m: Move) -> None:
+    """The student takes what the teacher offered."""
+    inst, st = m.inst, m.state
+    offer = st["offer"]
+    target = grading.open_target(inst.private_grading, st["progress"])
+    _open_episode(m, inst)
+    m.facts.add("help_requested", {"target": target, "offered": True, "accepted": offer.get("resource"),
+                                   "item_key": inst.item_key, "step": grading.step_of(inst.private_grading, target),
+                                   "attempts": dict(st["progress"]["attempts"]), **_view_ms(m)},
+                instance_id=inst.id)
+    st["offer"] = None
+    st["declined"] = False
+    _teach(st)["accepted"] = True
+    action, ref = offer.get("action"), offer.get("ref")
+    if _game_item(st, inst):                      # Group B's offer on a lesson question: the board stays
+        st.pop("declined_on", None)
+        if action == "demonstrate":
+            _lesson_animation(m, offer.get("decision"), by="student")
+        else:
+            _game_hint(m, _help_content(inst, st, target), decision_id=offer.get("decision"))
+        _note_said(m, Proposal(action, rule="lesson.accepted"), "rule", target)
+        return
+    if action in ("ask", "repair"):
+        _put_member(m, ref, offer.get("decision"))
+    else:
+        _teach_help(m, action, ref, offer.get("decision"))
+
+
+def _decline(m: Move) -> None:
+    """ "I'll fix it myself": an offer declined, a side step left, a demo closed. No
+    automatic help until they ask for a step."""
+    st = m.state
+    if st.get("offer"):
+        m.facts.add("help_declined", {"offered": st["offer"].get("help"), "target": st["offer"].get("target"),
+                                      **_view_ms(m)}, instance_id=m.inst.id)
+        if _game_item(st, m.inst):                # a lesson question: for this step only
+            st["declined_on"] = st["offer"].get("target")
+        st.update(declined=True, offer=None)
+        _say(m, "declined")
+        return
+    if st["screen"] == "help":                    # a teaching demo, closed early
+        hp = st.get("help") or {}
+        m.facts.add("help_declined", {"offered": hp.get("kind"), "help_id": hp.get("help_id"),
+                                      "target": st.get("last_target"), "after_delivery": True, **_view_ms(m)},
+                    instance_id=st.get("instance"))
+        st.update(screen="task", help=None, declined=True)
+        _say(m, "declined")
+        return
+    inst = m.inst
+    if inst.purpose == "explain":                 # never mind: back to the result
+        m.facts.add("navigated", {"action": "decline", "from": "explain", **_view_ms(m)}, instance_id=inst.id)
+        _close_member(m, "skipped")
+        _restore_parent(m)
+        _say(m, None)
+        return
+    m.facts.add("help_declined", {"offered": "side", "item_key": inst.item_key, "target": st.get("last_target"),
+                                  **_view_ms(m)}, instance_id=inst.id)
+    _close_member(m, "declined")
+    _restore_parent(m)
+    st.update(declined=True, offer=None, result=None)
+    _say(m, "declined")
+
+
+def _continue(m: Move) -> None:
+    st = m.state
+    hp = st.get("help") or {}
+    m.facts.add("navigated", {"action": "continue", "from": "help", "help_id": hp.get("help_id"),
+                              **_view_ms(m)}, instance_id=st.get("instance"))
+    if hp.get("kind") == "compare":               # the explain-back's comparison: back to the result
+        _restore_parent(m)
+        _say(m, None)
+        return
+    if hp.get("back") == "welcome":               # back from the warm-up's example; Mira's line stays
+        st.update(screen="welcome", help=None)
+        return
+    st.update(screen="task", help=None)
+    _say(m, None)
+    if hp.get("teach") and hp.get("kind") == "demo":
+        _decide_in_item(m, "demo_done", last_demo=(st.get("teach") or {}).get("last_demo"))
+
+
+def _explain(m: Move) -> None:
+    """After the tail scenario: say why it works (ta:tailWhy)."""
+    st = m.state
+    m.facts.add("navigated", {"action": "explain", "from": "result", **_view_ms(m)}, instance_id=st.get("instance"))
+    st["explain_ok"] = False
+    _put_member(m, "ta:tailWhy", None)
+
+
+def _next(m: Move) -> None:
+    m.facts.add("navigated", {"action": "next", "from": "result", **_view_ms(m)}, instance_id=m.state.get("instance"))
+    _advance(m, "item_done")
+
+
+def _skip(m: Move) -> None:
+    st = m.state
+    if st["screen"] == "welcome":                  # "Skip the warm-up" before it began
+        m.facts.add("navigated", {"action": "skip", "from": "welcome", "placement": placement.VERSION,
+                                  **_view_ms(m)})
+        _placement_end(m, stopped=True)
+        return
+    target = grading.open_target(m.inst.private_grading, st["progress"])
+    m.facts.add("skipped", {"target": target, "item_key": m.inst.item_key, "purpose": m.inst.purpose,
+                            "step": grading.step_of(m.inst.private_grading, target),
+                            "exposure_key": (m.inst.private_grading.get("target_keys") or {}).get(target),
+                            "attempts": dict(st["progress"]["attempts"]), **_view_ms(m)}, instance_id=m.inst.id)
+    _close(m, "skipped")
+    if _placement_item(st, m.inst):               # "Skip the warm-up" on one of its questions: it ends here
+        _placement_end(m, stopped=True)
+        return
+    st["message"] = "skipped"
+    _advance(m, "skipped")
+    if st["screen"] == "task":
+        _say(m, "skipped")
+
+
+def _pause(m: Move) -> None:
+    st = m.state
+    m.facts.add("paused", {"from": st["screen"], **_view_ms(m)}, instance_id=st.get("instance"))
+    st.update(paused_from=st["screen"], screen="paused")
+    _say(m, "paused")
+
+
+def _resume(m: Move) -> None:
+    st = m.state
+    back = st.get("paused_from") or "task"
+    m.facts.add("resumed", {"to": back, **_view_ms(m)}, instance_id=st.get("instance"))
+    st.update(paused_from=None)
+    if back == "between":
+        _advance(m, "item_done")
+        return
+    st["screen"] = back
+    _say(m, None)
+
+
+def _finish(m: Move) -> None:
+    _end(m.db, m.facts, m.run, m.state, reason="finished")
+
+
+def _to_summary(m: Move) -> None:
+    m.state.update(screen="summary", instance=None, result=None, offer=None, help=None)
+    _say(m, "lesson_summary" if m.state.get("plan") == "game" else "summary")
+
+
+def _end(db: Session, facts: ev.Facts, run: TeachingRun, state: dict, *, reason: str) -> None:
+    """End a run: an item still on screen is closed (it stays exposure), one only
+    prepared is discarded (it never was); a decision still waiting will not run."""
+    m = Move(db, run, state, None, facts, None)
+    if state.get("instance"):
+        inst = db.get(TeachingInstance, state["instance"])
+        facts.episode = state.get("episode")
+        m.inst = inst
+        if state.get("parent") and inst is not None and inst.purpose in MEMBER_PURPOSES:
+            _close_member(m, "ended")
+            _restore_parent(m)
+            inst = m.inst
+        if inst is not None and inst.status in ("issued", "shown"):
+            _close(m, "ended" if reason == "finished" else reason)
+    state["episode"] = None
+    prepared = state.get("prepared") or {}
+    if prepared.get("instance"):
+        p = db.get(TeachingInstance, prepared["instance"])
+        if p is not None and p.status == "prepared":
+            p.status = "discarded"
+            p.closed_at = ev.now()
+    decisions.discard(db, prepared.get("decision"), "superseded")
+    decisions.discard(db, (state.get("pending") or {}).get("decision"))
+    facts.add("run_ended", {"reason": reason, "finished": len(state.get("finished") or [])})
+    said = "lesson_ended" if state.get("plan") == "game" else "ended"
+    state.update(screen="ended", instance=None, prepared=None, offer=None, help=None, message=said, pending=None,
+                 parent=None, turn={"key": said, "rev": facts.revision})
+    run.state = state
+    run.screen = "ended"
+    run.status = "ended"
+    run.active_slot = None
+    run.current_instance_id = None
+    run.pending_decision_id = None
+    run.ended_at = ev.now()
+
+
+HANDLERS = {"start": _start, "submit": _submit, "help": _help, "accept": _accept, "decline": _decline,
+            "continue": _continue, "explain": _explain, "next": _next, "skip": _skip, "pause": _pause,
+            "resume": _resume, "finish": _finish, "reveal": _reveal, "animate": _animate,
+            "advance": _advance_level, "stay": _stay_level}
+
+
+# ── a decision resolved after the response (decisions.finish holds the run lock) ─
+
+def execute_decision(db: Session, run: TeachingRun, row: TeachingDecision, proposal: Proposal | None,
+                     verdict) -> str:
+    """The planner's checked proposal, or the rule's in its place, onto the run, if
+    the run is still where the decision was asked. Returns the row's final status."""
+    if run.status != "active":
+        return "stale"
+    state = copy.deepcopy(run.state)
+    if row.kind == "in_item":
+        if run.revision != row.base_revision or (state.get("pending") or {}).get("decision") != row.id:
+            return "stale"
+        new_rev = run.revision + 1
+        if not _bump(db, run, run.revision, new_rev):
+            return "stale"
+        facts = ev.Facts(db, run, new_rev)
+        facts.episode = state.get("episode")
+        inst = db.get(TeachingInstance, state["instance"]) if state.get("instance") else None
+        m = Move(db, run, state, inst, facts, None)
+        p, executor = _choose(m, row, proposal, verdict)
+        state["pending"] = None
+        _execute_in_item(m, p, row.id, executor, row.trigger, always_record=True)
+    else:
+        prepared = state.get("prepared") or {}
+        if prepared.get("decision") != row.id or prepared.get("instance") or prepared.get("finish"):
+            return "stale"
+        facts = ev.Facts(db, run, run.revision)                   # nothing on screen changes
+        m = Move(db, run, state, None, facts, None)
+        p, executor = _choose(m, row, proposal, verdict)
+        state["prepared"] = None
+        _between(m, p, row.id, executor, row.trigger, now=False)
+    _save(m)
+    _project(db, facts)
+    row.executor = executor
+    row.executed = p.as_dict()
+    return "executed"
+
+
+def _choose(m: Move, row: TeachingDecision, proposal: Proposal | None, verdict) -> tuple[Proposal, str]:
+    if proposal is not None and verdict.ok:
+        if (m.state.get("plan") == "game" and row.kind == "between" and proposal.item_key
+                and proposal.item_key.startswith("op:")):
+            built = course.proposal_for_card(m.db, m.run, proposal.item_key, proposal.action,
+                                             decisions.copy_rule(row))
+            for k in ("rule", "reason", "reason_code", "candidate", "hypotheses", "evidence"):
+                setattr(built, k, getattr(proposal, k))
+            built.basis = dict(built.basis, **(proposal.basis or {}))
+            return built, "agent"
+        return proposal, "agent"
+    inst = m.state.get("instance") if row.kind == "in_item" else None
+    if row.proposal is not None:
+        m.facts.add("action_rejected", {"decision_id": row.id, "reason": verdict.reason, "detail": verdict.detail,
+                                        "action": (row.proposal or {}).get("action")},
+                    instance_id=inst, decision_id=row.id)
+    m.facts.add("fallback_used", {"decision_id": row.id, "reason": verdict.reason}, instance_id=inst,
+                decision_id=row.id)
+    row.fallback_reason = verdict.reason
+    return decisions.copy_rule(row), "rule"
+
+
+# ── the page confirms what it showed ───────────────────────────────────────────
+
+def shown(db: Session, user_id: str, run_id: str, body: ShownRequest) -> dict:
+    """An item or a help the server sent is now on the student's screen. Changes
+    nothing on screen, so the revision stays; a second confirmation of the same
+    thing records nothing. "I did not look at the help" is not a thing to send."""
+    run = owned_run(db, user_id, run_id)
+    digest = digest_of(f"runs/{run.id}/shown", body.model_dump(mode="json"))
+    rec = _receipt(db, user_id, body.request_id)
+    if rec is not None:
+        return _replay(db, rec, digest, run.id)
+    sid = body.shown_id
+    confirmed = False
+    if sid.startswith(tasks.INSTANCE_PREFIX):
+        inst = db.get(TeachingInstance, sid)
+        if inst is None or inst.run_id != run.id or inst.issued_at is None:
+            raise Invalid("Nothing to confirm.")
+        facts = ev.Facts(db, run, run.revision, request_id=body.request_id, digest=digest)
+        # read again under the profile lock: a confirmation that landed meanwhile counts once
+        inst = db.execute(select(TeachingInstance).where(TeachingInstance.id == sid)
+                          .execution_options(populate_existing=True)).scalar_one()
+        if inst.shown_at is None:
+            inst.shown_at = ev.now()
+            if inst.status == "issued":
+                inst.status = "shown"
+            facts.add("item_shown", {"item_key": inst.item_key}, instance_id=inst.id)
+            confirmed = True
+    else:
+        delivered = next((e for e in ev.of_run(db, run.id)
+                          if e.kind == "help_delivered" and e.payload.get("help_id") == sid), None)
+        if delivered is None:
+            raise Invalid("Nothing to confirm.")
+        facts = ev.Facts(db, run, run.revision, request_id=body.request_id, digest=digest)
+        around = ev.of_instance(db, delivered.instance_id) if delivered.instance_id else ev.of_run(db, run.id)
+        already = any(e.kind == "help_shown" and e.payload.get("help_id") == sid for e in around)
+        if not already:
+            facts.add("help_shown", {"help_id": sid, "help_kind": delivered.payload.get("help_kind")},
+                      instance_id=delivered.instance_id)
+            confirmed = True
+    _project(db, facts)
+    response = dict(view(db, run), confirmed=confirmed)
+    _store(db, run, user_id, body.request_id, digest, response)
+    return _commit(db, user_id, body.request_id, digest, response)
+
+
+def seen_milestone(db: Session, user_id: str, run_id: str, event_id: str, body: SeenRequest) -> dict:
+    """The page showed a milestone card: it is not shown again. Changes nothing on
+    screen (no new revision); a second confirmation records nothing."""
+    run = owned_run(db, user_id, run_id)
+    digest = digest_of(f"runs/{run.id}/milestones/{event_id}/seen", body.model_dump(mode="json"))
+    rec = _receipt(db, user_id, body.request_id)
+    if rec is not None:
+        return _replay(db, rec, digest, run.id)
+    e = db.get(TeachingEvent, event_id) if isinstance(event_id, str) and len(event_id) <= 40 else None
+    if (e is None or e.user_id != user_id or e.kind != "assessment_recorded" or e.module_id != run.module_id
+            or e.scope != run.scope):
+        raise Invalid("Nothing to confirm.")
+    facts = ev.Facts(db, run, run.revision, request_id=body.request_id, digest=digest)
+    already = db.execute(select(TeachingEvent.payload).where(
+        TeachingEvent.user_id == user_id, TeachingEvent.kind == "milestone_seen",
+        TeachingEvent.module_id == run.module_id, TeachingEvent.scope == run.scope)).scalars().all()
+    confirmed = event_id not in {(x or {}).get("event_id") for x in already}
+    if confirmed:
+        facts.add("milestone_seen", {"event_id": event_id, "subject": (e.payload or {}).get("subject")})
+    _project(db, facts)
+    response = dict(view(db, run), confirmed=confirmed)
+    _store(db, run, user_id, body.request_id, digest, response)
+    return _commit(db, user_id, body.request_id, digest, response)
+
+
+def ask(db: Session, user_id: str, run_id: str, body: AskRequest) -> dict:
+    """A question typed to the teacher (questions.py). Content help on a practice item
+    is the same help as "Show me one step", in this request (a move: the revision
+    changes); anything else is a reply only. The text is never stored."""
+    run = owned_run(db, user_id, run_id)
+    digest = digest_of(f"runs/{run.id}/questions", body.model_dump(mode="json"))
+    rec = _receipt(db, user_id, body.request_id)
+    if rec is not None:
+        return _replay(db, rec, digest, run.id)
+    if run.status != "active":
+        raise Conflict("This plan has ended.")
+    if body.revision != run.revision:
+        raise Conflict("This page is out of date. Reload to see where you are.")
+    cls = questions.classify(body.text)
+    state = copy.deepcopy(run.state)
+    inst = db.get(TeachingInstance, state["instance"]) if state.get("instance") else None
+    if body.instance_id is not None and (inst is None or body.instance_id != inst.id):
+        raise Conflict("This page is out of date. Reload to see where you are.")
+    asked = {"class": cls, "length": len(body.text or ""), "screen": state["screen"]}
+    lesson_question = (_game_item(state, inst) and cls in lesson_teacher.SUBSTANTIVE
+                       and state["screen"] in ("task", "result"))
+    mode = decisions.mode_for(run) if lesson_question else "rule"
+    if mode == "agent":
+        return _ask_lesson(db, run, user_id, body, digest, state, inst, cls, asked)
+    helping = cls == "content_help" and "help" in actions(state, inst)
+    if helping:
+        new_rev = run.revision + 1
+        if not _bump(db, run, body.revision, new_rev):
+            db.rollback()
+            raise Conflict("This page is out of date. Reload to see where you are.")
+        facts = ev.Facts(db, run, new_rev, request_id=body.request_id, digest=digest)
+        facts.episode = state.get("episode")
+        if state.get("pending"):
+            decisions.discard(db, state["pending"].get("decision"))
+            state["pending"] = None
+        m = Move(db, run, state, inst, facts, None)
+        facts.add("question_asked", dict(asked, answered="help"), instance_id=inst.id)
+        inp = _shadow_input(m, "question", cls) if mode == "shadow" else None
+        _help(m, shadow=False)
+        _shadow_lesson(m, "question", inp, cls=cls, text=body.text)
+        _save(m)
+        text = questions.REPLIES["hint_given" if _game_item(state, inst) else "help_given"]
+    else:
+        facts = ev.Facts(db, run, run.revision, request_id=body.request_id, digest=digest)
+        facts.add("question_asked", dict(asked, answered="reply"), instance_id=state.get("instance"))
+        current = view(db, run, state)
+        if cls == "how_to":
+            text = questions.how_to(current.get("task"))
+        elif cls == "why_task" and _lesson_item(state, inst):
+            kind = (inst.private_grading.get("course") or {}).get("purpose")
+            text = baseline.BANNER.get(kind) or questions.REPLIES["why_lesson"]
+        elif cls == "why_task":
+            text = (turns.WHY.get(state.get("why") or "") or questions.REPLIES["why_fallback"])
+        elif cls == "content_help":
+            purpose = inst.purpose if inst is not None else None
+            text = questions.REPLIES["probe" if purpose in ("probe", "diagnose", "explain") else
+                                     "check" if purpose in SINGLE_ATTEMPT else "no_help_here"]
+        elif cls == "self_explanation":
+            text = questions.REPLIES["self_explanation"]
+        else:
+            text = questions.REPLIES["other"]
+        if mode == "shadow":                      # what Group B's planner would have said: logged only
+            m = Move(db, run, state, inst, facts, None)
+            row = _shadow_lesson(m, "question", _shadow_input(m, "question", cls), cls=cls, text=body.text)
+            if row is not None:                   # nothing on screen changed: the reviewed reply was shown
+                row.rendered = {"revision": run.revision, "reply": {"class": cls, "text": text}}
+    _project(db, facts)
+    response = {"reply": {"class": cls, "text": text}, "view": view(db, run)}
+    _store(db, run, user_id, body.request_id, digest, response)
+    return _commit(db, user_id, body.request_id, digest, response)
+
+
+def status(db: Session, user_id: str) -> dict:
+    run = active_run(db, user_id)
+    if run is None:
+        return {"active_run": None}
+    st = run.state or {}
+    iid = (st.get("parent") or {}).get("instance") or st.get("instance")
+    inst = db.get(TeachingInstance, iid) if iid else None
+    title = (inst.public_payload or {}).get("title") if inst is not None else None
+    out = {"run_id": run.id, "screen": run.screen, "revision": run.revision,
+           "resume": {"text": turns.resume_hint(st, title), "title": title,
+                      "done": len(st.get("finished") or []), "planned": _planned(st)}}
+    if st.get("plan") == "game" and run.focus and run.screen != "summary":   # a lesson under way: its card says Continue
+        out["lesson"] = {"unit": run.focus.get("unit"), "operation": run.focus.get("operation")}
+    return {"active_run": out}

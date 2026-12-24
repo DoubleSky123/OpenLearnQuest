@@ -2,7 +2,7 @@
 AI question generation — dispatches to question_registry based on mastery spec.
 """
 import logging
-import random
+from .rand import random
 
 from .anthropic_client import get_client
 from . import anthropic_client

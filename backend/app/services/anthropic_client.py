@@ -9,6 +9,10 @@ Profiles by who is waiting:
   interactive  a student is watching (tutor chat, chat emotion inference)
   generation   live question generation + pool refill
   background   compaction / episodic summaries, nobody waiting
+  planner      the Tutor Agent's next-step decision (TA5): one call per trigger, no
+               SDK retry, 4 s in all; past that the server's own rule decides
+  lesson       Mira's move and words on a lesson question, Group B (TA6.5 phase C):
+               one call per trigger, no SDK retry, 8 s in all; past that Group A's line
 """
 from functools import lru_cache
 
@@ -23,6 +27,8 @@ PROFILES: dict[str, tuple[float, int]] = {
     "interactive": (20.0, 1),
     "generation":  (30.0, 2),
     "background":  (60.0, 2),
+    "planner":     (4.0, 0),
+    "lesson":      (8.0, 0),
 }
 
 
@@ -45,8 +51,25 @@ EFFORT: dict[str, str] = {
     "interactive": "low",
     "generation":  "medium",
     "background":  "low",
+    "planner":     "low",
+    "lesson":      "low",
 }
 THINKING_HEADROOM = 1024
+
+# What a model costs, US dollars per million tokens, copied by hand from
+# PRICES_SOURCE on PRICES_CHECKED (teaching/cost.py estimates a call from it).
+# Keyed by the model ID, never by MODEL: a new MODEL stays unpriced (no estimate,
+# never a guess) until its rates are looked up and added here. A prompt over
+# `long_over` input tokens (cache reads and writes included) is billed `long`.
+PRICES_SOURCE = "https://platform.claude.com/docs/en/about-claude/pricing"
+PRICES_CHECKED = "2026-12-23"
+PRICES: dict[str, dict] = {
+    "claude-haiku-5-5": {
+        "long_over": 100_000,
+        "standard": {"input": 0.10, "cache_write": 0.125, "cache_read": 0.01, "output": 0.50},
+        "long":     {"input": 0.50, "cache_write": 0.625, "cache_read": 0.05, "output": 2.50},
+    },
+}
 
 
 class RefusedError(RuntimeError):

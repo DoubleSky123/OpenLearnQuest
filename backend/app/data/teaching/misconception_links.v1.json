@@ -1,0 +1,32 @@
+{
+  "version": "v1",
+  "status": "draft",
+  "reviewed_by": null,
+  "note": "Which skill each catalogued misconception (misconceptions.CATALOG) belongs to (doc 4.1). A pick of a tagged option is evidence about the belief, kept apart from the skill's first-answer record; this map only says under which skill the teacher and the planner see it.",
+  "links": {
+    "move-before-link": "KC07",
+    "unlinked-new-node": "KC08",
+    "link-one-too-far": "KC08",
+    "alias-not-new": "KC04",
+    "null-head-is-node": "KC10",
+    "free-wrong-node": "KC09",
+    "free-before-unlink": "KC09",
+    "forget-free": "KC09",
+    "start-past-head": "KC05",
+    "walk-off-end": "KC06",
+    "stop-on-target": "KC06",
+    "stop-too-early": "KC06",
+    "double-step": "KC05",
+    "save-wrong-node": "KC07",
+    "move-pointer-not-link": "KC03",
+    "advance-after-free": "KC09",
+    "overwrite-before-save": "KC07",
+    "tail-not-null": "KC12",
+    "wrong-result-pointer": "KC11",
+    "guard-slow": "KC11",
+    "meet-check-outside": "KC11",
+    "drop-remainder": "KC12",
+    "missing-base-case": "KC10",
+    "no-cut": "KC12"
+  }
+}

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 from ..dependencies import get_current_user, get_db
@@ -6,6 +6,7 @@ from ..models.user import User
 from ..models.emotion_log import EmotionLog
 from ..models.tutor_conversation import TutorConversation, TutorMessage
 from ..services import emotion_agent, tutor_memory
+from ..services.teaching import course as lessons
 import uuid
 from datetime import datetime, timedelta
 
@@ -69,6 +70,10 @@ def infer_chat(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    # a lesson with Mira reads emotion from behaviour only, never from a chat (TA6.5 B5)
+    reason = lessons.chat_refusal(db, current_user.id, body.session_id)
+    if reason:
+        raise HTTPException(status_code=409, detail=reason)
     since = datetime.utcnow() - timedelta(seconds=CHAT_INFER_WINDOW_S)
     recent = (db.query(EmotionLog)
               .filter(EmotionLog.user_id == current_user.id, EmotionLog.source == "tutor_chat",

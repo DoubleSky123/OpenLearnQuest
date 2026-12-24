@@ -12,9 +12,26 @@ from ..models.question_attempt import QuestionAttempt
 from ..models.mistake import Mistake
 from ..dependencies import get_current_user
 from ..services import misconception_model
+from ..services.teaching import course as lessons
+from ..services.teaching.contracts import is_agent_instance
 from datetime import datetime
 
 router = APIRouter(prefix="/api/progress", tags=["progress"])
+
+
+def _refuse_lesson(sess) -> None:
+    """A lesson with Mira, or a Stress-Free session the lessons replace while the Tutor
+    Agent is open, is recorded by /api/teaching only (TA6.5 B5)."""
+    reason = lessons.legacy_refusal(sess)
+    if reason:
+        raise HTTPException(status_code=409, detail=reason)
+
+
+def _refuse_agent_item(question_id: str) -> None:
+    """A Tutor Agent item (`ti_` id) is recorded by /api/teaching only, never also
+    in the mistake book or as a course attempt."""
+    if is_agent_instance(question_id):
+        raise HTTPException(status_code=422, detail="This exercise belongs to the tutor agent and is recorded there.")
 
 
 # XP
@@ -33,6 +50,8 @@ def add_xp(body: XPUpdate, db: Session = Depends(get_db), current_user: User = D
 # Sessions
 @router.post("/sessions", response_model=SessionOut)
 def create_session(body: SessionCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    if lessons.replaces(body.module_id, body.mode):
+        raise HTTPException(status_code=409, detail=lessons.LESSON_ONLY)
     session = GameSession(user_id=current_user.id, module_id=body.module_id, mode=body.mode)
     db.add(session)
     db.commit()
@@ -58,6 +77,9 @@ def complete_session(
     ).first()
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
+    _refuse_lesson(session)
+    if body and body.game_mode_detail == lessons.DETAIL:
+        raise HTTPException(status_code=422, detail="Only the tutor agent marks a session as a lesson.")
     session.completed_at = datetime.utcnow()
     if body:
         if body.lives_remaining is not None:
@@ -77,9 +99,11 @@ def record_attempt(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    _refuse_agent_item(body.question_id)
     session = db.query(GameSession).filter(GameSession.id == session_id, GameSession.user_id == current_user.id).first()
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
+    _refuse_lesson(session)
     # one attempt per (session, question) (uq_question_attempts_session_question):
     # a repeat is acknowledged, not stored twice, and earns no XP twice
     attempt = QuestionAttempt(session_id=session_id, **body.model_dump())
@@ -108,6 +132,7 @@ def get_mistakes(
 
 @router.post("/mistakes", response_model=MistakeOut)
 def add_mistake(body: MistakeCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    _refuse_agent_item(body.question_id)
     mistake = Mistake(user_id=current_user.id, **body.model_dump(exclude={"pick_line", "pick_option"}))
     db.add(mistake)
     db.commit()

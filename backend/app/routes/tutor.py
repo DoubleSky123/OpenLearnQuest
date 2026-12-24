@@ -13,6 +13,7 @@ from ..services.anthropic_client import get_client
 from ..services import anthropic_client
 from ..services import answer_run, misconception_model, tutor_agent, tutor_memory, tutor_telemetry
 from ..services.error_analyzer import analyze_error as _diagnose, classify_step
+from ..services.teaching import course as lessons
 from ..dependencies import get_current_user
 from ..database import get_db
 from ..models.user import User
@@ -400,6 +401,16 @@ def _elapsed_ms(t0: float) -> int:
     return int((time.monotonic() - t0) * 1000)
 
 
+def _refuse_lesson(db: Session, user_id: str, session_id: str | None) -> None:
+    """Mira teaches inside a lesson (TA6.5 B5): the old tutor answers neither in a
+    lesson's session nor in Stress-Free practice the lessons replace, and, while they
+    are open, not without a session of the student's own. Nothing is stored and no
+    model is called. Competitive mode keeps its tutor."""
+    reason = lessons.chat_refusal(db, user_id, session_id)
+    if reason:
+        raise HTTPException(status_code=409, detail=reason)
+
+
 @router.get("/history")
 def tutor_history(
     session_id: str,
@@ -429,6 +440,7 @@ def tutor_chat(
     db: Session = Depends(get_db),
 ):
     """Non-streaming tutor (legacy — the app uses /stream)."""
+    _refuse_lesson(db, current_user.id, body.session_id)
     conv = tutor_memory.get_or_create_conversation(
         db, current_user.id, body.session_id, body.question_title, body.operation,
     )
@@ -539,6 +551,7 @@ def tutor_chat_stream(
     4. A failure before any text reached the student retries the whole turn once;
        after text was shown, the reply is closed with PARTIAL_TAIL instead.
     """
+    _refuse_lesson(db, current_user.id, body.session_id)
     conv = tutor_memory.get_or_create_conversation(
         db, current_user.id, body.session_id, body.question_title, body.operation,
     )

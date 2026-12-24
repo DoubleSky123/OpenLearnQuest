@@ -1,0 +1,152 @@
+{
+  "version": "v1",
+  "status": "draft",
+  "reviewed_by": null,
+  "note": "What each step of each item measures (doc 4.1). One primary skill and one family per step. A family is a solution structure: the same step on another board, with other values or another option order, is the same family; a different operation is a different family unless the step is literally the same (shared names below). Expansion (catalog.py): a fill_blank blank on line i and a find_bug fix on line i measure step i; finding the bug line on line i measures step i's skill in the family '<step family>.find'; one item gives at most one sample per skill. Context skills are only touched. A diagram edit and the code that does the same are different families (link.append_edge vs append.final_assignment, link.cut_edge vs link.cut_tail): changing an arrow on a picture does not show the student can write the assignment (doc 6.4: E5 vs E7).",
+  "operations": {
+    "insertAtHead": {
+      "context": ["KC04", "KC08"],
+      "steps": [
+        {"line": 0, "kc": "KC04", "family": "create.new_node"},
+        {"line": 1, "kc": "KC08", "family": "insert.link_new_to_rest"},
+        {"line": 2, "kc": "KC08", "family": "insert.move_head"}
+      ],
+      "ordering": {"kc": "KC07", "family": "order.insertAtHead"}
+    },
+    "insertAtTail": {
+      "context": ["KC04", "KC05", "KC06"],
+      "steps": [
+        {"line": 0, "kc": "KC05", "family": "walk.start_at_head"},
+        {"line": 1, "kc": "KC06", "family": "walk.stop_at_last"},
+        {"line": 2, "kc": "KC04", "family": "create.new_node"},
+        {"line": 3, "kc": "KC03", "family": "append.final_assignment"}
+      ],
+      "ordering": {"kc": "KC08", "family": "order.insertAtTail"}
+    },
+    "removeAtHead": {
+      "context": ["KC07", "KC09"],
+      "steps": [
+        {"line": 0, "kc": "KC07", "family": "remove.save_old_head"},
+        {"line": 1, "kc": "KC09", "family": "remove.advance_head"},
+        {"line": 2, "kc": "KC09", "family": "remove.free_saved"}
+      ],
+      "ordering": {"kc": "KC07", "family": "order.removeAtHead"}
+    },
+    "removeAtTail": {
+      "context": ["KC05", "KC06", "KC07", "KC09"],
+      "steps": [
+        {"line": 0, "kc": "KC05", "family": "walk.start_at_head"},
+        {"line": 1, "kc": "KC06", "family": "walk.stop_before_last"},
+        {"line": 2, "kc": "KC07", "family": "remove.save_target"},
+        {"line": 3, "kc": "KC03", "family": "link.cut_tail"},
+        {"line": 4, "kc": "KC09", "family": "remove.free_saved"}
+      ],
+      "ordering": {"kc": "KC09", "family": "order.removeAtTail"}
+    },
+    "insertIntoEmpty": {
+      "context": ["KC04", "KC10"],
+      "steps": [
+        {"line": 0, "kc": "KC04", "family": "create.new_node"},
+        {"line": 1, "kc": "KC08", "family": "insert.move_head"}
+      ],
+      "ordering": {"kc": "KC04", "family": "order.insertIntoEmpty"}
+    },
+    "deleteEntireList": {
+      "context": ["KC05", "KC07", "KC09"],
+      "steps": [
+        {"line": 0, "kc": "KC05", "family": "walk.start_at_head"},
+        {"line": 1, "kc": "KC07", "family": "free.save_next_then_free"},
+        {"line": 2, "kc": "KC09", "family": "free.clear_head"}
+      ],
+      "ordering": {"kc": "KC07", "family": "order.deleteEntireList"}
+    },
+    "insertAtPosition": {
+      "context": ["KC04", "KC06", "KC07", "KC08"],
+      "steps": [
+        {"line": 0, "kc": "KC05", "family": "walk.start_at_head"},
+        {"line": 1, "kc": "KC06", "family": "walk.stop_before_index"},
+        {"line": 2, "kc": "KC04", "family": "create.new_node"},
+        {"line": 3, "kc": "KC08", "family": "insertAtPosition.link_new_to_rest"},
+        {"line": 4, "kc": "KC03", "family": "link.insert_middle"}
+      ],
+      "ordering": {"kc": "KC08", "family": "order.insertAtPosition"}
+    },
+    "removeAtPosition": {
+      "context": ["KC06", "KC07", "KC09"],
+      "steps": [
+        {"line": 0, "kc": "KC05", "family": "walk.start_at_head"},
+        {"line": 1, "kc": "KC06", "family": "walk.stop_before_index"},
+        {"line": 2, "kc": "KC07", "family": "remove.save_target"},
+        {"line": 3, "kc": "KC09", "family": "removeAtPosition.bypass"},
+        {"line": 4, "kc": "KC09", "family": "remove.free_saved"}
+      ],
+      "ordering": {"kc": "KC09", "family": "order.removeAtPosition"}
+    },
+    "reverseList": {
+      "context": ["KC05", "KC07", "KC11"],
+      "steps": [
+        {"line": 0, "kc": "KC11", "family": "reverse.init_prev"},
+        {"line": 1, "kc": "KC05", "family": "walk.start_at_head"},
+        {"line": 2, "kc": "KC11", "family": "reverse.loop_body"},
+        {"line": 3, "kc": "KC11", "family": "reverse.new_head"}
+      ],
+      "ordering": {"kc": "KC11", "family": "order.reverseList"}
+    },
+    "mergeSortedLists": {
+      "context": ["KC04", "KC11", "KC12"],
+      "steps": [
+        {"line": 0, "kc": "KC11", "family": "merge.dummy_head"},
+        {"line": 1, "kc": "KC11", "family": "merge.loop"},
+        {"line": 2, "kc": "KC12", "family": "merge.attach_rest"},
+        {"line": 3, "kc": "KC11", "family": "merge.result"}
+      ],
+      "ordering": {"kc": "KC11", "family": "order.mergeSortedLists"}
+    },
+    "detectCycle": {
+      "context": ["KC05", "KC11"],
+      "steps": [
+        {"line": 0, "kc": "KC11", "family": "cycle.start"},
+        {"line": 1, "kc": "KC11", "family": "cycle.loop"},
+        {"line": 2, "kc": "KC11", "family": "cycle.result"}
+      ],
+      "ordering": {"kc": "KC11", "family": "order.detectCycle"}
+    },
+    "sortList": {
+      "context": ["KC10", "KC11", "KC12"],
+      "steps": [
+        {"line": 0, "kc": "KC10", "family": "sort.base_case"},
+        {"line": 1, "kc": "KC11", "family": "sort.split_start"},
+        {"line": 2, "kc": "KC11", "family": "sort.find_middle"},
+        {"line": 3, "kc": "KC12", "family": "sort.cut"},
+        {"line": 4, "kc": "KC12", "family": "sort.recurse_merge"}
+      ],
+      "ordering": {"kc": "KC12", "family": "order.sortList"}
+    }
+  },
+  "lab": {
+    "D1": {"kc": "KC02", "family": "trace.pointer_step", "context": ["KC01"]},
+    "D1a": {"kc": "KC01", "family": "read.arrow", "context": []},
+    "D2": {"kc": "KC03", "family": "predict.assign_not_link", "context": ["KC02"]},
+    "D2a": {"kc": "KC03", "family": "predict.assign_null_not_link", "context": ["KC02"]},
+    "D3": {"kc": "KC05", "family": "trace.walk_to_end", "context": ["KC02"]},
+    "D3a": {"kc": "KC06", "family": "trace.loop_condition", "context": ["KC05"]},
+    "D4": {"kc": "KC07", "family": "predict.order_overwrite", "context": ["KC03"]},
+    "move": {"kc": "KC02", "family": "trace.pointer_step", "context": ["KC01"]},
+    "pair": {"kc": "KC03", "family": "link.connect_two", "context": ["KC01"]},
+    "guard": {"kc": "KC06", "family": "trace.loop_condition", "context": ["KC05"]},
+    "walk": {"kc": "KC05", "family": "trace.walk_to_end", "context": ["KC02"]},
+    "loopBug": {"kc": "KC06", "family": "walk.stop_at_last", "context": ["KC05"]},
+    "find": {"kc": "KC07", "family": "find.head_insert_order", "context": ["KC08"]},
+    "fix": {"kc": "KC07", "family": "order.insertAtHead", "context": ["KC08"]},
+    "order": {"kc": "KC08", "family": "order.insertAtTail", "context": ["KC04", "KC05", "KC06"]},
+    "tail": {"kc": "KC03", "family": "append.final_assignment", "context": ["KC04", "KC05"]},
+    "Q1": {"kc": "KC04", "family": "predict.create_no_link", "context": ["KC03"]},
+    "Q2": {"kc": "KC03", "family": "predict.assign_no_link", "context": ["KC02"]},
+    "repair": {"kc": "KC03", "family": "link.append_edge", "context": ["KC01"]},
+    "unlink": {"kc": "KC03", "family": "link.cut_edge", "context": ["KC06", "KC09"]},
+    "unlink2": {"kc": "KC03", "family": "link.cut_edge", "context": ["KC06", "KC09"]},
+    "oneNode": {"kc": "KC03", "family": "link.append_edge", "context": ["KC01"]},
+    "edgeName": {"kc": "KC03", "family": "name.edge_expression", "context": ["KC02"]},
+    "front": {"kc": "KC08", "family": "insert.link_new_to_rest", "context": ["KC04"]}
+  }
+}

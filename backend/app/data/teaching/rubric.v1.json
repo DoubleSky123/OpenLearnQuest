@@ -1,0 +1,70 @@
+{
+  "version": "v1",
+  "status": "draft",
+  "reviewed_by": null,
+  "note": "When the server may say a skill, an operation or the basic scope is verified (doc 06, TA4). A DRAFT until a teacher reviews it: the thresholds, which operation is a skill's home (a success elsewhere is a transfer), what each exercise shows (its facet), the boundary cases and which items are kept for retention checks. The thresholds only decide conclusions; they never make the tutor ask questions in a set order. Freeze it before a study; a change is a new version (rubric.v2.json), old judgements keep their version.",
+  "defaults": {
+    "window_days": 30,
+    "min_distinct_families": 3,
+    "min_facets": 2,
+    "min_transfer": 1,
+    "after_failure_successes": 2,
+    "after_failure_cross_context": 1,
+    "misconception_counters": 2,
+    "retention_interval_days": 7,
+    "retention_requires_reserved": false
+  },
+  "facets": {
+    "predict": "Says what a line or a walk will do before it runs.",
+    "modify": "Changes an arrow on a diagram so the list becomes right.",
+    "construct": "Writes or assembles the code that does it (a blank, a full order).",
+    "debug": "Finds the line that makes a program wrong, or picks its fix."
+  },
+  "facet_by_type": {"fill_blank": "construct", "find_bug": "debug", "ordering": "construct"},
+  "lab_facets": {
+    "D1": "predict", "D1a": "predict", "D2": "predict", "D2a": "predict", "D3": "predict", "D3a": "predict",
+    "D4": "predict", "Q1": "predict", "Q2": "predict",
+    "move": "predict", "guard": "predict", "walk": "predict",
+    "loopBug": "debug", "find": "debug",
+    "fix": "construct", "order": "construct", "tail": "construct", "edgeName": "construct", "front": "construct",
+    "pair": "modify", "repair": "modify", "oneNode": "modify", "unlink": "modify", "unlink2": "modify"
+  },
+  "skills": {
+    "KC01": {"home_contexts": ["diagram"], "relevant_mids": []},
+    "KC02": {"home_contexts": ["diagram", "insertAtTail"], "relevant_mids": []},
+    "KC03": {"home_contexts": ["insertAtTail"], "relevant_mids": ["move-pointer-not-link"],
+             "note": "Learned on the tail blank; a cut on removeAtTail (diagram or code) or the last line of a middle insertion is a new context (doc 6.2, 6.4)."},
+    "KC04": {"home_contexts": ["insertAtHead"], "relevant_mids": ["alias-not-new"]},
+    "KC05": {"home_contexts": ["insertAtTail"], "relevant_mids": ["start-past-head", "double-step"]},
+    "KC06": {"home_contexts": ["insertAtTail"], "relevant_mids": ["walk-off-end", "stop-on-target", "stop-too-early"]},
+    "KC07": {"home_contexts": ["insertAtHead"], "relevant_mids": ["move-before-link", "save-wrong-node", "overwrite-before-save"]},
+    "KC08": {"home_contexts": ["insertAtHead"], "relevant_mids": ["unlinked-new-node", "link-one-too-far"]},
+    "KC09": {"home_contexts": ["removeAtHead"], "relevant_mids": ["free-wrong-node", "free-before-unlink", "forget-free", "advance-after-free"]},
+    "KC10": {"home_contexts": ["insertIntoEmpty"], "relevant_mids": ["null-head-is-node", "missing-base-case"]},
+    "KC11": {"home_contexts": ["reverseList"], "relevant_mids": ["wrong-result-pointer", "guard-slow", "meet-check-outside"]},
+    "KC12": {"home_contexts": ["mergeSortedLists"], "relevant_mids": ["tail-not-null", "drop-remainder", "no-cut"]}
+  },
+  "reserved": {
+    "lab:unlink2": {"use": "retention", "family": "link.cut_edge",
+                    "note": "A new list with two 65s: the parallel of unlink. Kept for a delayed check, never practice."}
+  },
+  "operations": {
+    "insertAtHead": {"boundary_cases": []},
+    "insertIntoEmpty": {"boundary_cases": []},
+    "removeAtHead": {"boundary_cases": [{"id": "one_node", "say": "a list with one node", "items": []}]},
+    "insertAtTail": {"boundary_cases": [{"id": "one_node", "say": "a list with one node", "items": ["lab:oneNode"]}]},
+    "insertAtPosition": {"boundary_cases": [{"id": "after_head", "say": "inserting right after the head (index 1)", "items": []}]},
+    "removeAtTail": {"boundary_cases": [{"id": "two_nodes", "say": "a list with two nodes", "items": []}]},
+    "removeAtPosition": {"boundary_cases": [{"id": "after_head", "say": "removing the node right after the head (index 1)", "items": []}]},
+    "deleteEntireList": {"boundary_cases": [{"id": "one_node", "say": "a list with one node", "items": []}]}
+  },
+  "scopes": {
+    "singly.basics.v1": {
+      "say": "Singly linked list basics",
+      "kcs": ["KC01", "KC02", "KC03", "KC04", "KC05", "KC06", "KC07", "KC08", "KC09", "KC10"],
+      "matrix": {"insert_head": "insertAtHead", "insert_tail": "insertAtTail", "insert_middle": "insertAtPosition",
+                 "insert_empty": "insertIntoEmpty", "remove_head": "removeAtHead", "remove_tail": "removeAtTail",
+                 "remove_middle": "removeAtPosition", "delete_all": "deleteEntireList"}
+    }
+  }
+}

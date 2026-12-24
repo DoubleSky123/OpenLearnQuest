@@ -8,7 +8,7 @@ via the pre-fetch pipeline.
 
 import copy
 import dataclasses
-import random
+from .rand import random
 import re
 import uuid
 

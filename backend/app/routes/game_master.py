@@ -3,6 +3,10 @@ Game Master API — AI-driven adaptive question generation.
 
 POST /api/gm/session/start    — start session, get first question
 POST /api/gm/session/next     — record result, get next question
+
+While the Tutor Agent is open, its lessons are Stress-Free practice on singly linked
+lists (TA6.5 B5): starting such a session here, or touching one (record, next,
+prefetch, level-up), is 409; a lesson's own session is 409 whatever the switches say.
 GET  /api/gm/mastery          — current user's mastery profile
 POST /api/gm/test-generation  — Sprint-1 quality test
 GET  /api/gm/operations       — list all supported operations
@@ -22,6 +26,7 @@ from ..services.claude_service import run_generation_test, OP_META
 from ..services import game_master as gm
 from ..services import study
 from ..services import tutor_memory
+from ..services.teaching import course as lessons
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +132,8 @@ def start_session(
     generates first question via Question Agent.
     """
     _study_gate(db, current_user)
+    if lessons.replaces(body.module_id, body.mode):
+        raise HTTPException(status_code=409, detail=lessons.LESSON_ONLY)
     try:
         return gm.start_session(
             db=db,
@@ -152,7 +159,8 @@ def record_result(
     Frontend calls this before showing the success overlay so progress is never lost.
     Returns updated concept_mastery for immediate UI refresh.
     """
-    _assert_session_owner(db, body.session_id, current_user.id)
+    _refuse_agent_item(body.question_id)
+    _refuse_lesson(_assert_session_owner(db, body.session_id, current_user.id))
     # episodic memory: summarise any tutor conversation for this question (idempotent)
     background_tasks.add_task(tutor_memory.summarize_pending, body.session_id, body.operation, body.passed)
     return gm.record_result(
@@ -187,7 +195,8 @@ def next_question(
     Game Master receives Emotion Agent output, updates mastery,
     selects next operation, generates next question.
     """
-    _assert_session_owner(db, body.session_id, current_user.id)
+    _refuse_agent_item(body.question_id)
+    _refuse_lesson(_assert_session_owner(db, body.session_id, current_user.id))
     # episodic memory: summarise any tutor conversation for this question (idempotent)
     background_tasks.add_task(tutor_memory.summarize_pending, body.session_id, body.operation, body.passed)
     try:
@@ -227,7 +236,7 @@ def prefetch_next(
     Pre-generate the next AI question while student works on current one.
     Frontend calls this immediately after a question loads so 'Next' is instant.
     """
-    _assert_session_owner(db, body.session_id, current_user.id)
+    _refuse_lesson(_assert_session_owner(db, body.session_id, current_user.id))
     try:
         return gm.prefetch_question(
             db=db,
@@ -254,7 +263,7 @@ def level_up(
     Sets the active level to the earned ceiling and returns a fresh question
     of the new type (replaces the current one).
     """
-    _assert_session_owner(db, body.session_id, current_user.id)
+    _refuse_lesson(_assert_session_owner(db, body.session_id, current_user.id))
     try:
         return gm.level_up(
             db=db,
@@ -305,8 +314,26 @@ def _infer_module(db: Session, session_id: str) -> str:
     return sess.module_id if sess else "singly"
 
 
-def _assert_session_owner(db: Session, session_id: str, user_id: str) -> None:
+def _refuse_agent_item(question_id: str) -> None:
+    """A Tutor Agent item (`ti_` id) is recorded by /api/teaching only: never also
+    as a course attempt (mastery, XP, misconception evidence would count it twice)."""
+    from ..services.teaching.contracts import is_agent_instance
+    if is_agent_instance(question_id):
+        raise HTTPException(status_code=422, detail="This exercise belongs to the tutor agent and is recorded there.")
+
+
+def _assert_session_owner(db: Session, session_id: str, user_id: str):
     from ..models.game_session import GameSession
     sess = db.query(GameSession).filter(GameSession.id == session_id).first()
     if not sess or sess.user_id != user_id:
         raise HTTPException(status_code=403, detail="Session not found or access denied")
+    return sess
+
+
+def _refuse_lesson(sess) -> None:
+    """A lesson with Mira is graded, taught and credited by /api/teaching only: the old
+    game loop never serves or records a question in one, nor in a Stress-Free session
+    the lessons replace while the Tutor Agent is open (TA6.5 B5)."""
+    reason = lessons.legacy_refusal(sess)
+    if reason:
+        raise HTTPException(status_code=409, detail=reason)
