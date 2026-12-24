@@ -69,6 +69,73 @@ class Settings(BaseSettings):
     # Which tests are open, comma-separated: "pre", then "pre,post" at the end of
     # the course, then "pre,post,delayed" 1-2 weeks later. The pre-test is always open.
     study_tests: str = "pre"
+    # The Tutor Agent (services/teaching/, docs/tutor-agent/engineering/tutor-agent-development-zh.md):
+    #   off    — nothing changes; every /api/teaching route is closed (default)
+    #   shadow — the lessons are open and the rule teaches everyone; for a student on an
+    #            agent policy the model is also asked (paid), its proposal is only logged
+    #   on     — the lessons are open; each student is taught by the policy stored for them
+    # Always closed while STUDY_ENABLED or ADAPTIVE_LAB_PILOT is on.
+    tutor_agent_mode: str = "off"
+    # Who decides the next teaching step: rule (the Game Master + lab rules),
+    # agent (the model, current question only), agent_memory (the model with the
+    # student's evidence profile and memory). Study arms are stored per student.
+    tutor_agent_policy: str = "rule"
+    # Memory (TA3), each can be switched off on its own: episode retrieval for the
+    # planner's context (the episodes are still recorded), and a model's retelling of a
+    # closed episode (off: the fixed template only; model: a background Haiku call whose
+    # output is checked before it is used).
+    tutor_agent_episodes: bool = True
+    tutor_agent_memory_summary: str = "off"
+    # The off switch for the model (TA6): off = the Tutor Agent calls no model at all.
+    # Every plan, those already running too, gets the rule's decision (each logged as a
+    # fallback, reason model_off); episode retellings stay on the template. A plan keeps
+    # the policy it was given. Switch the model off first, then the entry
+    # (TUTOR_AGENT_MODE=off): docs/tutor-agent/engineering/tutor-agent-runbook-zh.md.
+    tutor_agent_model: str = "on"
+    # The first lesson's warm-up (TA6.5 phase D, services/teaching/placement.py): before a
+    # student's first lesson question, two to four of the starting-point lab's diagram
+    # questions, the same for every group. off = no warm-up (the first question comes first).
+    tutor_agent_placement: str = "on"
+
+    @field_validator("tutor_agent_mode")
+    @classmethod
+    def _known_tutor_agent_mode(cls, v: str) -> str:
+        v = (v or "off").strip().lower()
+        if v not in ("off", "shadow", "on"):
+            raise ValueError(f"TUTOR_AGENT_MODE must be 'off', 'shadow' or 'on', not {v!r}")
+        return v
+
+    @field_validator("tutor_agent_policy")
+    @classmethod
+    def _known_tutor_agent_policy(cls, v: str) -> str:
+        v = (v or "rule").strip().lower()
+        if v not in ("rule", "agent", "agent_memory"):
+            raise ValueError(f"TUTOR_AGENT_POLICY must be 'rule', 'agent' or 'agent_memory', not {v!r}")
+        return v
+
+    @field_validator("tutor_agent_model")
+    @classmethod
+    def _known_tutor_agent_model(cls, v: str) -> str:
+        v = (v or "on").strip().lower()
+        if v not in ("on", "off"):
+            raise ValueError(f"TUTOR_AGENT_MODEL must be 'on' or 'off', not {v!r}")
+        return v
+
+    @field_validator("tutor_agent_placement")
+    @classmethod
+    def _known_tutor_agent_placement(cls, v: str) -> str:
+        v = (v or "on").strip().lower()
+        if v not in ("on", "off"):
+            raise ValueError(f"TUTOR_AGENT_PLACEMENT must be 'on' or 'off', not {v!r}")
+        return v
+
+    @field_validator("tutor_agent_memory_summary")
+    @classmethod
+    def _known_memory_summary(cls, v: str) -> str:
+        v = (v or "off").strip().lower()
+        if v not in ("off", "model"):
+            raise ValueError(f"TUTOR_AGENT_MEMORY_SUMMARY must be 'off' or 'model', not {v!r}")
+        return v
 
     @field_validator("study_design")
     @classmethod

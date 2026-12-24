@@ -14,3 +14,6 @@ from .misconception import ServedItem, MisconceptionEvent, MisconceptionState
 from .npc import NpcCase, NpcEvent
 from .study import StudyParticipant, QuizAttempt, QuizResponse
 from .adaptive import AdaptivePractice, AdaptiveEvent
+from .teaching import (TeachingRun, TeachingInstance, TeachingEvent, TeachingRequest, LearnerProfile,
+                       LearningEvidence, LearningEpisode, MasteryAssessment, TeachingDecision,
+                       TeachingAssignment)
