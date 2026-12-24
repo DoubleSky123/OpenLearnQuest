@@ -1,0 +1,5093 @@
+{
+ "_comment": "Written by tests/test_teaching_baseline_a.py --write: Group A's fixed students (the rule baseline, TA6.5) replayed through the demo sandbox. Read the diff when it changes: every line Mira says and every decision.",
+ "version": "a3-2026-12-23",
+ "students": {
+  "A1": {
+   "name": "Clean through unit 1",
+   "says": "Right first time everywhere; tries each new question type at once. Unit 1 is mastered.",
+   "steps": [
+    {
+     "move": {
+      "do": "lesson",
+      "operation": "insertAtHead"
+     },
+     "ok": true,
+     "screen": "welcome",
+     "actions": [
+      "start"
+     ],
+     "mira": {
+      "title": "Unit 1 · Change the front",
+      "text": "Link the new node to the old head before you move head. Save the old head before you cut it off. Questions come one at a time, and each answer is checked as you go.",
+      "buttons": [
+       "start"
+      ],
+      "help": false
+     },
+     "facts": [
+      "run_started"
+     ]
+    },
+    {
+     "move": {
+      "do": "start"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Hi, I’m Mira",
+      "text": "Insert 13 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "navigated",
+      "action_executed practice game.practice",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "item_issued op:insertAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 1 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line0 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "Every blank right on the first try. The code now builds the goal list. Insert at Head: you’ve unlocked Find the Bug. Try it now, or keep practising Fill in the Blank first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "insertAtHead",
+      "from": "Fill in the Blank",
+      "to": "Find the Bug",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       2,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "advance"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "Find the Bug it is, from your next Insert at Head question.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "level_chosen insertAtHead advance 1->2",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Remove the head node. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:removeAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 1 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line0 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "Every blank right on the first try. The code now builds the goal list. Remove at Head: you’ve unlocked Find the Bug. Try it now, or keep practising Fill in the Blank first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "removeAtHead",
+      "from": "Fill in the Blank",
+      "to": "Find the Bug",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:insertAtHead:find_bug practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "removeAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       2,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "advance"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "Find the Bug it is, from your next Remove at Head question.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "level_chosen removeAtHead advance 1->2",
+      "candidate_prepared op:insertAtHead:find_bug practice",
+      "action_executed practice game.practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Find the bug",
+      "text": "Insert 78 at the head. One line keeps the code from working. Click the line you think is wrong.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertAtHead:find_bug practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "You found it",
+      "text": "Line 2 is the bug. Now choose the version of line 2 that works.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "You found the broken line and chose its fix on the first try. Insert at Head: you’ve unlocked Code Ordering. Try it now, or keep practising Find the Bug first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "insertAtHead",
+      "from": "Find the Bug",
+      "to": "Code Ordering",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded fix correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:removeAtHead:find_bug practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "find_bug",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       3,
+       2,
+       2
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "advance"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "Code Ordering it is, from your next Insert at Head question.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "level_chosen insertAtHead advance 2->3",
+      "candidate_prepared op:removeAtHead:find_bug practice",
+      "action_executed practice game.practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Find the bug",
+      "text": "Remove the head node. One line keeps the code from working. Click the line you think is wrong.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:removeAtHead:find_bug practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "You found it",
+      "text": "Line 1 is the bug. Now choose the version of line 1 that works.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "You found the broken line and chose its fix on the first try. Remove at Head: you’ve unlocked Code Ordering. Try it now, or keep practising Find the Bug first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "removeAtHead",
+      "from": "Find the Bug",
+      "to": "Code Ordering",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded fix correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:insertAtHead:ordering practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "removeAtHead",
+      "type": "find_bug",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       3,
+       2,
+       2
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "advance"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "Code Ordering it is, from your next Remove at Head question.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "level_chosen removeAtHead advance 2->3",
+      "candidate_prepared op:insertAtHead:ordering practice",
+      "action_executed practice game.practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Put the steps in order",
+      "text": "Insert 99 at the head. Click the blocks into an order that works. Not every block belongs.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertAtHead:ordering practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Insert at Head: mastered",
+      "text": "Every step in a working order on the first try. That clean ordering pass marks Insert at Head as mastered on your learning path. The idea behind it: Link the new node to the old head before you move head. Save the old head before you cut it off.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded order correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:insertIntoEmpty:ordering practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "ordering",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       3,
+       3,
+       3
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertIntoEmpty:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Put the steps in order",
+      "text": "Insert 86 into the empty list. Click the blocks into an order that works. Not every block belongs.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertIntoEmpty:ordering practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertIntoEmpty:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Insert into Empty List: mastered",
+      "text": "Every step in a working order on the first try. That clean ordering pass marks Insert into Empty List as mastered on your learning path. The idea behind it: Link the new node to the old head before you move head. Save the old head before you cut it off.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded order correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:removeAtHead:ordering practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertIntoEmpty",
+      "type": "ordering",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       3,
+       3,
+       3
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Put the steps in order",
+      "text": "Remove the head node. Click the blocks into an order that works. Not every block belongs.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:removeAtHead:ordering practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Unit 1 complete",
+      "text": "Every step in a working order on the first try. That clean ordering pass marks Remove at Head as mastered on your learning path. Every operation in “Change the front” is mastered. Unit 2, “Walk to the node before”, is open on your path.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded order correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:insertAtHead:ordering practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "removeAtHead",
+      "type": "ordering",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       3,
+       3,
+       3
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Put the steps in order",
+      "text": "Insert 29 at the head. Click the blocks into an order that works. Not every block belongs.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertAtHead:ordering practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Solved on your own",
+      "text": "Every step in a working order on the first try.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded order correct try 1",
+      "item_closed corrected",
+      "candidate_prepared op:insertIntoEmpty:ordering practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "ordering",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       3,
+       3,
+       3
+      ]
+     }
+    }
+   ]
+  },
+  "A2": {
+   "name": "Struggles on the first fill-in",
+   "says": "Four wrong picks on one blank: the animation, what the pick does, the final hint; opens it.",
+   "steps": [
+    {
+     "move": {
+      "do": "lesson",
+      "operation": "insertAtHead"
+     },
+     "ok": true,
+     "screen": "welcome",
+     "actions": [
+      "start"
+     ],
+     "mira": {
+      "title": "Unit 1 · Change the front",
+      "text": "Link the new node to the old head before you move head. Save the old head before you cut it off. Questions come one at a time, and each answer is checked as you go.",
+      "buttons": [
+       "start"
+      ],
+      "help": false
+     },
+     "facts": [
+      "run_started"
+     ]
+    },
+    {
+     "move": {
+      "do": "start"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Hi, I’m Mira",
+      "text": "Insert 13 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "navigated",
+      "action_executed practice game.practice",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "item_issued op:insertAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Not that one",
+      "text": "`head` doesn’t fit line 1. No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "effect": "animation",
+     "decisions": [
+      "in_item rule baseline.first_mistake"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 1",
+      "action_executed feedback baseline.first_mistake",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_delivered animation animation:insertAtHead covers 3",
+      "help_shown hint",
+      "help_shown animation"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Let’s look at your answer",
+      "text": "On this list, with `head` in line 1, the program makes the list loop back on itself. No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.push"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 2",
+      "action_executed feedback baseline.push",
+      "help_delivered consequence step_hint:0 covers 3",
+      "help_shown consequence"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Still not it",
+      "text": "`head` doesn’t fit line 1 either. No node holds the new value yet — where does newNode's node come from, and by when must it exist? The Animation button replays the whole operation step by step.",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.wrong"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 3",
+      "action_executed feedback baseline.wrong",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Still not it",
+      "text": "`head` doesn’t fit line 1 either. No node holds the new value yet — where does newNode's node come from, and by when must it exist? The Animation button replays the whole operation step by step. If you need it, the card under the code can now show the answer for the step you are on.",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "decisions": [
+      "in_item rule baseline.final_hint"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 4",
+      "action_executed feedback baseline.final_hint",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "reveal"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "The answer for this step",
+      "text": "Step 1 is: `newNode = createNode(13);` Why: No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": "Step 1 is",
+      "answer": "newNode = createNode(13);"
+     },
+     "facts": [
+      "help_requested final_hint",
+      "help_delivered final_hint final_hint:line0 covers 1",
+      "help_shown final_hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "That fixed it",
+      "text": "`createNode(13)` works on line 1.",
+      "buttons": [],
+      "help": false
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "facts": [
+      "answer_graded line0 correct try 5"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Solved",
+      "text": "Done — the code works now. It took 4 wrong tries to get here; the next one is a chance to do it straight through.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed assisted",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 4,
+      "scaffold": 4,
+      "emotion": "engaged",
+      "mastery": [
+       1,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Insert 29 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertAtHead:fill_blank practice"
+     ]
+    }
+   ]
+  },
+  "A3": {
+   "name": "Frustrated by the third question",
+   "says": "Keeps missing: from the third question the game reads frustration, the final hint opens at the third wrong answer; a detour follows.",
+   "steps": [
+    {
+     "move": {
+      "do": "lesson",
+      "operation": "insertAtHead"
+     },
+     "ok": true,
+     "screen": "welcome",
+     "actions": [
+      "start"
+     ],
+     "mira": {
+      "title": "Unit 1 · Change the front",
+      "text": "Link the new node to the old head before you move head. Save the old head before you cut it off. Questions come one at a time, and each answer is checked as you go.",
+      "buttons": [
+       "start"
+      ],
+      "help": false
+     },
+     "facts": [
+      "run_started"
+     ]
+    },
+    {
+     "move": {
+      "do": "start"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Hi, I’m Mira",
+      "text": "Insert 13 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "navigated",
+      "action_executed practice game.practice",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "item_issued op:insertAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Not that one",
+      "text": "`head` doesn’t fit line 1. No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "effect": "animation",
+     "decisions": [
+      "in_item rule baseline.first_mistake"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 1",
+      "action_executed feedback baseline.first_mistake",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_delivered animation animation:insertAtHead covers 3",
+      "help_shown hint",
+      "help_shown animation"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Let’s look at your answer",
+      "text": "On this list, with `head` in line 1, the program makes the list loop back on itself. No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.push"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 2",
+      "action_executed feedback baseline.push",
+      "help_delivered consequence step_hint:0 covers 3",
+      "help_shown consequence"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Still not it",
+      "text": "`head` doesn’t fit line 1 either. No node holds the new value yet — where does newNode's node come from, and by when must it exist? The Animation button replays the whole operation step by step.",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.wrong"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 3",
+      "action_executed feedback baseline.wrong",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Still not it",
+      "text": "`head` doesn’t fit line 1 either. No node holds the new value yet — where does newNode's node come from, and by when must it exist? The Animation button replays the whole operation step by step. If you need it, the card under the code can now show the answer for the step you are on.",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "decisions": [
+      "in_item rule baseline.final_hint"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 4",
+      "action_executed feedback baseline.final_hint",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "reveal"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "The answer for this step",
+      "text": "Step 1 is: `newNode = createNode(13);` Why: No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": "Step 1 is",
+      "answer": "newNode = createNode(13);"
+     },
+     "facts": [
+      "help_requested final_hint",
+      "help_delivered final_hint final_hint:line0 covers 1",
+      "help_shown final_hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "That fixed it",
+      "text": "`createNode(13)` works on line 1.",
+      "buttons": [],
+      "help": false
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "facts": [
+      "answer_graded line0 correct try 5"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Solved",
+      "text": "Done — the code works now. It took 4 wrong tries to get here; the next one is a chance to do it straight through.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed assisted",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 4,
+      "scaffold": 4,
+      "emotion": "engaged",
+      "mastery": [
+       1,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Insert 29 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Not that one",
+      "text": "`NULL` doesn’t fit line 1. No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "effect": "animation",
+     "decisions": [
+      "in_item rule baseline.first_mistake"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 1",
+      "action_executed feedback baseline.first_mistake",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_delivered animation animation:insertAtHead covers 3",
+      "help_shown hint",
+      "help_shown animation"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Let’s look at your answer",
+      "text": "On this list, with `NULL` in line 1, the program crashes at line 2: NULL dereference (writing .next of NULL). No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.push"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 2",
+      "action_executed feedback baseline.push",
+      "help_delivered consequence step_hint:0 covers 3",
+      "help_shown consequence"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Still not it",
+      "text": "`NULL` doesn’t fit line 1 either. No node holds the new value yet — where does newNode's node come from, and by when must it exist? The Animation button replays the whole operation step by step.",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.wrong"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 3",
+      "action_executed feedback baseline.wrong",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Still not it",
+      "text": "`NULL` doesn’t fit line 1 either. No node holds the new value yet — where does newNode's node come from, and by when must it exist? The Animation button replays the whole operation step by step. If you need it, the card under the code can now show the answer for the step you are on.",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "decisions": [
+      "in_item rule baseline.final_hint"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 4",
+      "action_executed feedback baseline.final_hint",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "reveal"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "The answer for this step",
+      "text": "Step 1 is: `newNode = createNode(29);` Why: No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": "Step 1 is",
+      "answer": "newNode = createNode(29);"
+     },
+     "facts": [
+      "help_requested final_hint",
+      "help_delivered final_hint final_hint:line0 covers 1",
+      "help_shown final_hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "That fixed it",
+      "text": "`createNode(29)` works on line 1.",
+      "buttons": [],
+      "help": false
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "facts": [
+      "answer_graded line0 correct try 5"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Solved",
+      "text": "Done — the code works now. It took 4 wrong tries to get here; the next one is a chance to do it straight through.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed assisted",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 4,
+      "scaffold": 4,
+      "emotion": "engaged",
+      "mastery": [
+       1,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "frustrated",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Insert 61 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "frustrated",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Not that one",
+      "text": "`NULL` doesn’t fit line 2. Before anything else moves, what has to keep hold of the rest of the list so it isn't lost?",
+      "buttons": [],
+      "help": true
+     },
+     "effect": "animation",
+     "decisions": [
+      "in_item rule baseline.first_mistake"
+     ],
+     "facts": [
+      "answer_graded line1 wrong try 1",
+      "action_executed feedback baseline.first_mistake",
+      "help_delivered hint step_hint:1 covers 2",
+      "help_delivered animation animation:insertAtHead covers 2",
+      "help_shown hint",
+      "help_shown animation"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "frustrated",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Let’s look at your answer",
+      "text": "On this list, with `NULL` in line 2, the program leaves the list as 61 → NULL. Before anything else moves, what has to keep hold of the rest of the list so it isn't lost?",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.push"
+     ],
+     "facts": [
+      "answer_graded line1 wrong try 2",
+      "action_executed feedback baseline.push",
+      "help_delivered consequence step_hint:1 covers 2",
+      "help_shown consequence"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "frustrated",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Still not it",
+      "text": "`NULL` doesn’t fit line 2 either. Before anything else moves, what has to keep hold of the rest of the list so it isn't lost? The Animation button replays the whole operation step by step. If you need it, the card under the code can now show the answer for the step you are on.",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "decisions": [
+      "in_item rule baseline.final_hint"
+     ],
+     "facts": [
+      "answer_graded line1 wrong try 3",
+      "action_executed feedback baseline.final_hint",
+      "help_delivered hint step_hint:1 covers 2",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "frustrated",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Still not it",
+      "text": "`NULL` doesn’t fit line 2 either. Before anything else moves, what has to keep hold of the rest of the list so it isn't lost? The Animation button replays the whole operation step by step.",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "decisions": [
+      "in_item rule baseline.wrong"
+     ],
+     "facts": [
+      "answer_graded line1 wrong try 4",
+      "action_executed feedback baseline.wrong",
+      "help_delivered hint step_hint:1 covers 2",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "reveal"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "frustrated",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "The answer for this step",
+      "text": "Step 2 is: `newNode.next = head;` Why: Before anything else moves, what has to keep hold of the rest of the list so it isn't lost?",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": "Step 2 is",
+      "answer": "newNode.next = head;"
+     },
+     "facts": [
+      "help_requested final_hint",
+      "help_delivered final_hint final_hint:line1 covers 1",
+      "help_shown final_hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "frustrated",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "That fixed it",
+      "text": "`head` works on line 2.",
+      "buttons": [],
+      "help": false
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "facts": [
+      "answer_graded line1 correct try 5"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "frustrated",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Solved",
+      "text": "Done — the code works now. It took 4 wrong tries to get here; the next one is a chance to do it straight through.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.detour"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed assisted",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.detour"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 4,
+      "scaffold": 4,
+      "emotion": "frustrated",
+      "mastery": [
+       1,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "detour",
+     "emotion": "frustrated",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Remove the head node. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "banner": "detour",
+     "facts": [
+      "navigated",
+      "item_issued op:removeAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "detour",
+     "emotion": "frustrated",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Not that one",
+      "text": "`head.next` doesn’t fit line 1. Why keep a reference to the node being removed?",
+      "buttons": [],
+      "help": true
+     },
+     "effect": "animation",
+     "banner": "detour",
+     "decisions": [
+      "in_item rule baseline.first_mistake"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 1",
+      "action_executed feedback baseline.first_mistake",
+      "help_delivered hint step_hint:0 covers 2",
+      "help_delivered animation animation:removeAtHead covers 2",
+      "help_shown hint",
+      "help_shown animation"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "detour",
+     "emotion": "frustrated",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "That fixed it",
+      "text": "`head` works on line 1.",
+      "buttons": [],
+      "help": false
+     },
+     "banner": "detour",
+     "facts": [
+      "answer_graded line0 correct try 2"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "detour",
+     "emotion": "frustrated",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Solved",
+      "text": "Done — the code works now. It took 1 wrong try to get here; the next one is a chance to do it straight through.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "banner": "detour",
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed assisted",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "removeAtHead",
+      "type": "fill_blank",
+      "purpose": "detour",
+      "passed": true,
+      "errors": 1,
+      "scaffold": 3,
+      "emotion": "frustrated",
+      "mastery": [
+       1,
+       1,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  "A4": {
+   "name": "Finds the bug the long way",
+   "says": "Two wrong lines (no run while looking), the line, two wrong fixes, the final hint for the fix.",
+   "steps": [
+    {
+     "move": {
+      "do": "lesson",
+      "operation": "insertAtHead"
+     },
+     "ok": true,
+     "screen": "welcome",
+     "actions": [
+      "start"
+     ],
+     "mira": {
+      "title": "Unit 1 · Change the front",
+      "text": "Link the new node to the old head before you move head. Save the old head before you cut it off. Questions come one at a time, and each answer is checked as you go.",
+      "buttons": [
+       "start"
+      ],
+      "help": false
+     },
+     "facts": [
+      "run_started"
+     ]
+    },
+    {
+     "move": {
+      "do": "start"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Hi, I’m Mira",
+      "text": "Insert 13 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "navigated",
+      "action_executed practice game.practice",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "item_issued op:insertAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 1 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line0 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "Every blank right on the first try. The code now builds the goal list. Insert at Head: you’ve unlocked Find the Bug. Try it now, or keep practising Fill in the Blank first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "insertAtHead",
+      "from": "Fill in the Blank",
+      "to": "Find the Bug",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       2,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "advance"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "Find the Bug it is, from your next Insert at Head question.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "level_chosen insertAtHead advance 1->2",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Remove the head node. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:removeAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 1 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line0 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "Every blank right on the first try. The code now builds the goal list. Remove at Head: you’ve unlocked Find the Bug. Try it now, or keep practising Fill in the Blank first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "removeAtHead",
+      "from": "Fill in the Blank",
+      "to": "Find the Bug",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:insertAtHead:find_bug practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "removeAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       2,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "stay"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "More Fill in the Blank first, then.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "facts": [
+      "level_chosen removeAtHead stay 1->1"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Find the bug",
+      "text": "Insert 72 at the head. One line keeps the code from working. Click the line you think is wrong.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertAtHead:find_bug practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Line 3 isn’t the bug",
+      "text": "Line 3 does its job. Once the new node is linked in, which node should a walk from the start of the list meet first?",
+      "buttons": [],
+      "help": true
+     },
+     "effect": "animation",
+     "decisions": [
+      "in_item rule baseline.first_mistake"
+     ],
+     "facts": [
+      "answer_graded line wrong try 1",
+      "action_executed feedback baseline.first_mistake",
+      "help_delivered hint step_hint:2 covers 2",
+      "help_delivered animation animation:insertAtHead covers 2",
+      "help_shown hint",
+      "help_shown animation"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Line 3 isn’t the bug",
+      "text": "Line 3 does its job. Once the new node is linked in, which node should a walk from the start of the list meet first? Run the code on this list one line at a time and keep track of where each pointer points. The bug is the first line after which the list can no longer reach the goal.",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.push"
+     ],
+     "facts": [
+      "answer_graded line wrong try 2",
+      "action_executed feedback baseline.push",
+      "help_delivered hint step_hint:2 covers 2",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "There it is",
+      "text": "Line 2 is the bug. Now choose the version of line 2 that works.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line correct try 3"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Not that fix",
+      "text": "That version of line 2 still doesn’t work on this list. Before anything else moves, what has to keep hold of the rest of the list so it isn't lost?",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.wrong"
+     ],
+     "facts": [
+      "answer_graded fix wrong try 1",
+      "action_executed feedback baseline.wrong",
+      "help_delivered hint step_hint:1 covers 1",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Not that fix",
+      "text": "That version of line 2 still doesn’t work on this list. Before anything else moves, what has to keep hold of the rest of the list so it isn't lost? If you need it, the card under the code can now show the answer for the step you are on.",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "decisions": [
+      "in_item rule baseline.final_hint"
+     ],
+     "facts": [
+      "answer_graded fix wrong try 2",
+      "action_executed feedback baseline.final_hint",
+      "help_delivered hint step_hint:1 covers 1",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "reveal"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "The answer for this step",
+      "text": "Line 2 should read: `newNode.next = head;` Why: head.next skips the original head, losing it from the list",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": "Line 2 should read",
+      "answer": "newNode.next = head;"
+     },
+     "facts": [
+      "help_requested final_hint",
+      "help_delivered final_hint final_hint:fix covers 1",
+      "help_shown final_hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Solved",
+      "text": "Done — the code works now. It took 4 wrong tries to get here; the next one is a chance to do it straight through.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded fix correct try 3",
+      "item_closed assisted",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "find_bug",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 4,
+      "scaffold": 4,
+      "emotion": "engaged",
+      "mastery": [
+       2,
+       2,
+       1
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "confused",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Remove the head node. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:removeAtHead:fill_blank practice"
+     ]
+    }
+   ]
+  },
+  "A5": {
+   "name": "A wrong fix, run",
+   "says": "Finds the line first, then a wrong fix twice: what that fix does on this list.",
+   "steps": [
+    {
+     "move": {
+      "do": "lesson",
+      "operation": "insertAtHead"
+     },
+     "ok": true,
+     "screen": "welcome",
+     "actions": [
+      "start"
+     ],
+     "mira": {
+      "title": "Unit 1 · Change the front",
+      "text": "Link the new node to the old head before you move head. Save the old head before you cut it off. Questions come one at a time, and each answer is checked as you go.",
+      "buttons": [
+       "start"
+      ],
+      "help": false
+     },
+     "facts": [
+      "run_started"
+     ]
+    },
+    {
+     "move": {
+      "do": "start"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Hi, I’m Mira",
+      "text": "Insert 13 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "navigated",
+      "action_executed practice game.practice",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "item_issued op:insertAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 1 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line0 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "Every blank right on the first try. The code now builds the goal list. Insert at Head: you’ve unlocked Find the Bug. Try it now, or keep practising Fill in the Blank first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "insertAtHead",
+      "from": "Fill in the Blank",
+      "to": "Find the Bug",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       2,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "advance"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "Find the Bug it is, from your next Insert at Head question.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "level_chosen insertAtHead advance 1->2",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Remove the head node. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:removeAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 1 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line0 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "Every blank right on the first try. The code now builds the goal list. Remove at Head: you’ve unlocked Find the Bug. Try it now, or keep practising Fill in the Blank first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "removeAtHead",
+      "from": "Fill in the Blank",
+      "to": "Find the Bug",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:insertAtHead:find_bug practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "removeAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       2,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "stay"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "More Fill in the Blank first, then.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "facts": [
+      "level_chosen removeAtHead stay 1->1"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Find the bug",
+      "text": "Insert 72 at the head. One line keeps the code from working. Click the line you think is wrong.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertAtHead:find_bug practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "You found it",
+      "text": "Line 2 is the bug. Now choose the version of line 2 that works.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Not that fix",
+      "text": "That version of line 2 still doesn’t work on this list. Before anything else moves, what has to keep hold of the rest of the list so it isn't lost?",
+      "buttons": [],
+      "help": true
+     },
+     "effect": "animation",
+     "decisions": [
+      "in_item rule baseline.first_mistake"
+     ],
+     "facts": [
+      "answer_graded fix wrong try 1",
+      "action_executed feedback baseline.first_mistake",
+      "help_delivered hint step_hint:1 covers 1",
+      "help_delivered animation animation:insertAtHead covers 1",
+      "help_shown hint",
+      "help_shown animation"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Let’s look at your answer",
+      "text": "On this list, with line 2 as `newNode.next = NULL;`, the program leaves the list as 72 → NULL. Before anything else moves, what has to keep hold of the rest of the list so it isn't lost?",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.push"
+     ],
+     "facts": [
+      "answer_graded fix wrong try 2",
+      "action_executed feedback baseline.push",
+      "help_delivered consequence step_hint:1 covers 1",
+      "help_shown consequence"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Solved",
+      "text": "Done — the code works now. It took 2 wrong tries to get here; the next one is a chance to do it straight through.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded fix correct try 3",
+      "item_closed assisted",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "find_bug",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 2,
+      "scaffold": 2,
+      "emotion": "engaged",
+      "mastery": [
+       2,
+       2,
+       1
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "confused",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Remove the head node. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:removeAtHead:fill_blank practice"
+     ]
+    }
+   ]
+  },
+  "A6": {
+   "name": "Ordering with a block that does not belong",
+   "says": "Gets to ordering, puts another program's line last four times, opens the final hint.",
+   "steps": [
+    {
+     "move": {
+      "do": "lesson",
+      "operation": "insertAtHead"
+     },
+     "ok": true,
+     "screen": "welcome",
+     "actions": [
+      "start"
+     ],
+     "mira": {
+      "title": "Unit 1 · Change the front",
+      "text": "Link the new node to the old head before you move head. Save the old head before you cut it off. Questions come one at a time, and each answer is checked as you go.",
+      "buttons": [
+       "start"
+      ],
+      "help": false
+     },
+     "facts": [
+      "run_started"
+     ]
+    },
+    {
+     "move": {
+      "do": "start"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Hi, I’m Mira",
+      "text": "Insert 13 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "navigated",
+      "action_executed practice game.practice",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "item_issued op:insertAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 1 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line0 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "Every blank right on the first try. The code now builds the goal list. Insert at Head: you’ve unlocked Find the Bug. Try it now, or keep practising Fill in the Blank first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "insertAtHead",
+      "from": "Fill in the Blank",
+      "to": "Find the Bug",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       2,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "advance"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "Find the Bug it is, from your next Insert at Head question.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "level_chosen insertAtHead advance 1->2",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Remove the head node. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:removeAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 1 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line0 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "Every blank right on the first try. The code now builds the goal list. Remove at Head: you’ve unlocked Find the Bug. Try it now, or keep practising Fill in the Blank first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "removeAtHead",
+      "from": "Fill in the Blank",
+      "to": "Find the Bug",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:insertAtHead:find_bug practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "removeAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       2,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "advance"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "Find the Bug it is, from your next Remove at Head question.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "level_chosen removeAtHead advance 1->2",
+      "candidate_prepared op:insertAtHead:find_bug practice",
+      "action_executed practice game.practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Find the bug",
+      "text": "Insert 78 at the head. One line keeps the code from working. Click the line you think is wrong.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertAtHead:find_bug practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "You found it",
+      "text": "Line 2 is the bug. Now choose the version of line 2 that works.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "You found the broken line and chose its fix on the first try. Insert at Head: you’ve unlocked Code Ordering. Try it now, or keep practising Find the Bug first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "insertAtHead",
+      "from": "Find the Bug",
+      "to": "Code Ordering",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded fix correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:removeAtHead:find_bug practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "find_bug",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       3,
+       2,
+       2
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "advance"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "Code Ordering it is, from your next Insert at Head question.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "level_chosen insertAtHead advance 2->3",
+      "candidate_prepared op:removeAtHead:find_bug practice",
+      "action_executed practice game.practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Find the bug",
+      "text": "Remove the head node. One line keeps the code from working. Click the line you think is wrong.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:removeAtHead:find_bug practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "You found it",
+      "text": "Line 1 is the bug. Now choose the version of line 1 that works.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "You found the broken line and chose its fix on the first try. Remove at Head: you’ve unlocked Code Ordering. Try it now, or keep practising Find the Bug first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "removeAtHead",
+      "from": "Find the Bug",
+      "to": "Code Ordering",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded fix correct try 1",
+      "item_closed independent",
+      "candidate_prepared op:insertAtHead:ordering practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "removeAtHead",
+      "type": "find_bug",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       3,
+       2,
+       2
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "advance"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:removeAtHead:find_bug",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "Code Ordering it is, from your next Remove at Head question.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "level_chosen removeAtHead advance 2->3",
+      "candidate_prepared op:insertAtHead:ordering practice",
+      "action_executed practice game.practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Put the steps in order",
+      "text": "Insert 99 at the head. Click the blocks into an order that works. Not every block belongs.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertAtHead:ordering practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "One block doesn’t belong",
+      "text": "\"newNode = head;\" isn't part of this operation — it solves a different problem. Once the new node is linked in, which node should a walk from the start of the list meet first?",
+      "buttons": [],
+      "help": true
+     },
+     "effect": "animation",
+     "decisions": [
+      "in_item rule baseline.first_mistake"
+     ],
+     "facts": [
+      "answer_graded order wrong try 1",
+      "action_executed feedback baseline.first_mistake",
+      "help_delivered hint foreign covers 1",
+      "help_delivered animation animation:insertAtHead covers 1",
+      "help_shown hint",
+      "help_shown animation"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Let’s look at your answer",
+      "text": "On this list, the program in your order leaves the list as 24 → 2 → 63 → 10 → NULL. \"newNode = head;\" isn't part of this operation — it solves a different problem. Once the new node is linked in, which node should a walk from the start of the list meet first?",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.push"
+     ],
+     "facts": [
+      "answer_graded order wrong try 2",
+      "action_executed feedback baseline.push",
+      "help_delivered consequence foreign covers 1",
+      "help_shown consequence"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "One block doesn’t belong",
+      "text": "\"newNode = head;\" isn't part of this operation — it solves a different problem. Once the new node is linked in, which node should a walk from the start of the list meet first? The Animation button replays the whole operation step by step.",
+      "buttons": [],
+      "help": true
+     },
+     "decisions": [
+      "in_item rule baseline.wrong"
+     ],
+     "facts": [
+      "answer_graded order wrong try 3",
+      "action_executed feedback baseline.wrong",
+      "help_delivered hint foreign covers 1",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "One block doesn’t belong",
+      "text": "\"newNode = head;\" isn't part of this operation — it solves a different problem. Once the new node is linked in, which node should a walk from the start of the list meet first? The Animation button replays the whole operation step by step. If you need it, the card under the code can now show the answer for the step you are on.",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": null,
+      "answer": null
+     },
+     "decisions": [
+      "in_item rule baseline.final_hint"
+     ],
+     "facts": [
+      "answer_graded order wrong try 4",
+      "action_executed feedback baseline.final_hint",
+      "help_delivered hint foreign covers 1",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "reveal"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "reveal",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "The answer for this step",
+      "text": "Step 3 is: `head = newNode;` Why: Once the new node is linked in, which node should a walk from the start of the list meet first?",
+      "buttons": [],
+      "help": true
+     },
+     "final_hint": {
+      "available": true,
+      "label": "Step 3 is",
+      "answer": "head = newNode;"
+     },
+     "facts": [
+      "help_requested final_hint",
+      "help_delivered final_hint final_hint:order covers 1",
+      "help_shown final_hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:ordering",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Solved",
+      "text": "Done — the code works now. It took 4 wrong tries to get here; the next one is a chance to do it straight through.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded order correct try 5",
+      "item_closed assisted",
+      "candidate_prepared op:removeAtHead:ordering practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "ordering",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 4,
+      "scaffold": 4,
+      "emotion": "engaged",
+      "mastery": [
+       3,
+       3,
+       2
+      ]
+     }
+    }
+   ]
+  },
+  "A7": {
+   "name": "Stays, uses the buttons, asks",
+   "says": "Keeps practising fill-ins, opens the animation by hand, asks Mira for help and why this question, presses the hint button.",
+   "steps": [
+    {
+     "move": {
+      "do": "lesson",
+      "operation": "insertAtHead"
+     },
+     "ok": true,
+     "screen": "welcome",
+     "actions": [
+      "start"
+     ],
+     "mira": {
+      "title": "Unit 1 · Change the front",
+      "text": "Link the new node to the old head before you move head. Save the old head before you cut it off. Questions come one at a time, and each answer is checked as you go.",
+      "buttons": [
+       "start"
+      ],
+      "help": false
+     },
+     "facts": [
+      "run_started"
+     ]
+    },
+    {
+     "move": {
+      "do": "start"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Hi, I’m Mira",
+      "text": "Insert 13 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "navigated",
+      "action_executed practice game.practice",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "item_issued op:insertAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "animate"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Hi, I’m Mira",
+      "text": "Insert 13 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "effect": "animation",
+     "facts": [
+      "help_requested animation",
+      "help_delivered animation animation:insertAtHead covers 3",
+      "help_shown animation"
+     ]
+    },
+    {
+     "move": {
+      "do": "ask",
+      "text": "why does the order of these lines matter?"
+     },
+     "ok": true,
+     "reply": {
+      "class": "content_help",
+      "text": "Here is a hint for this step."
+     },
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "A hint for this step",
+      "text": "No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "facts": [
+      "question_asked",
+      "help_requested None",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": false
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Not this one. Try again, or ask for a hint.",
+     "mira": {
+      "title": "Not that one",
+      "text": "`head` doesn’t fit line 1. No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "effect": "animation",
+     "decisions": [
+      "in_item rule baseline.first_mistake"
+     ],
+     "facts": [
+      "answer_graded line0 wrong try 1",
+      "action_executed feedback baseline.first_mistake",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_delivered animation animation:insertAtHead covers 3",
+      "help_shown hint",
+      "help_shown animation"
+     ]
+    },
+    {
+     "move": {
+      "do": "help"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "A hint for this step",
+      "text": "No node holds the new value yet — where does newNode's node come from, and by when must it exist?",
+      "buttons": [],
+      "help": true
+     },
+     "facts": [
+      "help_requested None",
+      "help_delivered hint step_hint:0 covers 3",
+      "help_shown hint"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "That fixed it",
+      "text": "`createNode(13)` works on line 1.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line0 correct try 2"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "Solved",
+      "text": "Done — the code works now. It took 1 wrong try to get here; the next one is a chance to do it straight through.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed assisted",
+      "candidate_prepared op:insertAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 1,
+      "scaffold": 1,
+      "emotion": "engaged",
+      "mastery": [
+       1,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Insert 29 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:insertAtHead:fill_blank practice"
+     ]
+    },
+    {
+     "move": {
+      "do": "ask",
+      "text": "why this question?"
+     },
+     "ok": true,
+     "reply": {
+      "class": "why_task",
+      "text": "It is the next question of this unit on your learning path."
+     },
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Insert 29 at the head. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "question_asked"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 1 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line0 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "message": "Right. On to the next part.",
+     "mira": {
+      "title": "Right",
+      "text": "Line 2 is done.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "answer_graded line1 correct try 1"
+     ]
+    },
+    {
+     "move": {
+      "do": "submit",
+      "right": true
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "advance",
+      "pause",
+      "stay"
+     ],
+     "message": "Done.",
+     "mira": {
+      "title": "New question type unlocked",
+      "text": "Every blank right on the first try. The code now builds the goal list. Insert at Head: you’ve unlocked Find the Bug. Try it now, or keep practising Fill in the Blank first.",
+      "buttons": [
+       "advance",
+       "stay"
+      ],
+      "help": false
+     },
+     "unlock": {
+      "operation": "insertAtHead",
+      "from": "Fill in the Blank",
+      "to": "Find the Bug",
+      "fresh": true
+     },
+     "decisions": [
+      "between rule game.practice"
+     ],
+     "facts": [
+      "answer_graded line2 correct try 1",
+      "item_closed corrected",
+      "candidate_prepared op:removeAtHead:fill_blank practice",
+      "action_executed practice game.practice"
+     ],
+     "recorded": {
+      "operation": "insertAtHead",
+      "type": "fill_blank",
+      "purpose": "practice",
+      "passed": true,
+      "errors": 0,
+      "scaffold": 0,
+      "emotion": "engaged",
+      "mastery": [
+       2,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "move": {
+      "do": "stay"
+     },
+     "ok": true,
+     "screen": "result",
+     "item": "op:insertAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "next",
+      "pause"
+     ],
+     "mira": {
+      "title": null,
+      "text": "More Fill in the Blank first, then.",
+      "buttons": [
+       "next"
+      ],
+      "help": false
+     },
+     "facts": [
+      "level_chosen insertAtHead stay 1->1"
+     ]
+    },
+    {
+     "move": {
+      "do": "next"
+     },
+     "ok": true,
+     "screen": "task",
+     "item": "op:removeAtHead:fill_blank",
+     "course": "practice",
+     "emotion": "engaged",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "mira": {
+      "title": "Fill in the blanks",
+      "text": "Remove the head node. Pick what belongs in each blank, from the top.",
+      "buttons": [],
+      "help": false
+     },
+     "facts": [
+      "navigated",
+      "item_issued op:removeAtHead:fill_blank practice"
+     ]
+    }
+   ]
+  }
+ }
+}

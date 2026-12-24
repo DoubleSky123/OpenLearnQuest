@@ -1,0 +1,71 @@
+{
+ "_comment": "Written by tests/test_teaching_baseline.py --write: operation/type/purpose of every question the Game Master served each scripted student.",
+ "results": {
+  "perfect_units_1_2": [
+   "insertAtHead/fill_blank/practice",
+   "removeAtHead/fill_blank/practice",
+   "insertAtHead/find_bug/practice",
+   "removeAtHead/find_bug/practice",
+   "insertAtHead/ordering/practice",
+   "insertIntoEmpty/ordering/practice",
+   "removeAtHead/ordering/practice",
+   "insertAtTail/fill_blank/practice",
+   "removeAtTail/fill_blank/practice",
+   "insertAtTail/find_bug/practice",
+   "removeAtTail/find_bug/practice",
+   "insertAtHead/ordering/review",
+   "insertAtTail/ordering/practice",
+   "insertAtPosition/ordering/practice",
+   "removeAtTail/ordering/practice",
+   "removeAtPosition/ordering/practice"
+  ],
+  "stuck_on_the_anchor": [
+   "insertAtHead/fill_blank/practice",
+   "insertAtHead/fill_blank/practice",
+   "insertAtHead/fill_blank/practice",
+   "removeAtHead/fill_blank/detour",
+   "insertAtHead/fill_blank/practice",
+   "insertAtHead/fill_blank/practice",
+   "insertAtHead/fill_blank/practice",
+   "removeAtHead/fill_blank/detour",
+   "insertAtHead/fill_blank/practice"
+  ],
+  "mixed_unit_1": [
+   "insertAtHead/fill_blank/practice",
+   "removeAtHead/fill_blank/practice",
+   "insertAtHead/find_bug/practice",
+   "removeAtHead/fill_blank/practice",
+   "insertAtHead/find_bug/practice",
+   "removeAtHead/find_bug/practice",
+   "insertAtHead/ordering/practice",
+   "insertIntoEmpty/ordering/practice",
+   "removeAtHead/find_bug/practice",
+   "removeAtHead/ordering/practice",
+   "removeAtHead/ordering/practice",
+   "insertAtHead/ordering/practice",
+   "insertIntoEmpty/ordering/practice",
+   "removeAtHead/ordering/practice"
+  ],
+  "unit_2_with_reviews": [
+   "insertAtHead/fill_blank/practice",
+   "removeAtHead/fill_blank/practice",
+   "insertAtHead/find_bug/practice",
+   "removeAtHead/find_bug/practice",
+   "insertAtHead/ordering/practice",
+   "insertIntoEmpty/ordering/practice",
+   "removeAtHead/ordering/practice",
+   "insertAtTail/fill_blank/practice",
+   "removeAtTail/fill_blank/practice",
+   "insertAtTail/find_bug/practice",
+   "removeAtTail/find_bug/practice",
+   "insertAtHead/ordering/review",
+   "insertAtTail/find_bug/practice",
+   "removeAtTail/ordering/practice",
+   "insertAtTail/find_bug/practice",
+   "removeAtTail/ordering/practice",
+   "insertIntoEmpty/ordering/review",
+   "removeAtPosition/ordering/practice",
+   "insertAtTail/ordering/practice"
+  ]
+ }
+}

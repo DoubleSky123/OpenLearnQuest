@@ -1,0 +1,65 @@
+{
+  "_comment": "TA0 baseline: extra simulated students for the starting-point lab, beyond the five Controller demo profiles (frontend/src/components/controllerStudioProfiles.json). Each script is the whole move list from the start screen ('/action' = a move without a choice, anything else = an answer). Entry b,c,c,b routes to pair_code, whose first exercise is the shared scenario (tail). Expected results live apart in lab_expected.json (written by the current code, to be checked by a teacher: reviewed_by).",
+  "scripts": [
+    {
+      "key": "same_wrong_create",
+      "what": "Picks curr; predicts creation alone links the node (Q1 = 32): creation demo, diagram repair, back to the blank.",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "curr", "d", "/continue", "c>d", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "same_wrong_move",
+      "what": "Picks curr; creation right (Q1 = NULL), then expects moving curr to change the link (Q2 = 32): move demo, repair.",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "curr", "null", "d", "/continue", "c>d", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "same_wrong_slip",
+      "what": "Picks curr; both predictions right: straight back to the blank, no help, solved on the second try (corrected).",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "curr", "null", "null", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "same_wrong_unsure",
+      "what": "Picks curr; not sure about the prediction: a one-node list, then back to the blank.",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "curr", "unsure", "a>b", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "wrong_head",
+      "what": "Picks head: what moving head does, then the repair.",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "head", "/continue", "c>d", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "declines_help",
+      "what": "I'll fix it myself on the first question, wrong again: a plain result with no hint, then solved on a retry (corrected).",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "curr", "/decline", "curr", "/retry", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "declines_then_asks",
+      "what": "Declines, misses again, then asks for one step: the help comes back and the solve counts as assisted.",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "curr", "/decline", "curr", "/help", "/continue", "c>d", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "wrong_after_help",
+      "what": "Wrong again after the move demo and the repair: name the arrow in code, then solve.",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "curr", "null", "d", "/continue", "c>d", "curr", "curr.next", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "transfer_missed",
+      "what": "Solves the scenario alone, misses the transfer: an example on another list, then a new list with two 65s.",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "curr.next", "/next", "c>null", "/continue", "b>null", "/next"]
+    },
+    {
+      "key": "reselect_after_help",
+      "what": "Gets the move demo, declines the repair, leaves for the suggestion page and starts the same exercise again: the earlier help still counts.",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "curr", "null", "d", "/continue", "/decline", "/choose", "/start", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "harder_after_leaving",
+      "what": "Leaves the scenario unsolved and picks the harder exercise; solving the whole insertion skips the scenario.",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "curr", "/decline", "/choose", "/harder", "create,start,walk,link", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "restart_keeps_exposure",
+      "what": "A wrong pick, then restart from the beginning: the scenario answered before can no longer be independent.",
+      "moves": ["/begin", "b", "c", "c", "b", "/start", "curr", "/restart", "/begin", "b", "c", "c", "b", "/start", "curr.next", "/next", "b>null", "/next"]
+    }
+  ]
+}

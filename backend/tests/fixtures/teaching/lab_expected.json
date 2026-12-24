@@ -1,0 +1,659 @@
+{
+ "_comment": "Written by tests/test_teaching_baseline.py --write from the current code. 'reviewed' = who checked that a script's result is the intended teaching (null = not yet); a rewrite clears it where the result changed.",
+ "lab_policy": "p3-demo-2026-12-21.1",
+ "results": {
+  "demo:links": {
+   "moves": 15,
+   "screen": "done",
+   "summary": {
+    "tail": "assisted",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 2,
+     "help": true
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "ASK:teach.ask_q1",
+    "ASK:probe.q1_null",
+    "DEMO:probe.q2_new",
+    "TRY:demo.then_diagram",
+    "RETRY:aside.done",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "demo:intro": {
+   "moves": 19,
+   "screen": "done",
+   "summary": {
+    "move": "assisted",
+    "pair": "independent",
+    "tail": "assisted",
+    "unlink": "after_example"
+   },
+   "exposure": {
+    "move": {
+     "attempts": 1,
+     "help": true
+    },
+    "pair": {
+     "attempts": 1,
+     "help": false
+    },
+    "tail": {
+     "attempts": 2,
+     "help": true
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    },
+    "unlink2": {
+     "attempts": 1,
+     "help": true
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "DEMO:route.example_first",
+    "START:demo.then_trial",
+    "RESULT:answer.correct",
+    "NEXT:student.next",
+    "RESULT:answer.correct",
+    "NEXT:student.next",
+    "ASK:teach.ask_q1",
+    "DEMO:probe.q1_new",
+    "TRY:demo.then_diagram",
+    "RETRY:aside.done",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "DEMO:transfer.missed",
+    "TRANSFER:demo.then_new_list",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "demo:loop": {
+   "moves": 17,
+   "screen": "done",
+   "summary": {
+    "walk": "independent",
+    "loopBug": "independent",
+    "tail": "corrected",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "loopBug": {
+     "attempts": 1,
+     "help": false
+    },
+    "tail": {
+     "attempts": 2,
+     "help": false
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    },
+    "walk": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "RESULT:answer.correct",
+    "NEXT:student.next",
+    "RESULT:answer.correct",
+    "NEXT:student.next",
+    "ASK:teach.ask_q1",
+    "ASK:probe.q1_null",
+    "RETRY:probe.q2_null",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "demo:head": {
+   "moves": 14,
+   "screen": "done",
+   "summary": {
+    "find": "independent",
+    "fix": "independent",
+    "tail": "independent",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "find": {
+     "attempts": 1,
+     "help": false
+    },
+    "fix": {
+     "attempts": 1,
+     "help": false
+    },
+    "tail": {
+     "attempts": 1,
+     "help": false
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "RESULT:answer.correct",
+    "NEXT:student.next",
+    "RESULT:answer.correct",
+    "NEXT:student.next",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "demo:order": {
+   "moves": 10,
+   "screen": "done",
+   "summary": {
+    "order": "independent",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "order": {
+     "attempts": 1,
+     "help": false
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:same_wrong_create": {
+   "moves": 14,
+   "screen": "done",
+   "summary": {
+    "tail": "assisted",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 2,
+     "help": true
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "ASK:teach.ask_q1",
+    "DEMO:probe.q1_new",
+    "TRY:demo.then_diagram",
+    "RETRY:aside.done",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:same_wrong_move": {
+   "moves": 15,
+   "screen": "done",
+   "summary": {
+    "tail": "assisted",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 2,
+     "help": true
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "ASK:teach.ask_q1",
+    "ASK:probe.q1_null",
+    "DEMO:probe.q2_new",
+    "TRY:demo.then_diagram",
+    "RETRY:aside.done",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:same_wrong_slip": {
+   "moves": 13,
+   "screen": "done",
+   "summary": {
+    "tail": "corrected",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 2,
+     "help": false
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "ASK:teach.ask_q1",
+    "ASK:probe.q1_null",
+    "RETRY:probe.q2_null",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:same_wrong_unsure": {
+   "moves": 13,
+   "screen": "done",
+   "summary": {
+    "tail": "assisted",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 2,
+     "help": true
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "ASK:teach.ask_q1",
+    "SIMPLIFY:probe.unsure",
+    "RETRY:aside.done",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:wrong_head": {
+   "moves": 13,
+   "screen": "done",
+   "summary": {
+    "tail": "assisted",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 2,
+     "help": true
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "DEMO:teach.head",
+    "TRY:demo.then_diagram",
+    "RETRY:aside.done",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:declines_help": {
+   "moves": 14,
+   "screen": "done",
+   "summary": {
+    "tail": "corrected",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 3,
+     "help": false
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "ASK:teach.ask_q1",
+    "RESPECT:student.decline",
+    "RESULT:teach.declined",
+    "RETRY:student.retry",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:declines_then_asks": {
+   "moves": 16,
+   "screen": "done",
+   "summary": {
+    "tail": "assisted",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 3,
+     "help": true
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "ASK:teach.ask_q1",
+    "RESPECT:student.decline",
+    "RESULT:teach.declined",
+    "DEMO:student.help",
+    "TRY:demo.then_diagram",
+    "RETRY:aside.done",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:wrong_after_help": {
+   "moves": 17,
+   "screen": "done",
+   "summary": {
+    "tail": "assisted",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 3,
+     "help": true
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "ASK:teach.ask_q1",
+    "ASK:probe.q1_null",
+    "DEMO:probe.q2_new",
+    "TRY:demo.then_diagram",
+    "RETRY:aside.done",
+    "SIMPLIFY:teach.after_help.name_arrow",
+    "RETRY:aside.done",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:transfer_missed": {
+   "moves": 12,
+   "screen": "done",
+   "summary": {
+    "tail": "independent",
+    "unlink": "after_example"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 1,
+     "help": false
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    },
+    "unlink2": {
+     "attempts": 1,
+     "help": true
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "DEMO:transfer.missed",
+    "TRANSFER:demo.then_new_list",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:reselect_after_help": {
+   "moves": 17,
+   "screen": "done",
+   "summary": {
+    "tail": "assisted",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 2,
+     "help": true
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "ASK:teach.ask_q1",
+    "ASK:probe.q1_null",
+    "DEMO:probe.q2_new",
+    "TRY:demo.then_diagram",
+    "RESPECT:student.decline",
+    "RESPECT:student.choose",
+    "START:route.start",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:harder_after_leaving": {
+   "moves": 14,
+   "screen": "done",
+   "summary": {
+    "tail": "skipped",
+    "order": "independent",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "order": {
+     "attempts": 1,
+     "help": false
+    },
+    "tail": {
+     "attempts": 1,
+     "help": false
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "ASK:teach.ask_q1",
+    "RESPECT:student.decline",
+    "RESPECT:student.choose",
+    "START:student.harder",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  },
+  "branch:restart_keeps_exposure": {
+   "moves": 18,
+   "screen": "done",
+   "summary": {
+    "tail": "corrected",
+    "unlink": "independent"
+   },
+   "exposure": {
+    "tail": {
+     "attempts": 2,
+     "help": false
+    },
+    "unlink": {
+     "attempts": 1,
+     "help": false
+    }
+   },
+   "decisions": [
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "ASK:teach.ask_q1",
+    "RESPECT:student.restart",
+    "ASK:student.begin",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "ASK:entry.next",
+    "RECOMMEND:entry.route",
+    "START:route.start",
+    "RESULT:answer.correct",
+    "TRANSFER:student.next",
+    "RESULT:answer.correct",
+    "DONE:student.next"
+   ]
+  }
+ },
+ "reviewed": {
+  "demo:links": null,
+  "demo:intro": null,
+  "demo:loop": null,
+  "demo:head": null,
+  "demo:order": null,
+  "branch:same_wrong_create": null,
+  "branch:same_wrong_move": null,
+  "branch:same_wrong_slip": null,
+  "branch:same_wrong_unsure": null,
+  "branch:wrong_head": null,
+  "branch:declines_help": null,
+  "branch:declines_then_asks": null,
+  "branch:wrong_after_help": null,
+  "branch:transfer_missed": null,
+  "branch:reselect_after_help": null,
+  "branch:harder_after_leaving": null,
+  "branch:restart_keeps_exposure": null
+ }
+}

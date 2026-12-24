@@ -50,3 +50,22 @@ def test_reply_text_is_never_read_by_position():
     for path in APP.rglob("*.py"):
         if path.name != "anthropic_client.py":      # its comment explains the rule
             assert "content[0].text" not in path.read_text(encoding="utf-8"), path
+
+
+def test_the_planner_waits_at_most_four_seconds_and_never_retries():
+    """TA5 (doc 8.4): one remote call per trigger, 4 s in all, SDK retries 0; past
+    that the rule decides. A retry would spend the student's wait twice."""
+    timeout, retries = ac.PROFILES["planner"]
+    assert timeout <= 4.0 and retries == 0
+    assert ac.EFFORT["planner"] == "low"
+
+
+def test_mira_on_a_lesson_question_waits_at_most_eight_seconds_and_never_retries():
+    """TA6.5 phase C (architecture 9.5): writing Mira's words for one lesson moment is
+    one call, 8 s in all, no SDK retry; past that Group A's line runs. The page waits
+    no longer than the decision's own deadline (planner budget + grace)."""
+    from app.services.teaching import decisions, planner
+    timeout, retries = ac.PROFILES["lesson"]
+    assert timeout <= planner.LESSON_BUDGET_S <= 8.0 and retries == 0
+    assert ac.EFFORT["lesson"] == "low"
+    assert planner.LESSON_BUDGET_S + decisions.GRACE_S <= 10.0

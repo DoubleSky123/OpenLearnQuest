@@ -1,0 +1,166 @@
+{
+ "_comment": "Written by tests/test_teaching_memory.py --write: Alice's context the next morning (doc 5.2's example; S02 of doc 10.2), as a planner would read it, and its trace. 'reviewed_by' = who checked that it says what happened and nothing more (null = not yet); a rewrite clears it when the content changed.",
+ "reviewed_by": null,
+ "context": {
+  "context_version": "ctx1",
+  "memory": "structured",
+  "as_of_seq": 18,
+  "goal_kc": "KC03",
+  "current": null,
+  "sources": {
+   "facts": "all_runs",
+   "episodes": "included",
+   "chat": "not_included"
+  },
+  "state": {
+   "goal": {
+    "kc": "KC03",
+    "name": "A variable versus a link",
+    "status": "observed",
+    "n_independent_families": 1,
+    "s": 0,
+    "f": 1,
+    "alpha": 1,
+    "beta": 2,
+    "counter_evidence": 1,
+    "last_independent": "2026-12-21"
+   },
+   "prerequisites": [
+    {
+     "kc": "KC02",
+     "name": "Moving a pointer variable",
+     "status": "unknown",
+     "touched": 1
+    }
+   ]
+  },
+  "facts": [
+   {
+    "id": "E1",
+    "at": "2026-12-21",
+    "task": "tail",
+    "target": "pick",
+    "kc": "KC03",
+    "family": "append.final_assignment",
+    "result": "independent_wrong",
+    "counter_evidence": true
+   },
+   {
+    "id": "E2",
+    "at": "2026-12-21",
+    "task": "Q1",
+    "target": "pick",
+    "kc": "KC04",
+    "family": "predict.create_no_link",
+    "result": "correct_prediction",
+    "counter_evidence": false
+   },
+   {
+    "id": "E3",
+    "at": "2026-12-21",
+    "task": "Q2",
+    "target": "pick",
+    "kc": "KC03",
+    "family": "predict.assign_no_link",
+    "result": "wrong_prediction",
+    "counter_evidence": false
+   },
+   {
+    "id": "E4",
+    "at": "2026-12-21",
+    "task": "tail",
+    "target": "pick",
+    "kc": "KC03",
+    "family": "append.final_assignment",
+    "result": "assisted",
+    "counter_evidence": false
+   }
+  ],
+  "episodes": [
+   {
+    "id": "EP1",
+    "why": "latest_resolved",
+    "kc": "KC03",
+    "family": "append.final_assignment",
+    "task": "tail",
+    "operation": "insertAtTail",
+    "status": "resolved",
+    "recurred": false,
+    "opened": "2026-12-21",
+    "trigger": {
+     "target": "pick",
+     "result": "independent_wrong",
+     "choice": "curr"
+    },
+    "hypotheses": [
+     "move-pointer-not-link",
+     "slip"
+    ],
+    "observed_help": [
+     "moveDemo",
+     "repair"
+    ],
+    "unconfirmed_help": [],
+    "declined_help": false,
+    "followups": [],
+    "unresolved": "No independent test on another operation",
+    "summary": "tail: first wrong answer 'curr'; predictions 1 right, 1 not; help: moveDemo; repaired the diagram; solved with help. Possible explanations, not confirmed: move-pointer-not-link, slip.",
+    "summary_by": "template"
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "move-pointer-not-link",
+    "kc": "KC03",
+    "status": "suspected",
+    "picked_on_items": 1,
+    "strong_counters": 0,
+    "recurrence": 0
+   }
+  ],
+  "gaps": [
+   "no_evidence:KC02",
+   "independent_transfer",
+   "disconfirm:move-pointer-not-link"
+  ],
+  "preferences": {
+   "auto_help": "allowed"
+  },
+  "allowed_actions": [
+   "start"
+  ],
+  "candidates": [
+   "cand-cut",
+   "cand-fix",
+   "cand-explain"
+  ]
+ },
+ "trace": {
+  "context_version": "ctx1",
+  "memory_version": "mem3/proj2/v1",
+  "as_of_seq": 18,
+  "since_seq": 0,
+  "mode": "structured",
+  "included_ids": [
+   "te_alice_0003",
+   "te_alice_0005",
+   "te_alice_0008",
+   "te_alice_0015",
+   "ep_alice_1"
+  ],
+  "aliases": {
+   "E1": "te_alice_0003",
+   "E2": "te_alice_0005",
+   "E3": "te_alice_0008",
+   "E4": "te_alice_0015",
+   "EP1": "ep_alice_1"
+  },
+  "excluded_reasons": [],
+  "filtered": {},
+  "truncated": false,
+  "tokens": 534,
+  "budget": 2000,
+  "fallback": false,
+  "digest": "d39a9cfe0d6d410b"
+ }
+}

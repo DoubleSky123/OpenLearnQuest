@@ -1,0 +1,23 @@
+{
+  "_comment": "TA0: the code the Tutor Agent work starts from (docs/designs/tutor-agent-development-zh.md). A record, not a lock: later phases add tables and versions; the lab entry must stay a frozen lab version (test_teaching_baseline.py).",
+  "recorded": "2026-12-22",
+  "commit": "9174e08",
+  "alembic_head": "96f7ad4f9f4a",
+  "lab": {
+    "policy": "p3-demo-2026-12-21.1",
+    "bank": "b60108243bb4",
+    "trace": "2e692798623c66ae"
+  },
+  "tests": {
+    "backend": "1182 passed, 1 skipped",
+    "frontend": "7 files, 251 passed",
+    "frontend_lint": "52 errors, 1 warning, all in older components (no-unused-vars, react-hooks rules); none in files the Tutor Agent work touches"
+  },
+  "defaults": {
+    "MISCONCEPTION_MODE": "off",
+    "QUESTION_SOURCE": "any",
+    "STUDY_ENABLED": false,
+    "ADAPTIVE_LAB_ENABLED": false,
+    "NPC_ENABLED": false
+  }
+}
