@@ -2,18 +2,21 @@
 
 Fills question_pool up to --target rows per (operation, type, intra) combo using
 the same generate->validate loop as gen-check — NO static fallback, so a broken
-prompt fails loudly instead of poisoning the pool.
+prompt fails loudly instead of poisoning the pool. Only rows that can still be
+served count toward the target (question_pool.is_current).
 
 Usage (from backend/, needs backend/.env for the Anthropic key):
-  d:/openLearnquest/venv/Scripts/python.exe refill_pool.py --ops all
   d:/openLearnquest/venv/Scripts/python.exe refill_pool.py --ops reverseList,sortList --types find_bug --intra 2,3 --target 5
   d:/openLearnquest/venv/Scripts/python.exe refill_pool.py --ops reverseList --purge   # after editing TEMPLATES
+  d:/openLearnquest/venv/Scripts/python.exe refill_pool.py --ops all
 
---purge deletes the scoped rows first: pool payloads embed TEMPLATES content
-(pseudocode, step_hints) at generation time, so editing an operation's template
-leaves its pooled questions stale — purge + refill regenerates them.
+Every generation is paid. Without --approve-calls a run prints what it would add and
+delete and the most calls it can make, and stops before it calls or deletes anything.
+A run with nothing to add makes no call and needs no approval.
 
-Full run costs up to 12 ops x 2 types x 3 intras x target Haiku calls — scope it.
+--purge also deletes the scoped rows that are outdated. Pool payloads embed the
+TEMPLATES code at generation time, so editing an operation's template leaves its
+pooled questions outdated: they are never served again. Good rows are never deleted.
 
 Misconception remediation (docs/designs/misconception-npc-implementation.md):
   refill_pool.py --tag-existing                  # FREE: tag rows by execution (misconception_id)
@@ -25,14 +28,17 @@ Targeted rows must pass R4 (they show the misconception when run). "gaps" = the
 """
 import argparse
 import sys
+from collections import Counter
 
 from app.database import SessionLocal
-from app.services.claude_service import OP_META
-from app.services.question_pool import POOLED_TYPES, TARGET, count_tagged, refill_combo, refill_targeted, rehash_existing, tag_existing
+from app.services.anthropic_client import approved
+from app.services.claude_service import MAX_RETRIES, OP_META
+from app.services.question_pool import (POOLED_TYPES, TARGET, TRIES_PER_ROW, TRIES_PER_TARGETED_ROW, count_tagged,
+                                        is_current, refill_combo, refill_targeted, rehash_existing, tag_existing)
 from app.models import QuestionPool
 
 
-def _targeted(db, ops: list[str], types: list[str], which: str, target: int) -> int:
+def _targeted(db, ops: list[str], types: list[str], which: str, target: int, approve: int | None) -> int:
     from app.services import misconceptions as mc
     ids = list(mc.CATALOG) if which in ("gaps", "all") else which.split(",")
     unknown = [m for m in ids if m not in mc.CATALOG]
@@ -42,7 +48,10 @@ def _targeted(db, ops: list[str], types: list[str], which: str, target: int) -> 
     cells = [(op, t, m) for m in ids for op in mc.CATALOG[m].mutants if op in ops for t in types
              if mc.canonical(op, m).kind == "replace"
              and (which != "gaps" or not mc.authored_target_exists(op, t, m))]
-    print(f"targeted refill: {len(cells)} cell(s), target {target}/cell")
+    missing = sum(max(0, target - count_tagged(db, *cell)) for cell in cells)
+    print(f"targeted refill: {len(cells)} cell(s), target {target}/cell: {missing} question(s) to add")
+    if not approved(missing * TRIES_PER_TARGETED_ROW * MAX_RETRIES, approve):
+        return 2
     print(f"{'operation':<18} {'type':<10} {'misconception':<24} result")
     print("-" * 72)
     under = 0
@@ -69,13 +78,15 @@ def main() -> int:
     ap.add_argument("--intra", default="1,2,3")
     ap.add_argument("--target", type=int, default=TARGET)
     ap.add_argument("--purge", action="store_true",
-                    help="delete the scoped rows before refilling (use after TEMPLATES edits)")
+                    help="also delete the scoped rows that are outdated (use after TEMPLATES edits)")
     ap.add_argument("--tag-existing", action="store_true",
                     help="free: set misconception_id on untagged rows by execution, then exit")
     ap.add_argument("--rehash", action="store_true",
                     help="free: recompute content_hash on rows hashed by an older formula, then exit")
     ap.add_argument("--misconceptions", default=None,
                     help="'gaps', 'all' or comma-separated ids: stock rows that SHOW these (R4)")
+    ap.add_argument("--approve-calls", type=int, default=None, metavar="N",
+                    help="the most paid calls this run can make, as printed without this flag")
     args = ap.parse_args()
 
     if args.rehash:
@@ -114,39 +125,43 @@ def main() -> int:
     failures = []
     try:
         if args.misconceptions:
-            return _targeted(db, ops, types, args.misconceptions, min(args.target, 2) if args.target == TARGET else args.target)
+            return _targeted(db, ops, types, args.misconceptions,
+                             min(args.target, 2) if args.target == TARGET else args.target, args.approve_calls)
+        combos = [(op, qtype, intra) for op in ops for qtype in types for intra in intras]
+        rows = (db.query(QuestionPool)
+                .filter(QuestionPool.operation.in_(ops),
+                        QuestionPool.question_type.in_(types),
+                        QuestionPool.intra_difficulty.in_(intras)).all())
+        have = Counter((r.operation, r.question_type, r.intra_difficulty) for r in rows if is_current(r))
+        outdated = [r for r in rows if not is_current(r)]
+        missing = sum(max(0, args.target - have[c]) for c in combos)
+        print(f"refill: {len(ops)} op(s) x {types} x intra {intras}, target {args.target}/combo: "
+              f"{missing} question(s) to add, {len(outdated)} outdated "
+              f"(never served, {'to delete' if args.purge else '--purge deletes them'})")
+        if not approved(missing * TRIES_PER_ROW * MAX_RETRIES, args.approve_calls):
+            return 2
         if args.purge:
-            purged = (db.query(QuestionPool)
-                      .filter(QuestionPool.operation.in_(ops),
-                              QuestionPool.question_type.in_(types),
-                              QuestionPool.intra_difficulty.in_(intras))
-                      .delete(synchronize_session=False))
+            for r in outdated:
+                db.delete(r)
             db.commit()
-            print(f"purged {purged} stale row(s)")
-        print(f"refill: {len(ops)} op(s) x {types} x intra {intras}, target {args.target}/combo")
+            print(f"deleted {len(outdated)} outdated question(s)")
         print(f"{'operation':<18} {'type':<10} {'intra':<6} result")
         print("-" * 56)
-        for op in ops:
-            for qtype in types:
-                for intra in intras:
-                    before = db.query(QuestionPool).filter(
-                        QuestionPool.operation == op,
-                        QuestionPool.question_type == qtype,
-                        QuestionPool.intra_difficulty == intra,
-                    ).count()
-                    if before >= args.target:
-                        print(f"{op:<18} {qtype:<10} {intra:<6} full ({before})")
-                        continue
-                    added = refill_combo(db, op, qtype, intra, target=args.target)
-                    now = before + added
-                    status = f"+{added} -> {now}/{args.target}"
-                    if now < args.target:
-                        status += "  UNDERFILLED"
-                        failures.append((op, qtype, intra, now))
-                    print(f"{op:<18} {qtype:<10} {intra:<6} {status}")
+        for op, qtype, intra in combos:
+            before = have[op, qtype, intra]
+            if before >= args.target:
+                print(f"{op:<18} {qtype:<10} {intra:<6} full ({before})")
+                continue
+            added = refill_combo(db, op, qtype, intra, target=args.target)
+            now = before + added
+            status = f"+{added} -> {now}/{args.target}"
+            if now < args.target:
+                status += "  UNDERFILLED"
+                failures.append((op, qtype, intra, now))
+            print(f"{op:<18} {qtype:<10} {intra:<6} {status}")
         print("-" * 56)
-        total = db.query(QuestionPool).count()
-        print(f"pool now holds {total} question(s)")
+        pool = db.query(QuestionPool).all()
+        print(f"pool now holds {len(pool)} question(s), {sum(map(is_current, pool))} of them can be served")
         if failures:
             print(f"{len(failures)} combo(s) underfilled (generation/dedup budget exhausted) — re-run to top up")
             return 1

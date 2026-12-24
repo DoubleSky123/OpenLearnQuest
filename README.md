@@ -105,7 +105,8 @@ below LOW_WATER (3)?            → background daemon thread tops it up
 - **Rows are class-shared, not consumed**: serving increments `times_served`; a student is excluded only from questions *they personally* attempted (via `question_attempts.question_id`).
 - **`content_hash` is pedagogical identity, not payload equality**: the node literal (`createNode(35)`) is re-rolled on every build and is masked before hashing, otherwise two rows holding the same bug would hash differently and dedup would never fire. The intra tier *is* part of the key — small operations legitimately reuse a distractor set across tiers, and without the tier whichever tier pooled first would starve the others.
 - **`fill_blank` is never pooled** — it is static and instant, so pooling would add nothing.
-- **Staleness rule**: pool payloads embed TEMPLATES content (pseudocode, step hints) at generation time. After editing an operation's template, regenerate: `refill_pool.py --ops <op> --purge`.
+- **Staleness rule**: pool payloads embed the TEMPLATES code at generation time (step hints are refreshed when served). After an operation's template changes, its rows are outdated and never served again. `refill_pool.py --ops <op> --purge` deletes them and generates replacements. Good rows are kept.
+- **Paid**: a run first prints what it would add and delete and the most model calls it can make. It stops there until `--approve-calls` repeats that number.
 
 **Built-in evaluation endpoint** (admin-only, up to 60 model calls): `POST /api/gm/test-generation` with body `{"operation": "insertAtHead", "n": 10}` generates N questions and reports per-attempt pass/fail plus an overall pass rate. The `/gen-check` skill runs the same check across operations × types without the endpoint's silent static fallback.
 
@@ -413,7 +414,7 @@ d:/openLearnquest/venv/Scripts/python.exe backend/clear_user_data.py --apply
 ```
 backend/
   main.py                      # uvicorn entry point (run from backend/)
-  refill_pool.py               # offline question-pool filler
+  refill_pool.py               # offline question-pool filler (paid, needs --approve-calls)
   item_report.py               # teacher-readable item review: what every option does when run
   misconception_report.py      # misconception tag coverage and gaps
   load_test.py                 # classroom load test (Claude stubbed, throwaway DB)

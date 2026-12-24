@@ -7,6 +7,10 @@ import sys
 
 import pytest
 
+from app.models import QuestionPool
+from app.services import claude_service, question_pool
+from app.services.static_questions import TEMPLATES
+
 BACKEND = pathlib.Path(__file__).resolve().parents[1]
 GEN_CHECK = BACKEND.parent / ".claude" / "skills" / "gen-check" / "gen_check.py"
 
@@ -66,3 +70,52 @@ def test_opener_matrix_waits_for_approval(run, monkeypatch, capsys):
     assert f"--approve-calls {om.REPLIES * om.LOOP_MAX} " in capsys.readouterr().out
     with pytest.raises(Called):
         run(om, *one, "--approve-calls", str(om.REPLIES * om.LOOP_MAX))
+
+
+@pytest.fixture()
+def refill(run, monkeypatch, db):
+    """refill_pool.py on a throwaway pool, with a model whose answers are never usable:
+    (run it with these arguments, the model calls so far)."""
+    rp, calls = _load(BACKEND / "refill_pool.py"), []
+    monkeypatch.setattr(rp, "SessionLocal", lambda: db)
+    monkeypatch.setattr(claude_service, "_call_model", lambda prompt: calls.append(prompt) or "not a question")
+    return (lambda *args: run(rp, *args)), calls
+
+
+def test_refill_pool_waits_for_approval_and_never_deletes_a_good_question(refill, db, capsys):
+    go, calls = refill
+    good = {f"good{i}": TEMPLATES["removeAtHead"]["pseudocode"] for i in range(4)}
+    old = {"old1": ["head = head.next;"], "old2": ["temp = head;", "head = head.next;"]}   # an older template
+    for name, steps in {**good, **old}.items():
+        db.add(QuestionPool(id=name, operation="removeAtHead", question_type="find_bug", intra_difficulty=2,
+                            payload={"pseudocode": steps, "bug_line": 1}, content_hash=name))
+    db.commit()
+
+    def pool():
+        return {r.id for r in db.query(QuestionPool)}
+
+    scope = ("--ops", "removeAtHead", "--types", "find_bug", "--intra", "2", "--purge")
+    assert go(*scope) == 2
+    out = capsys.readouterr().out
+    assert "1 question(s) to add, 2 outdated" in out      # six rows, but only four count toward the target of 5
+    most = question_pool.TRIES_PER_ROW * claude_service.MAX_RETRIES
+    assert f"--approve-calls {most} " in out
+    assert pool() == {*good, *old} and not calls
+
+    assert go(*scope, "--approve-calls", str(most)) == 1   # the model gives nothing usable
+    assert len(calls) == most                              # the number asked for is what a run can really make
+    assert pool() == {*good}
+
+
+def test_refill_pool_counts_the_calls_of_a_targeted_run(refill, capsys):
+    go, calls = refill
+    scope = ("--misconceptions", "stop-on-target", "--ops", "removeAtPosition", "--types", "find_bug")
+    assert go(*scope) == 2 and not calls
+    most = 2 * question_pool.TRIES_PER_TARGETED_ROW * claude_service.MAX_RETRIES
+    assert f"--approve-calls {most} " in capsys.readouterr().out
+    assert go(*scope, "--approve-calls", str(most)) == 1 and len(calls) == most
+
+
+def test_refill_pool_runs_its_free_modes_without_approval(refill):
+    go, calls = refill
+    assert go("--tag-existing") == 0 and go("--rehash") == 0 and not calls

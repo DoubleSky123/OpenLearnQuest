@@ -623,15 +623,6 @@ def most_calls(ops_filter, types_filter) -> int:
     return len(ops) * len(types) * REPLIES * LOOP_MAX
 
 
-def approved(calls: int, n: int | None) -> bool:
-    """Every call is paid: run only when --approve-calls is exactly the most this run can make."""
-    if calls == 0 or n == calls:
-        return True
-    print(f"Refused: this run can make up to {calls} paid model call(s). "
-          f"Pass --approve-calls {calls} once the calls and their cost are approved.")
-    return False
-
-
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
@@ -648,6 +639,7 @@ def main() -> int:
         saved = json.loads(Path(a.from_json).read_text(encoding="utf-8"))
         meta, rows = saved["meta"], saved["rows"]
     else:
+        from app.services.anthropic_client import approved
         ops, types = {o for o in a.ops.split(",") if o}, {t for t in a.types.split(",") if t}
         if not approved(most_calls(ops, types), a.approve_calls):
             return 2

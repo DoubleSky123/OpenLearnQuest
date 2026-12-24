@@ -27,6 +27,7 @@ import time
 
 sys.path.insert(0, ".")  # expects cwd == backend/
 
+from app.services.anthropic_client import approved
 from app.services.claude_service import OP_META, MAX_RETRIES, _call_model
 from app.services.question_registry import get_handler
 from app.services.question_spec import select_spec
@@ -52,15 +53,6 @@ def check_one(operation: str, qtype: str, intra: int, target: str | None = None)
         except Exception as e:  # noqa: BLE001 — validator errors are strings by design
             last_error = str(e)
     return {"error": last_error}
-
-
-def approved(calls: int, n: int | None) -> bool:
-    """Every call is paid: run only when --approve-calls is exactly the most this run can make."""
-    if calls == 0 or n == calls:
-        return True
-    print(f"Refused: this run can make up to {calls} paid model call(s). "
-          f"Pass --approve-calls {calls} once the calls and their cost are approved.")
-    return False
 
 
 def main() -> int:

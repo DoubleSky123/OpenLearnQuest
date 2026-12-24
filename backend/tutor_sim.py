@@ -504,15 +504,6 @@ def most_calls(args) -> int:
     return LOOP_MAX * (len(SCENARIOS) if args.scenario == "all" else 1)
 
 
-def approved(calls: int, n: int | None) -> bool:
-    """Every call is paid: run only when --approve-calls is exactly the most this run can make."""
-    if calls == 0 or n == calls:
-        return True
-    print(f"Refused: this run can make up to {calls} paid model call(s). "
-          f"Pass --approve-calls {calls} once the calls and their cost are approved.")
-    return False
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", default="all", choices=["all", *SCENARIOS])
@@ -529,7 +520,7 @@ def main() -> int:
     parser.add_argument("--approve-calls", type=int, default=None, metavar="N",
                         help="the most paid calls this run can make, as printed without this flag")
     args = parser.parse_args()
-    if not approved(most_calls(args), args.approve_calls):
+    if not anthropic_client.approved(most_calls(args), args.approve_calls):
         return 2
 
     if args.auto_student > 0:

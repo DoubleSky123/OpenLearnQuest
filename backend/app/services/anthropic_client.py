@@ -72,6 +72,16 @@ PRICES: dict[str, dict] = {
 }
 
 
+def approved(calls: int, n: int | None) -> bool:
+    """The gate of the scripts that call the paid model: run only when --approve-calls (n)
+    is exactly the most calls this run can make. Prints that number otherwise."""
+    if calls == 0 or n == calls:
+        return True
+    print(f"Refused: this run can make up to {calls} paid model call(s). "
+          f"Pass --approve-calls {calls} once the calls and their cost are approved.")
+    return False
+
+
 class RefusedError(RuntimeError):
     """The model declined the request (stop_reason "refusal")."""
 

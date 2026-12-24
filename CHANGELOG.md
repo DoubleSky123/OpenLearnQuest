@@ -9,6 +9,35 @@
 
 ---
 
+## 2026-12-24 · 补题脚本先报数、等批准；数题时不算过期的题，清理时不删好题
+
+**做了什么**（只改手动补题的脚本 `refill_pool.py`，学生看到的没变）：
+- **先报数，等批准**：
+  - 不写批准的次数，它只说要补几道、有几道过期、最多调用多少次模型，然后停下，不调用模型也不删题。
+  - 写上同一个数字（`--approve-calls 数字`）才开始。按误解补题（`--misconceptions`）也一样。
+  - 不花钱的 `--tag-existing` 和 `--rehash` 照常直接跑。
+- **数题时只算还能用的题**：每道题里存着生成时的代码。代码模板改了以后，旧题就过期，不会再发给学生。脚本以前把过期的题也算进去，显示 "full"，所以该补的没有补。
+- **清理时只删过期的题**：`--purge` 以前先把范围里的题全部删掉再生成，不写操作名就是 12 个操作全删。如果这时余额不足或断网，好题也没了。现在好题一直留着。
+- **批准检查只剩一份代码**：原来三个脚本里各有一份，现在四个脚本共用 `anthropic_client.approved`。
+
+**为什么**：这是上一条里剩下的一项。这个脚本跑错一次，丢的不只是钱，还有题。
+
+**改在哪里**：
+- `backend/refill_pool.py`；`backend/app/services/question_pool.py`（一道缺的题最多生成几次，写成两个常量，脚本按它们算次数）；`backend/app/services/anthropic_client.py`。
+- 改用共用的检查：`backend/tutor_sim.py`、`backend/opener_matrix.py`、`.claude/skills/gen-check/gen_check.py`。
+- 测试 `backend/tests/test_paid_scripts.py`（新加 3 个，共 6 个）；说明 `README.md`、`.claude/rules/question-bank.md`。
+
+**怎么验证的**（没有调用真模型）：
+- 后端全量 1746 通过、1 跳过。
+- 测试里让假模型一直给不能用的回答：实际调用的次数正好等于要批准的数字，跑完以后好题一道没少。
+- 在本机真实的题目池上试了五种没批准的跑法，都停住了，题数前后都是 363。
+
+**还剩什么**：
+- 本机池里的 363 道题有 115 道已经过期：insertAtTail 30 道、insertIntoEmpty 29 道、mergeSortedLists 26 道、detectCycle 30 道。补满要 112 道，最多调用 672 次，估计不到 1 美元。还没有跑，要先批准。
+- `misconception_llm_check.py`（让 AI 猜误解的离线检查）也会花钱，一次大约 130 次调用，还没有这样的检查。
+
+---
+
 ## 2026-12-24 · 开发文档查漏补缺，旧 tutor 的检查脚本搬回来，TA 规范进 Git，积压的改动分批提交
 
 **做了什么**：

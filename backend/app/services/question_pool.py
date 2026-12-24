@@ -29,6 +29,10 @@ POOLED_TYPES = ("find_bug", "ordering")
 LOW_WATER    = 3   # per (operation, type, intra): self-heal below this
 TARGET       = 5   # refill up to this many rows per combo
 _REFILL_COOLDOWN_S = 120
+# Generations one missing row may take, duplicates and failures included. Each one is up
+# to MAX_RETRIES paid calls: refill_pool.py counts what a run can cost from these.
+TRIES_PER_ROW          = 2   # refill_combo
+TRIES_PER_TARGETED_ROW = 3   # refill_targeted
 
 # in-process guard: one in-flight refill per combo, with cooldown after each try
 _refill_lock = threading.Lock()
@@ -356,7 +360,8 @@ def insert_question(db: Session, q: dict, intra_difficulty: int) -> QuestionPool
 def refill_combo(db: Session, operation: str, qtype: str, intra: int,
                  target: int = TARGET, max_calls: int | None = None) -> int:
     """Generate+insert until the combo holds `target` rows. Returns rows added.
-    Duplicates and failed generations count against max_calls (default 2x need).
+    Duplicates and failed generations count against max_calls (default
+    TRIES_PER_ROW per missing row).
     Existing pool content is fed back as an avoid-list so the model doesn't
     regenerate the same bug/distractors (dedup exhaustion)."""
     existing = [r for r in db.query(QuestionPool).filter(
@@ -370,7 +375,7 @@ def refill_combo(db: Session, operation: str, qtype: str, intra: int,
         return 0
     avoid = _existing_content(existing, qtype)
     added, calls = 0, 0
-    budget = max_calls if max_calls is not None else need * 2
+    budget = max_calls if max_calls is not None else need * TRIES_PER_ROW
     seed = have
     while added < need and calls < budget:
         calls += 1
@@ -404,7 +409,7 @@ def refill_targeted(db: Session, operation: str, qtype: str, misconception: str,
                                          QuestionPool.question_type == qtype).all()
     avoid = _existing_content([r for r in rows if r.misconception_id == misconception and is_current(r)], qtype)
     added = calls = 0
-    budget = max_calls if max_calls is not None else need * 3
+    budget = max_calls if max_calls is not None else need * TRIES_PER_TARGETED_ROW
     while added < need and calls < budget:
         calls += 1
         try:
