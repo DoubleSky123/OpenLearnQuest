@@ -15,6 +15,7 @@ export default function GameTopBar({
   assistCount,
   timerRef,
   showTimer = true,
+  extra = null,   // optional control at the right (the game with Mira: her small avatar)
 }) {
   const [showHelp, setShowHelp] = React.useState(false);
   const timerRunning = showModal !== undefined ? !showModal : true;
@@ -54,6 +55,7 @@ export default function GameTopBar({
               {assistCount} assist{assistCount !== 1 ? 's' : ''}
             </div>
           )}
+          {extra}
           {showTimer && <GameTimer ref={timerRef} isRunning={timerRunning} />}
         </div>
 

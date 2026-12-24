@@ -14,6 +14,9 @@ import { fillBlankState } from '../services/tutorOpener';
  *   question       – question object with pseudocode, blanks, initialNodes, goalPattern
  *   onComplete(errorCount) – called when all blanks are correctly filled
  *   onError(pick, board) – pass the wrong pick and its board snapshot together
+ *
+ * The drawing is FillBlankView (below): this board judges a pick itself; the lesson
+ * page (teaching/LessonBoards.jsx) draws the same view from the server's judgement.
  */
 export default function FillBlankBoard({ question, onComplete, onError, onStateChange }) {
   const [filled,   setFilled]   = useState(() => question.blanks.map(() => null));
@@ -32,6 +35,11 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
     return m;
   }, [question.blanks]);
 
+  const blanks = useMemo(() => Object.fromEntries(question.blanks.map((b, idx) => [b.line ?? idx, {
+    options: b.options.map(o => ({ key: o, label: o })),
+    filled: filled[idx],
+  }])), [question.blanks, filled]);
+
   const activeIdx = filled.findIndex(f => f === null);
   const allFilled = activeIdx === -1;
 
@@ -46,13 +54,11 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
     const blank = blankByLine[lineIdx];
     if (!blank) return;
     if (word === blank.answer) {
+      const next = [...filled];
+      next[blank.idx] = word;
       setErrorIdx(null);
       setLastWrong(null);
-      setFilled(prev => {
-        const next = [...prev];
-        next[blank.idx] = word;
-        return next;
-      });
+      setFilled(next);
     } else {
       setErrorIdx(lineIdx);
       setLastWrong({ lineIdx, word });
@@ -66,8 +72,36 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
     onStateChange?.(board);
   }, [board, onStateChange]);
 
-  const stateTitle = allFilled ? 'Result' : !board.execution ? 'Initial state'
-    : board.focus.stepNo > 1 ? `Current state after step ${board.focus.stepNo - 1}` : 'Current state before step 1';
+  return (
+    <FillBlankView
+      pseudocode={question.pseudocode}
+      blanks={blanks}
+      activeLine={allFilled ? null : (question.blanks[activeIdx].line ?? activeIdx)}
+      errorLine={errorIdx}
+      errorText={errorIdx === null ? null
+        : `Not quite — ${question.step_hints?.[errorIdx] ?? 'give it another thought.'}`}
+      onPick={handleOption}
+      done={allFilled}
+      execution={board.execution}
+      board={question}
+    />
+  );
+}
+
+/**
+ * The fill-in board as drawn: the lines with their blanks, the options of the open
+ * blank, and the list after the solved lines (fillBlankSteps' snapshot).
+ *
+ *   blanks      { [line]: { options: [{ key, label }], filled: label | null } }
+ *   activeLine  the open blank's line (null: every blank filled)
+ *   errorLine   the line whose last pick was wrong, errorText what the board says under it
+ *   onPick(line, key)
+ *   board       initialNodes, goalPattern, isMerge, l1Values, l2Values, cycleTo
+ */
+export function FillBlankView({ pseudocode, blanks, activeLine, errorLine = null, errorText = null, onPick,
+  disabled = false, done, execution, board }) {
+  const stateTitle = done ? 'Result' : !execution ? 'Initial state'
+    : activeLine > 0 ? `Current state after step ${activeLine}` : 'Current state before step 1';
 
   return (
     <div className="flex flex-col gap-4 min-w-0">
@@ -77,12 +111,12 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
           Fill in each blank
         </p>
         <div className="flex flex-col gap-2">
-          {question.pseudocode.map((step, lineIdx) => {
-            const blank      = blankByLine[lineIdx];
-            const filledWord = blank ? filled[blank.idx] : null;
-            const isActive   = blank ? blank.idx === activeIdx : false;
+          {pseudocode.map((step, lineIdx) => {
+            const blank      = blanks[lineIdx];
+            const filledWord = blank?.filled ?? null;
+            const isActive   = blank ? lineIdx === activeLine : false;
             const isDone     = filledWord !== null;
-            const hasError   = errorIdx === lineIdx;
+            const hasError   = errorLine === lineIdx;
             const parts      = step.split('___');
 
             return (
@@ -119,20 +153,20 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
                   <div className="flex flex-wrap gap-2 mt-1.5 ml-6">
                     {blank.options.map(opt => (
                       <button
-                        key={opt}
-                        onClick={() => handleOption(lineIdx, opt)}
-                        className="px-3 py-1 bg-white border-2 border-violet-300 text-violet-700 rounded-lg text-sm font-mono font-semibold hover:bg-violet-50 hover:border-violet-500 transition-all"
+                        key={opt.key}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => onPick(lineIdx, opt.key)}
+                        className="px-3 py-1 bg-white border-2 border-violet-300 text-violet-700 rounded-lg text-sm font-mono font-semibold hover:bg-violet-50 hover:border-violet-500 transition-all disabled:opacity-60 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
                       >
-                        {opt}
+                        {opt.label}
                       </button>
                     ))}
                   </div>
                 )}
 
-                {hasError && (
-                  <p className="text-red-500 text-xs ml-6 mt-1">
-                    Not quite — {question.step_hints?.[lineIdx] ?? 'give it another thought.'}
-                  </p>
+                {hasError && errorText && (
+                  <p className="text-red-500 text-xs ml-6 mt-1">{errorText}</p>
                 )}
               </div>
             );
@@ -143,26 +177,26 @@ export default function FillBlankBoard({ question, onComplete, onError, onStateC
       {/* List state */}
       <div className="bg-white rounded-xl border border-gray-200 p-4">
         <p className="text-slate-600 text-xs font-semibold mb-2">{stateTitle}</p>
-        {board.execution ? (
-          <ExecutionSnapshot state={board.execution} />
-        ) : question.isMerge && !allFilled ? (
+        {execution ? (
+          <ExecutionSnapshot state={execution} />
+        ) : board.isMerge && !done ? (
           <div className="space-y-2">
             <div>
               <p className="text-gray-400 text-[11px] font-medium mb-0.5">List 1</p>
-              <LinkedListVisualiser values={question.l1Values ?? []} emptyLabel="Empty list" />
+              <LinkedListVisualiser values={board.l1Values ?? []} emptyLabel="Empty list" />
             </div>
             <div>
               <p className="text-gray-400 text-[11px] font-medium mb-0.5">List 2</p>
-              <LinkedListVisualiser values={question.l2Values ?? []} emptyLabel="Empty list" />
+              <LinkedListVisualiser values={board.l2Values ?? []} emptyLabel="Empty list" />
             </div>
           </div>
         ) : (
           <LinkedListVisualiser
-            values={allFilled ? question.goalPattern : getCurrentPattern(question.initialNodes ?? [])}
+            values={done ? board.goalPattern : getCurrentPattern(board.initialNodes ?? [])}
             emptyLabel="Empty list"
-            highlight={allFilled}
-            goalValues={question.goalPattern}
-            cycleTo={question.cycleTo ?? null}
+            highlight={done}
+            goalValues={board.goalPattern}
+            cycleTo={board.cycleTo ?? null}
           />
         )}
       </div>

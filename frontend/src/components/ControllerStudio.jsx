@@ -2,35 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CircleCheck, CircleDashed, GitBranch, History, RotateCcw, Sprout, UserRound } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { LabScreen } from './AdaptiveLab';
+import scripted from './controllerStudioProfiles.json';
 import './controllerStudio.css';
 
 const answer = choice => ({ action: 'answer', choice });
 const move = action => ({ action });
-const steps = (...values) => values.map(v => v.startsWith('/') ? move(v.slice(1)) : answer(v));
-const close = steps('curr.next', '/next', 'b>null', '/next');
-const profiles = [
-  { key: 'links', title: 'Pointer confusion',
-    text: 'Follows a loop but expects a variable assignment to change a link.',
-    entry: steps('b', 'c', 'c', 'b'),
-    plan: steps('curr', 'null', 'd', '/continue', 'c>d').concat(close) },
-  { key: 'intro', title: 'First encounter',
-    text: 'Needs practice reading a diagram. Starts with one pointer move.',
-    entry: steps('unsure', 'unsure'),
-    plan: steps('/continue', 'c', '/next', 'a>b', '/next', 'curr', 'd', '/continue', 'c>d',
-      'curr.next', '/next', 'c>null', '/continue', 'b>null', '/next') },
-  { key: 'loop', title: 'Loop tracing',
-    text: 'Reads a single condition but needs to trace a whole loop.',
-    entry: steps('b', 'b', 'null', 'no'),
-    plan: steps('c', '/next', 'next', '/next', 'curr', 'null', 'null').concat(close) },
-  { key: 'head', title: 'Head insertion',
-    text: 'Can traverse the list. Needs to preserve a reference before overwriting it.',
-    entry: steps('b', 'b', 'c', 'a'),
-    plan: steps('line2', '/next', 'preserve', '/next').concat(close) },
-  { key: 'order', title: 'Independent',
-    text: 'Ready to arrange the entire operation and transfer it to a deletion.',
-    entry: steps('b', 'b', 'c', 'b'),
-    plan: steps('create,start,walk,link', '/next', 'b>null', '/next') },
-];
+const steps = values => values.map(v => v.startsWith('/') ? move(v.slice(1)) : answer(v));
+// The simulated students live in a JSON file that the backend replays in a
+// test (test_teaching_baseline.py), so a lab change that breaks one fails there.
+const profiles = scripted.profiles.map(p => ({ ...p, entry: steps(p.entry), plan: steps(p.plan) }));
 const stageNames = {
   start: 'Welcome', diagnostic: 'Entry check', recommend: 'Starting point', trial: 'Practice',
   result: 'Feedback', probe: 'Prediction', aside: 'Guided practice', demo: 'Demonstration', done: 'Summary',

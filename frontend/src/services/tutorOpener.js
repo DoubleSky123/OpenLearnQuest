@@ -1,9 +1,9 @@
 /**
  * The tutor panel's opening turn, and the board state it is built from.
  *
- * This file is pure (no React) so the boards, TutorChat, Vitest
- * (tutorOpener.test.js) and the tutor-sim opener matrix
- * (.claude/skills/tutor-sim/opener_matrix.py runs it with node) all use the same code.
+ * This file is pure (no React): the boards, TutorChat, tutorOpener.test.js and
+ * backend/opener_matrix.py (which runs it with node) use the same helpers.
+ * Mira's lesson turns follow the separate server teaching contract.
  *
  * Every board reports { lines, note, focus, run } to AgenticSession:
  *   lines  the code as the student sees it right now (the tutor's "current attempt")

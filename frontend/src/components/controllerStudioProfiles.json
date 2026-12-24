@@ -1,0 +1,41 @@
+{
+  "_comment": "The Controller demo's simulated students. One source for ControllerStudio.jsx and backend/tests/test_teaching_baseline.py (which replays every script to the done page). A step is an answer choice, or '/action' for a move without a choice. 'entry' follows 'begin'; 'plan' follows 'start'.",
+  "profiles": [
+    {
+      "key": "links",
+      "title": "Pointer confusion",
+      "text": "Follows a loop but expects a variable assignment to change a link.",
+      "entry": ["b", "c", "c", "b"],
+      "plan": ["curr", "null", "d", "/continue", "c>d", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "intro",
+      "title": "First encounter",
+      "text": "Needs practice reading a diagram. Starts with one pointer move.",
+      "entry": ["unsure", "unsure"],
+      "plan": ["/continue", "c", "/next", "a>b", "/next", "curr", "d", "/continue", "c>d",
+               "curr.next", "/next", "c>null", "/continue", "b>null", "/next"]
+    },
+    {
+      "key": "loop",
+      "title": "Loop tracing",
+      "text": "Reads a single condition but needs to trace a whole loop.",
+      "entry": ["b", "b", "null", "no"],
+      "plan": ["c", "/next", "next", "/next", "curr", "null", "null", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "head",
+      "title": "Head insertion",
+      "text": "Can traverse the list. Needs to preserve a reference before overwriting it.",
+      "entry": ["b", "b", "c", "a"],
+      "plan": ["line2", "/next", "preserve", "/next", "curr.next", "/next", "b>null", "/next"]
+    },
+    {
+      "key": "order",
+      "title": "Independent",
+      "text": "Ready to arrange the entire operation and transfer it to a deletion.",
+      "entry": ["b", "b", "c", "b"],
+      "plan": ["create,start,walk,link", "/next", "b>null", "/next"]
+    }
+  ]
+}

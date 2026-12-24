@@ -36,8 +36,12 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
  * A perfect run gets a denser burst and different wording — identical fanfare
  * whether they nailed it first try or fought through four mistakes would make
  * the praise mean nothing.
+ *
+ * `quiet` (the game with Mira): only the burst, for about two seconds, with no
+ * card and nothing to dismiss — Mira says what was done, so a second message
+ * would say it twice, and the board stays clickable underneath.
  */
-export default function CelebrationBurst({ perfect = false, errorCount = 0 }) {
+export default function CelebrationBurst({ perfect = false, errorCount = 0, quiet = false }) {
   const [open, setOpen] = useState(true);
 
   const particles = useMemo(() => {
@@ -64,12 +68,43 @@ export default function CelebrationBurst({ perfect = false, errorCount = 0 }) {
   );
 
   useEffect(() => {
+    if (!quiet) return;
+    const timer = setTimeout(() => setOpen(false), 2200);
+    return () => clearTimeout(timer);
+  }, [quiet]);
+
+  useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
   if (!open) return null;
+
+  const burst = particles.map((p, i) => (
+    <span
+      key={i}
+      className="olq-particle absolute pointer-events-none"
+      style={{
+        width:           p.size,
+        height:          p.size,
+        backgroundColor: p.color,
+        borderRadius:    p.round ? '9999px' : '2px',
+        '--tx':          `${p.tx}px`,
+        '--ty':          `${p.ty}px`,
+        '--rot':         `${p.rot}deg`,
+        animation:       `olq-burst ${p.dur}s cubic-bezier(0.2, 0.7, 0.3, 1) ${p.delay}s forwards`,
+      }}
+    />
+  ));
+
+  if (quiet) {
+    return (
+      <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-hidden pointer-events-none" aria-hidden="true">
+        {burst}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -84,22 +119,7 @@ export default function CelebrationBurst({ perfect = false, errorCount = 0 }) {
       />
 
       {/* Confetti */}
-      {particles.map((p, i) => (
-        <span
-          key={i}
-          className="olq-particle absolute pointer-events-none"
-          style={{
-            width:           p.size,
-            height:          p.size,
-            backgroundColor: p.color,
-            borderRadius:    p.round ? '9999px' : '2px',
-            '--tx':          `${p.tx}px`,
-            '--ty':          `${p.ty}px`,
-            '--rot':         `${p.rot}deg`,
-            animation:       `olq-burst ${p.dur}s cubic-bezier(0.2, 0.7, 0.3, 1) ${p.delay}s forwards`,
-          }}
-        />
-      ))}
+      {burst}
 
       {/* Card — persists until dismissed */}
       <div

@@ -76,6 +76,38 @@ export default function LinkedListHintAnimation({ question, onClose }) {
   const [totalSteps, setTotalSteps] = useState(0);
   const stepsRef = useRef([]);
 
+  // Keyboard: the focus moves into the dialog when it opens (its Next button), Tab and
+  // Shift+Tab stay inside it (it is modal), Escape closes it, and the focus goes back to
+  // where it was (the lesson page opens it after a first wrong answer, while the
+  // student's focus is on the board).
+  const panelRef = useRef(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+  useEffect(() => {
+    const before = document.activeElement;
+    panelRef.current?.querySelector('[data-first-focus]')?.focus({ preventScroll: true });
+    const onKey = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); closeRef.current?.(); return; }
+      const panel = panelRef.current;
+      if (e.key !== 'Tab' || !panel) return;
+      const items = [...panel.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )];
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const here = document.activeElement;
+      const inside = panel.contains(here);
+      if (e.shiftKey && (here === first || !inside)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (here === last || !inside)) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
+
   // ── helpers that mutate nodes state ─────────────────────────────────────────
   const addNode = (setN, idx, val, color = 'new') => {
     const id = nextId();
@@ -237,12 +269,13 @@ export default function LinkedListHintAnimation({ question, onClose }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="ll-anim-title"
+        className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-2xl" onClick={e => e.stopPropagation()}>
 
         {/* Header */}
         <div className="flex justify-between items-center mb-3">
-          <h3 className="font-bold text-gray-800 text-base">💡 Animation Hint</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl leading-none w-7 h-7 flex items-center justify-center">×</button>
+          <h3 id="ll-anim-title" className="font-bold text-gray-800 text-base">💡 Animation Hint</h3>
+          <button onClick={onClose} aria-label="Close the animation" className="text-gray-400 hover:text-gray-600 text-2xl leading-none w-7 h-7 flex items-center justify-center">×</button>
         </div>
 
         <div className="flex justify-center mb-4">
@@ -289,6 +322,7 @@ export default function LinkedListHintAnimation({ question, onClose }) {
             ↺ Restart
           </button>
           <button
+            data-first-focus
             onClick={nextStep}
             disabled={done}
             className="flex-1 py-2 text-sm bg-indigo-600 text-white rounded-xl font-semibold hover:bg-indigo-700 disabled:opacity-40 transition-colors"

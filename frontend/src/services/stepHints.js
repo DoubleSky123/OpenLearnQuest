@@ -40,7 +40,11 @@ export function selectOrderingHint(q, attemptLines) {
   const lineIdx = q.pseudocode.indexOf(placed);
   if (lineIdx === -1) {
     const shown = placed?.length > 40 ? placed.slice(0, 40) + '…' : placed;
-    return { kind: 'distractor', text: `"${shown}" isn't part of this operation — it solves a different problem.` };
+    return {
+      kind: 'distractor',
+      text: `"${shown}" isn't part of this operation — it solves a different problem.`,
+      slotLineIdx: q.pseudocode.indexOf(best[firstWrong]),   // the step whose place it took (Mira asks about it)
+    };
   }
 
   const hint = q.step_hints?.[lineIdx];

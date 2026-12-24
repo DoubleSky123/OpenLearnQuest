@@ -4,7 +4,7 @@ function getToken() {
   return localStorage.getItem("olq_token");
 }
 
-async function request(method, path, body) {
+export async function request(method, path, body, signal) {
   const headers = { "Content-Type": "application/json" };
   const token = getToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -12,6 +12,7 @@ async function request(method, path, body) {
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers,
+    signal,
     body: body ? JSON.stringify(body) : undefined,
   });
 
@@ -21,7 +22,7 @@ async function request(method, path, body) {
     const detail = Array.isArray(err.detail)
       ? err.detail.map((d) => d?.msg).filter(Boolean).join("; ")
       : err.detail;
-    throw new Error(detail || "Request failed");
+    throw Object.assign(new Error(detail || "Request failed"), { status: res.status });
   }
   return res.json();
 }
@@ -135,7 +136,7 @@ export const npcApi = {
 // The starting-point lab (/api/adaptive): a few diagram tasks, one suggested first
 // exercise, one trial. The server judges every answer and owns every step; each
 // move carries the revision it was made on and its own id (a resend changes nothing).
-const moveId = () => (globalThis.crypto?.randomUUID?.()
+export const moveId = () => (globalThis.crypto?.randomUUID?.()
   ?? 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
 export const adaptiveApi = {
   status: () => request("GET", "/api/adaptive/status"),

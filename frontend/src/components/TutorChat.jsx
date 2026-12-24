@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import { streamTutorChat, emotionApi, tutorApi } from "../services/api";
 import { useEmotion } from "../contexts/EmotionContext";
 import { buildGreeting, openingKey, openingMessage, OPENING_PREFIX } from "../services/tutorOpener";
+import { buildTutorRequest } from "../services/tutorRequest";
+import { linkify } from "./tutorText";
 
 /**
  * Floating Socratic tutor chat panel.
@@ -89,31 +91,20 @@ export default function TutorChat({
     };
 
     cancelRef.current = streamTutorChat(
-      {
-        session_id:      sessionId,   // conversation memory key (backend persists by it)
-        question_title:  questionTitle,
-        question_id:     questionId,
-        operation,
-        question_type:   questionType,
-        your_answer:     yourAnswer,
-        board_note:      boardNote,
-        board_phase:     boardFocus?.kind ?? null,
-        answer_run:      answerRun,
-        correct_answer:  correctAnswer,
-        error_count:     errorCount,
-        // legacy fallback (the DB history is authoritative); the server keeps the last 40 anyway
-        messages:        history.filter(m => m.role !== "notice" && !m.fixed).slice(-40),
-        // The fixed fallback greeting is built here and never stored, so the tutor
-        // would not know what the student is replying to: send it with the first message.
-        opener:          history.length === 1 && history[0].fixed ? history[0].content : null,
-        user_message:    text,
-        error_diagnosis: history.length === 0 ? errorDiagnosis : null,
-        phase,
-        final_hint:      finalHint,
-        final_hint_step: finalHint && finalHintStep
-          ? { stepNo: finalHintStep.stepNo, answer: finalHintStep.answer }
-          : null,
-      },
+      buildTutorRequest(
+        {
+          sessionId, questionTitle, questionId, operation, questionType, yourAnswer,
+          boardNote, boardFocus, answerRun, correctAnswer, errorCount, errorDiagnosis,
+          phase, finalHint, finalHintStep,
+        },
+        {
+          history,
+          text,
+          // The fixed fallback greeting is built here and never stored, so the tutor
+          // would not know what the student is replying to: send it with the first message.
+          opener: history.length === 1 && history[0].fixed ? history[0].content : null,
+        },
+      ),
       (token) => {
         accumulatedRef.current += token;
         setStreamingText(accumulatedRef.current);
@@ -128,18 +119,17 @@ export default function TutorChat({
           setStreaming(false);
           return;
         }
-        setMessages((m) => {
-          const next = [...m, { role: "assistant", content: finalText }];
-          // Infer emotion from chat text after each exchange (LLM, async).
-          // question_title makes the backend read the persisted conversation.
-          // Not after an opening turn: the student has said nothing yet.
-          if (sessionId && !opening) {
-            emotionApi.inferChat(sessionId, next, questionTitle)
-              .then(res => setEmotion(res.emotion, 'chat'))   // 'chat': never moves the final hint
-              .catch(e => console.warn('[inferChat failed]', e));
-          }
-          return next;
-        });
+        const reply = { role: "assistant", content: finalText };
+        setMessages((m) => [...m, reply]);
+        // Infer emotion from chat text after each exchange (LLM, async).
+        // question_title makes the backend read the persisted conversation.
+        // Not after an opening turn: the student has said nothing yet. Outside the
+        // updater: React runs an updater twice in development (two model calls).
+        if (sessionId && !opening) {
+          emotionApi.inferChat(sessionId, [...updated, reply], questionTitle)
+            .then(res => setEmotion(res.emotion, 'chat'))   // 'chat': never moves the final hint
+            .catch(e => console.warn('[inferChat failed]', e));
+        }
         if (opening) onOpened?.(opening);
         setStreamingText("");
         setStreaming(false);
@@ -262,35 +252,6 @@ export default function TutorChat({
   );
 }
 
-const YT_REGEX = /https?:\/\/(?:www\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]+/g;
-
-function renderContent(text) {
-  const parts = [];
-  let last = 0;
-  let m;
-  YT_REGEX.lastIndex = 0;
-  while ((m = YT_REGEX.exec(text)) !== null) {
-    if (m.index > last) parts.push(text.slice(last, m.index));
-    const url = m[0];
-    parts.push(
-      <a
-        key={m.index}
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-1.5 my-1 text-sm font-semibold hover:bg-red-100 transition-colors no-underline"
-        style={{ display: 'inline-flex' }}
-      >
-        <span style={{ fontSize: 13 }}>▶</span>
-        Watch on YouTube ↗
-      </a>
-    );
-    last = m.index + url.length;
-  }
-  if (last < text.length) parts.push(text.slice(last));
-  return parts;
-}
-
 function Bubble({ role, content, streaming }) {
   if (role === "notice") {
     return <p className="text-center text-sm italic text-gray-500 px-6">{content}</p>;
@@ -305,7 +266,7 @@ function Bubble({ role, content, streaming }) {
             : "bg-gray-100 text-gray-800 rounded-bl-sm"
         } ${streaming ? "opacity-90" : ""}`}
       >
-        {isUser ? content : renderContent(content)}
+        {isUser ? content : linkify(content)}
         {streaming && <span className="inline-block w-1 h-4 bg-indigo-400 ml-0.5 animate-pulse rounded" />}
       </div>
     </div>

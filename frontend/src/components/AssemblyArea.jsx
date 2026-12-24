@@ -1,8 +1,11 @@
 import React from 'react';
 import { CheckCircle } from 'lucide-react';
+import { blockText } from './blockText';
 
 /**
  * Assembly area — click a placed block to return it to the pool.
+ * hintsElsewhere: Mira says the hint (a lesson, teaching/LessonBoards.jsx), so the board keeps only its verdict.
+ * disabled: a move is on its way (the lesson page): the blocks and Reset wait.
  */
 export default function AssemblyArea({
   assemblyArea,
@@ -11,6 +14,8 @@ export default function AssemblyArea({
   errorDetails,
   onBlockClick,
   onReset,
+  hintsElsewhere = false,
+  disabled = false,
 }) {
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-5">
@@ -34,16 +39,16 @@ export default function AssemblyArea({
               <span className="text-gray-400 text-lg w-7 shrink-0">{idx + 1}.</span>
               <div className="flex-1">
                 <button
+                  type="button"
+                  disabled={disabled}
                   onClick={() => onBlockClick(idx)}
-                  className={`w-full text-left p-3 rounded-lg border font-mono text-xl transition-all cursor-pointer ${
+                  className={`w-full text-left p-3 rounded-lg border font-mono text-xl transition-all cursor-pointer disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${
                     isCorrectOrder
                       ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
                       : 'bg-white border-gray-200 text-gray-800 hover:border-red-300 hover:bg-red-50'
                   }`}
                 >
-                  {item.isDistractor
-                    ? currentLevel.distractors[item.index]
-                    : currentLevel.pseudocode[item.index]}
+                  {blockText(item, currentLevel)}
                 </button>
               </div>
             </div>
@@ -57,7 +62,7 @@ export default function AssemblyArea({
           {errorDetails.explanation && (
             <p className="text-red-600 text-xl">{errorDetails.explanation}</p>
           )}
-          {errorDetails.hint && (
+          {errorDetails.hint && !hintsElsewhere && (
             <p className="text-violet-600 text-lg mt-2">
               <span className="font-semibold">Hint: </span>{errorDetails.hint}
             </p>
@@ -66,6 +71,8 @@ export default function AssemblyArea({
       )}
 
       <button
+        type="button"
+        disabled={disabled}
         onClick={onReset}
         className="w-full bg-gray-100 hover:bg-gray-200 text-gray-600 py-2 rounded-lg text-xl font-medium transition-colors"
       >

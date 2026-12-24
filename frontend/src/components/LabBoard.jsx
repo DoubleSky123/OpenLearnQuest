@@ -59,7 +59,7 @@ function Node({ node, tag, names, state, onClick, disabled }) {
       </span>
       <button
         type="button" disabled={disabled} onClick={onClick}
-        aria-label={`node ${node.value}${tag ? ` ${tag}` : ''}${names.length ? `, ${names.join(' and ')} point here` : ''}`}
+        aria-label={`node ${node.value}${tag ? ` ${tag}` : ''}${names.length ? `, ${names.join(' and ')} ${names.length > 1 ? 'point' : 'points'} here` : ''}`}
         aria-pressed={state === 'picked' || state === 'source'}
         className={`h-11 min-w-11 px-2 rounded-full border-2 text-sm font-bold text-slate-800 transition
           ${ring} ${disabled ? 'cursor-default' : 'cursor-pointer hover:border-violet-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'}`}

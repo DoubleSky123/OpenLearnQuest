@@ -4,7 +4,7 @@ import CodeBlock from './CodeBlock';
 /**
  * Code pool — click a block to move it to the assembly area.
  */
-export default function CodePool({ codePool, currentLevel, onBlockClick }) {
+export default function CodePool({ codePool, currentLevel, onBlockClick, disabled = false }) {
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-5">
       <h3 className="text-xl font-semibold text-gray-700 mb-3">Available blocks</h3>
@@ -22,6 +22,7 @@ export default function CodePool({ codePool, currentLevel, onBlockClick }) {
               source="pool"
               onClick={onBlockClick}
               currentLevel={currentLevel}
+              disabled={disabled}
             />
           ))
         )}
