@@ -1,4 +1,4 @@
-"""The starting-point lab as a research pilot: P3 of docs/designs/ai-tutor-controller-zh.md.
+"""The starting-point lab as a research pilot: P3 of docs/tutor-agent/background/ai-tutor-controller-zh.md.
 
 Section 13: "冻结题库与策略版本，分开记录练习和测验 → 能从日志重建触发依据、实际呈现、
 修正和后续独立表现". So: the lab's tasks and rules are frozen (a pilot refuses

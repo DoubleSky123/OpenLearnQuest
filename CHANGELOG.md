@@ -5,7 +5,60 @@
 - **怎么读**：每次开始工作前，先读最上面几条。
 - **怎么写**：每次改动后，在最上面加一条，写清日期、做了什么、为什么、改在哪里、还剩什么。
 - **相关文件**：代码层面的待修问题在 [TODOS.md](TODOS.md)，项目规则在 [CLAUDE.md](CLAUDE.md)。
-- **只在本地的文件**：`docs/` 被 gitignore。设计文档、论文稿、文献表都只在本机上，这里只记录它们的路径。
+- **只在本地的文件**：`docs/` 被 gitignore，只有 `docs/tutor-agent/` 里的 `TA*.md` 和 `engineering/teaching-reference-en.md` 进 Git。其他设计文档、论文稿、文献表都只在本机上，这里只记录它们的路径。
+
+---
+
+## 2026-12-24 · 开发文档查漏补缺，旧 tutor 的检查脚本搬回来，TA 规范进 Git，积压的改动分批提交
+
+**做了什么**：
+- **旧 tutor 的两个检查脚本搬回来了**，现在放在 `backend/`：
+  - `tutor_sim.py`：用编好的学生情景直接问旧 tutor，检查有没有漏答案、空回复。
+  - `opener_matrix.py`：把旧 tutor 在 36 道题上的开场白和提示列成 Excel，可以和上一次对比。
+  - Quinn 用的 `npc_sim.py` 没有搬，最后一版在提交 `9174e08` 里。
+- **会花钱的脚本先停下来等批准**：这两个脚本和 `gen_check.py` 会先说最多要调用多少次模型，命令里写上同一个数字（`--approve-calls 数字`）才开始跑。`tutor_sim.py --show-context` 不花钱，可以直接跑。
+- **研究规则补全**：
+  - 改前后测、误解记录、入口实验室的代码时，Claude 也会自动读到研究规则。
+  - 规则里写进了课堂实验要一起设好的 8 个开关。
+- **"A" 和 "B" 不再单独写**：对照的两组写 Group A、Group B，开发步骤写 Phase A 到 Phase H。原来单独一个 "A" 两种意思都有。
+- **小错**：
+  - `CLAUDE.md` 里 `config.py` 的路径。
+  - 代码注释里 14 处文档路径。文档搬到 `docs/tutor-agent/` 以后，它们没跟着改。
+  - README 的项目结构补上 Mira 的代码，去掉过期的测试数量。
+  - `config.py` 对 `TUTOR_AGENT_MODE=shadow` 的说明写反了。原来写学生看不到新东西，其实课会对学生打开，由规则来教，模型的提议只记录、不显示。
+- **TA 规范进 Git**：`docs/tutor-agent/` 里的 `TA6.5.md`、`TA6.6.md` 和 `engineering/teaching-reference-en.md`。`docs/` 里别的文件还是只在本机。
+- **删掉 5 月留下的旧工作区** `.claude/worktrees/wizardly-bhaskara-6edc97`。里面的代码 Git 里都有。
+- **积压的改动分 8 批提交到本地 `main`**：12 月 21 日以来的 Tutor Agent（TA0 到 TA6.5），加上这次的文档。没有推送。
+
+**为什么**：
+- 新的 `CLAUDE.md` 清楚多了，但精简时也去掉了还在用的东西。Competitive 模式、课堂实验、Tutor Agent 关掉的时候，学生用的还是旧 tutor，改它的前后都要对比回复。
+- 规范原来只在本机。换一台电脑或者换人接手，就读不到 `CLAUDE.md` 指的文件。
+
+**改在哪里**：
+- 文档：`CLAUDE.md`、`README.md`、`.gitignore`、`.claude/rules/`（`backend.md`、`teaching.md`、`research-integrity.md`）、`.claude/skills/`（`ta-phase`、`gen-check`）。
+- 脚本：`backend/tutor_sim.py`、`backend/opener_matrix.py`、`.claude/skills/gen-check/gen_check.py`；测试 `backend/tests/test_paid_scripts.py`（3 个）。
+- 只改注释：13 个后端文件里的文档路径，`backend/app/config.py` 的 shadow 说明，`frontend/src/services/tutorOpener.js` 开头的说明。
+
+**怎么验证的**（没有调用真模型）：
+- 把要提交的内容单独导出到空文件夹里跑，确认不靠本机没提交的文件：后端 1743 通过、1 跳过，前端 350 通过，两种构建都成功。第 1、2、3、5 批也各自单独导出跑过，都通过。
+- 7 个数据库迁移和同时操作的检查，在一次性的 Postgres 数据库上 37 项全过（`teaching_pg_check.py`）。
+- 三个花钱的脚本：不写次数、写错次数都不跑。`opener_matrix.py` 用假模型从头到尾跑通了 insertAtHead 的三种题型。
+- 要提交的文件都查过，没有密钥和学生数据。
+
+**还剩什么**：
+- 还没有推送到 GitHub。
+- 这三份规范里链接的实施记录、运行手册等文件还是只在本机，在 GitHub 上点开会找不到。
+- `refill_pool.py`（往题目池里补题）也会花钱，还没有这样的拦截。
+- 真模型还是没有调过。第一批仍然是成对评估的 16 次调用，要先批准。
+
+---
+
+## 2026-12-23 · 精简 Claude Code 项目入口和开发分工
+
+- `CLAUDE.md` 从 588 行缩到 37 行。`.claude/agents/` 定义七个按需调用的角色，只有前后端工程师有修改工具。`.claude/rules/` 的五份规则按文件路径加载。`.gitignore` 允许跟踪角色和规则文档，本地设置及工作区仍被忽略。
+- 保留并缩短 `/dev` 和 `/gen-check`，新增 `/ta-phase` 及 `/teaching-evaluation`。删除旧对话模拟、旧自适应评估和新增操作三个 Skill，移除旧聊天、开场回复与 Quinn 的三个专用模拟脚本。题库检查要点已并入 `question-bank.md`。更新根目录 README 和两处过期的源码说明，游戏逻辑未改。
+- TA 阶段实现细节移至本机 `docs/tutor-agent/engineering/teaching-reference-en.md`，同步 `docs/tutor-agent/README.md`。后续按指定阶段接手，无需每次读取旧版设计。
+- 核对了角色权限、命令说明、文档链接与十个路径样例。离线跑通 12 组成对回放，相关后端测试 424 个通过，前端 110 个通过。测试有依赖及时间接口弃用警告。没有运行真实 Claude 会话、付费模型或 TA6.6 开发。
 
 ---
 

@@ -1,4 +1,4 @@
-"""The starting-point lab: P1 and P2 of docs/designs/ai-tutor-controller-zh.md.
+"""The starting-point lab: P1 and P2 of docs/tutor-agent/background/ai-tutor-controller-zh.md.
 
 Acceptance (section 13), P1: every branch can be replayed with fixed moves; skipping,
 resuming and changing the suggestion never change old progress. P2 (below the line

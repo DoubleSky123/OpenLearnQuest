@@ -132,7 +132,7 @@ def test_an_order_right_on_their_board_by_luck_names_a_list_where_it_fails():
 # ── a fill-in run stops before the next blank they have not answered ──────────
 # The client fills every other blank with the reference's answer to make a whole
 # program; the lines after their pick that still have a blank in front of the
-# student are not theirs. P0 (docs/designs/ai-tutor-controller-zh.md): replaying
+# student are not theirs. P0 (docs/tutor-agent/background/ai-tutor-controller-zh.md): replaying
 # the first blank must never attribute a later answer to them.
 
 def test_a_fill_in_run_keeps_the_crash_their_pick_causes_on_the_boards_own_lines():

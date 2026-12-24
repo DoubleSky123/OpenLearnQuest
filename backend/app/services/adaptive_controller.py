@@ -1,5 +1,5 @@
 """
-The starting-point lab: P1, P2 and P3 of docs/designs/ai-tutor-controller-zh.md (local).
+The starting-point lab: P1, P2 and P3 of docs/tutor-agent/background/ai-tutor-controller-zh.md (local).
 
 P1. A student who opens it answers two to four small tasks on a diagram (D1-D4,
 plus one re-check D1a / D2a / D3a), gets ONE suggested first exercise with the

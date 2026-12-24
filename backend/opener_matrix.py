@@ -18,9 +18,14 @@ so there is nothing to keep in step by hand. Every turn goes through the real
 /api/ai/tutor/stream route with the real model, an in-memory DB and a brand-new
 student per conversation, with the request body TutorChat sends.
 
-Run from backend/ (needs backend/.env for the Anthropic key and node on PATH; ~144 Haiku calls):
-  d:/openLearnquest/venv/Scripts/python.exe ../.claude/skills/tutor-sim/opener_matrix.py \
-      --out ../docs/tutor-replies-YYYY-MM-DD.xlsx [--ops insertAtHead,insertAtTail] [--types find_bug]
+This is the legacy tutor chat (Competitive mode, the classroom study, and every mode
+while TUTOR_AGENT_MODE is off). For Mira's lessons use teaching_eval.py.
+
+Run from backend/ (needs backend/.env for the Anthropic key and node on PATH):
+  ../venv/Scripts/python.exe opener_matrix.py --out ../docs/tutor-agent/evaluation/replies/YYYY-MM-DD/NAME.xlsx \
+      [--ops insertAtHead,insertAtTail] [--types find_bug] [--approve-calls N]
+Every call is paid: 4 replies per question, 1 to 3 calls each (a full run is about 144). Without
+--approve-calls the script prints the most calls the run can make and stops before the first one.
   --from-json FILE   rebuild the workbook from a saved run (no model calls)
   --before FILE      a saved earlier run: adds "Before vs after" and "Summary" sheets
   --changes TEXT     what changed since --before, for the Read me sheet
@@ -43,7 +48,9 @@ GUIDANCE = "I need more guidance"
 TYPES = ("fill_blank", "find_bug", "ordering")
 LEVEL = {"fill_blank": 1, "find_bug": 2, "ordering": 3}
 TYPE_LABEL = {"fill_blank": "Fill in the blank", "find_bug": "Find the bug", "ordering": "Ordering"}
-SERVICES = Path(__file__).resolve().parents[3] / "frontend" / "src" / "services"
+SERVICES = Path(__file__).resolve().parents[1] / "frontend" / "src" / "services"
+REPLIES = 4        # per question: two openings, two answers to GUIDANCE
+LOOP_MAX = 3       # the route's loop: at most three model calls per reply
 
 
 # ---------------------------------------------------------------- the browser's code, via node
@@ -608,7 +615,24 @@ def write_xlsx(meta, rows, out, before=None, changes=""):
     wb.save(out)
 
 
-def main():
+def most_calls(ops_filter, types_filter) -> int:
+    """The most paid calls run() can make (a turn retried after a network error aside)."""
+    from app.services import curriculum
+    ops = [op for unit in curriculum.UNITS for op in unit.ops if not ops_filter or op in ops_filter]
+    types = [t for t in TYPES if not types_filter or t in types_filter]
+    return len(ops) * len(types) * REPLIES * LOOP_MAX
+
+
+def approved(calls: int, n: int | None) -> bool:
+    """Every call is paid: run only when --approve-calls is exactly the most this run can make."""
+    if calls == 0 or n == calls:
+        return True
+    print(f"Refused: this run can make up to {calls} paid model call(s). "
+          f"Pass --approve-calls {calls} once the calls and their cost are approved.")
+    return False
+
+
+def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--ops", default="")
@@ -616,20 +640,26 @@ def main():
     ap.add_argument("--from-json", default="")
     ap.add_argument("--before", default="")
     ap.add_argument("--changes", default="")
+    ap.add_argument("--approve-calls", type=int, default=None, metavar="N",
+                    help="the most paid calls this run can make, as printed without this flag")
     a = ap.parse_args()
     js = Path(a.out).with_suffix(".json")
     if a.from_json:
         saved = json.loads(Path(a.from_json).read_text(encoding="utf-8"))
         meta, rows = saved["meta"], saved["rows"]
     else:
-        meta, rows = run({o for o in a.ops.split(",") if o}, {t for t in a.types.split(",") if t})
+        ops, types = {o for o in a.ops.split(",") if o}, {t for t in a.types.split(",") if t}
+        if not approved(most_calls(ops, types), a.approve_calls):
+            return 2
+        meta, rows = run(ops, types)
         js.parent.mkdir(parents=True, exist_ok=True)
         js.write_text(json.dumps({"meta": meta, "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
         print("saved", js)
     before = json.loads(Path(a.before).read_text(encoding="utf-8")) if a.before else None
     write_xlsx(meta, rows, a.out, before, a.changes)
     print("saved", a.out)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

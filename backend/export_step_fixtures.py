@@ -6,7 +6,7 @@ draws the list after each solved line with fillBlankSteps.computeStepStates
 (hand-written, per operation), and the tutor is told that same picture as the
 board's "Current state". fillBlankSteps.test.js checks every state against this
 file, node by node and pointer by pointer, so the picture can't drift from what
-the code does (P0, docs/designs/ai-tutor-controller-zh.md: the insertAtTail
+the code does (P0, docs/tutor-agent/background/ai-tutor-controller-zh.md: the insertAtTail
 board showed 69 already in the list right after createNode).
 
 Cases = every harness board of each operation computeStepStates draws (the

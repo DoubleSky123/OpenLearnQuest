@@ -8,8 +8,16 @@ and checks the hard rules from TUTOR_SYSTEM_PROMPT:
   FAIL (exit 1): empty reply / answer leaked verbatim / wrong-type vocabulary
   WARN (exit 0): tool-use expectation not met (tool timing is model discretion)
 
+This is the legacy tutor chat (Competitive mode, the classroom study, and every mode
+while TUTOR_AGENT_MODE is off). For Mira's lessons use teaching_eval.py.
+
 Run from backend/ with the project venv:
-    d:/openLearnquest/venv/Scripts/python.exe ../.claude/skills/tutor-sim/tutor_sim.py [--scenario NAME] [--show-context]
+    ../venv/Scripts/python.exe tutor_sim.py --show-context [--scenario NAME]      (free: prints the context, no model)
+    ../venv/Scripts/python.exe tutor_sim.py [--scenario NAME] [--approve-calls N]
+    ../venv/Scripts/python.exe tutor_sim.py --auto-student N [--persona "..."] [--approve-calls N]
+
+Every call is paid. Without --approve-calls the script prints the most calls the run
+can make (a reply takes 1 to 3) and stops before the first one.
 """
 import argparse
 import sys
@@ -484,6 +492,27 @@ def auto_conversation(turns: int, persona: str, operation: str = "insertAtHead",
     print(f"=== transcript complete: {len(history) // 2} exchanges ===")
 
 
+LOOP_MAX = 3   # tutor_agent.chat: at most three model calls per reply (reason, tool, respond)
+
+
+def most_calls(args) -> int:
+    """The most paid calls this run can make (an SDK retry after a network error aside)."""
+    if args.auto_student > 0:                                   # plus the student's own lines, between turns
+        return LOOP_MAX * args.auto_student + args.auto_student - 1
+    if args.show_context:
+        return 0
+    return LOOP_MAX * (len(SCENARIOS) if args.scenario == "all" else 1)
+
+
+def approved(calls: int, n: int | None) -> bool:
+    """Every call is paid: run only when --approve-calls is exactly the most this run can make."""
+    if calls == 0 or n == calls:
+        return True
+    print(f"Refused: this run can make up to {calls} paid model call(s). "
+          f"Pass --approve-calls {calls} once the calls and their cost are approved.")
+    return False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", default="all", choices=["all", *SCENARIOS])
@@ -497,7 +526,11 @@ def main() -> int:
     parser.add_argument("--qtype", default="ordering", choices=["ordering", "fill_blank", "find_bug"],
                         help="question type for --auto-student")
     parser.add_argument("--errors", type=int, default=1, help="board error_count for --auto-student")
+    parser.add_argument("--approve-calls", type=int, default=None, metavar="N",
+                        help="the most paid calls this run can make, as printed without this flag")
     args = parser.parse_args()
+    if not approved(most_calls(args), args.approve_calls):
+        return 2
 
     if args.auto_student > 0:
         auto_conversation(args.auto_student, args.persona, args.op, args.qtype, args.errors)

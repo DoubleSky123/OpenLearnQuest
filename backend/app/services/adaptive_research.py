@@ -1,5 +1,5 @@
 """
-The starting-point lab as a research pilot: P3 of docs/designs/ai-tutor-controller-zh.md.
+The starting-point lab as a research pilot: P3 of docs/tutor-agent/background/ai-tutor-controller-zh.md.
 
 "Freeze the bank and the policy version, record practice and tests apart; from
 the logs alone, rebuild why the controller acted, what the student was shown,

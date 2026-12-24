@@ -1,4 +1,4 @@
-"""P0 replay (docs/designs/ai-tutor-controller-zh.md, section 13): "replaying
+"""P0 replay (docs/tutor-agent/background/ai-tutor-controller-zh.md, section 13): "replaying
 the first blank produces no invented wrong answer".
 
 What was wrong: every fill-in question's opening state (nothing picked yet)

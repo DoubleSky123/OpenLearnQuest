@@ -7,15 +7,19 @@ generate_question() applies — so genuine failures are visible, and the
 number of retries each question needed is reported.
 
 Run from backend/ with the project venv:
-    d:/openLearnquest/venv/Scripts/python.exe ../.claude/skills/gen-check/gen_check.py [--ops a,b] [--types find_bug,ordering] [--intra 2]
-    d:/openLearnquest/venv/Scripts/python.exe ../.claude/skills/gen-check/gen_check.py --targeted gaps
+    ../venv/Scripts/python.exe ../.claude/skills/gen-check/gen_check.py [--ops a,b] [--types find_bug,ordering] [--intra 2] [--approve-calls N]
+    ../venv/Scripts/python.exe ../.claude/skills/gen-check/gen_check.py --targeted gaps [--approve-calls N]
+
+Every call is paid. Without --approve-calls the script prints the most calls the
+run can make (cells x MAX_RETRIES) and stops before the first one.
 
 --targeted gaps|all|<misconception ids>: generation aimed at a misconception
 (misconceptions.py). Each cell must pass R4 — the item SHOWS the misconception
 when run. "gaps" = the cells authored content cannot target (the ones the pool
 has to be stocked for). Only one-line ("replace") misconceptions are generable.
 
-Exit code 0 = every combo validated within MAX_RETRIES; 1 = at least one FAIL.
+Exit code 0 = every combo validated within MAX_RETRIES; 1 = at least one FAIL;
+2 = bad arguments, or the calls were not approved.
 """
 import argparse
 import sys
@@ -50,6 +54,15 @@ def check_one(operation: str, qtype: str, intra: int, target: str | None = None)
     return {"error": last_error}
 
 
+def approved(calls: int, n: int | None) -> bool:
+    """Every call is paid: run only when --approve-calls is exactly the most this run can make."""
+    if calls == 0 or n == calls:
+        return True
+    print(f"Refused: this run can make up to {calls} paid model call(s). "
+          f"Pass --approve-calls {calls} once the calls and their cost are approved.")
+    return False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ops", default="all", help="comma-separated operations, or 'all'")
@@ -57,12 +70,14 @@ def main() -> int:
     parser.add_argument("--intra", type=int, default=2, choices=[1, 2, 3], help="within-type difficulty")
     parser.add_argument("--targeted", default=None,
                         help="'gaps', 'all' or comma-separated misconception ids (R4 check)")
+    parser.add_argument("--approve-calls", type=int, default=None, metavar="N",
+                        help="the most paid calls this run can make, as printed without this flag")
     args = parser.parse_args()
 
     ops = list(OP_META) if args.ops == "all" else args.ops.split(",")
     types = args.types.split(",")
     if args.targeted:
-        return targeted(ops, types, args.intra, args.targeted)
+        return targeted(ops, types, args.intra, args.targeted, args.approve_calls)
 
     unknown = [o for o in ops if o not in OP_META]
     if unknown:
@@ -75,6 +90,8 @@ def main() -> int:
 
     print(f"gen-check: {len(ops)} op(s) x {types}, intra={args.intra}, "
           f"model calls: {len(ops) * len(types)}..{len(ops) * len(types) * MAX_RETRIES}\n")
+    if not approved(len(ops) * len(types) * MAX_RETRIES, args.approve_calls):
+        return 2
     print(f"{'operation':<18} {'type':<10} result")
     print("-" * 48)
 
@@ -98,7 +115,7 @@ def main() -> int:
     return 1 if failures else 0
 
 
-def targeted(ops: list[str], types: list[str], intra: int, which: str) -> int:
+def targeted(ops: list[str], types: list[str], intra: int, which: str, approve: int | None = None) -> int:
     from app.services import misconceptions as mc
     ids = list(mc.CATALOG) if which in ("gaps", "all") else which.split(",")
     unknown = [m for m in ids if m not in mc.CATALOG]
@@ -110,6 +127,8 @@ def targeted(ops: list[str], types: list[str], intra: int, which: str) -> int:
              and (which != "gaps" or not mc.authored_target_exists(op, t, m))]
     print(f"gen-check --targeted {which}: {len(cells)} cell(s), intra={intra}, "
           f"model calls: {len(cells)}..{len(cells) * MAX_RETRIES}\n")
+    if not approved(len(cells) * MAX_RETRIES, approve):
+        return 2
     print(f"{'operation':<18} {'type':<10} {'misconception':<24} result")
     print("-" * 72)
     failures, first_try = [], 0
