@@ -35,12 +35,25 @@ frontend/dist
 # Vite cache
 .vite/
 
-# Claude Code metadata (project skills ARE committed - CLAUDE.md routing references them)
+# Share project instructions only. Local settings, worktrees and sessions stay private.
 .claude/*
 !.claude/skills/
+!.claude/agents/
+!.claude/rules/
+.claude/agents/*
+.claude/rules/*
+!.claude/agents/*.md
+!.claude/rules/*.md
 
-# Documentation / local-only folders (reports, research notes, auto-memory)
-docs/
+# Documentation / local-only folders (reports, research notes, auto-memory).
+# docs/ stays local except the Tutor Agent specs that CLAUDE.md and the project skills read.
+docs/*
+!docs/tutor-agent/
+docs/tutor-agent/*
+!docs/tutor-agent/TA*.md
+!docs/tutor-agent/engineering/
+docs/tutor-agent/engineering/*
+!docs/tutor-agent/engineering/teaching-reference-en.md
 research/
 memory/
 
