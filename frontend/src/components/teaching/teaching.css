@@ -1,0 +1,151 @@
+.ta-entry,.ta-session {
+  --ta-pine:#116651;
+  --ta-ink:#152f38;
+  --ta-border:#d8e4df;
+  color:var(--ta-ink);
+  font:16px/1.55 "Segoe UI",system-ui,sans-serif;
+}
+.ta-entry { display:flex; align-items:center; flex-direction:column; gap:14px; margin-bottom:30px }
+.ta-entry .mira-teacher { max-width:610px }
+/* a day in the progress view stays on one line (a narrow screen broke it at a hyphen) */
+.ta-review .ta-day { white-space:nowrap }
+/* the lesson page's warm-up (TA6.5 phase D): the lab's diagrams and code inside the game's card */
+.ta-lab { --ta-pine:#116651; --ta-ink:#152f38; --ta-border:#d8e4df }
+.ta-lab button:focus-visible { outline:3px solid #8056ed; outline-offset:3px }
+.ta-lab .ta-caption { font-size:14px; font-weight:620; margin:4px 0 2px }
+.ta-lab .ta-code { margin:12px 0 }
+.ta-lab .ta-review { margin-top:4px; font-size:14px }
+.ta-lab .ta-review h2 { font-size:15px; margin-bottom:4px }
+.ta-lab .ta-review h3 { margin-top:8px; font-size:13px; font-weight:650 }
+.ta-lab .ta-review p { margin:4px 0; color:#465f67 }
+@media (min-width:840px) {
+  .ta-entry .mira-teacher { display:grid; grid-template-columns:140px minmax(0,1fr); gap:24px }
+  .ta-entry .mira-actor { grid-area:1/1; margin:0; transition:transform .3s ease }
+  .ta-entry .mira { width:120px }
+  .ta-entry .mira-tail { transform:rotate(90deg); top:40%; left:-32px }
+  .ta-entry .mira-teacher.is-idle .mira-actor { transform:translateX(calc(50cqw - 50%)) }
+}
+.ta-session { min-height:100vh; background:#f8f8f3; padding-bottom:36px }
+.ta-session.is-embedded { min-height:0; border-radius:14px }
+.ta-wrap { width:min(1176px,93%); margin:auto }
+.ta-session header { background:#fffefa; border-bottom:1px solid var(--ta-border) }
+.ta-session header .ta-bar { padding:12px 0 }
+.ta-bar,.ta-tools,.ta-progress span,.ta-link,.ta-options,.ta-help { display:flex; flex-wrap:wrap; gap:9px; align-items:center }
+.ta-bar { justify-content:space-between }
+.ta-progress { margin:23px 0; font-size:14px; font-weight:630 }
+.ta-link,.ta-tools button { display:inline-flex; align-items:center; gap:7px; padding:9px; min-height:42px; border-radius:11px; color:var(--ta-pine); font-size:14px; font-weight:650 }
+.ta-tools button { color:#47615d }
+.ta-tools .ta-mobile-mira { display:none; padding:0 4px }
+.ta-mobile-mira svg { width:34px; height:auto }
+.ta-mobile-mira :is(.hand,.pointing,.smile,.spark,.curious) { display:none }
+.ta-tools button:hover,.ta-tools [aria-pressed=true],.ta-link:hover { background:#e4f0e8 }
+.ta-layout { display:grid; grid-template-columns:minmax(0,1.76fr) minmax(320px,1fr); align-items:start; gap:22px }
+.ta-layout .mira-teacher { position:sticky; top:14px }
+.ta-session button:focus-visible,.ta-entry button:focus-visible { outline:3px solid #8056ed; outline-offset:3px }
+.ta-session button:disabled,.ta-entry button:disabled { cursor:default }
+.ta-primary:disabled,.ta-options button:disabled,.ta-ordered button:disabled,.ta-link:disabled { opacity:.5 }
+.ta-primary { padding:10px 18px; min-height:46px; border-radius:13px; font-size:15px; color:white; font-weight:660; background:var(--ta-pine) }
+.ta-primary:enabled:hover { background:#0c5443 }
+.ta-paper { min-width:0; padding:28px 32px; border-radius:24px; background:white; border:1px solid var(--ta-border) }
+.ta-paper h1 { margin:10px 0 14px; font-size:clamp(26px,2.4vw,36px); font-weight:750; line-height:1.16; letter-spacing:-.035em }
+.ta-paper p { margin:9px 0 15px; color:#465f67; overflow-wrap:anywhere }
+.ta-paper h3 { margin-top:16px; font-size:15px; font-weight:650 }
+.ta-kind { display:inline-block; padding:4px 9px; color:#116651; background:#e7f5ed; border-radius:8px; font-size:13px; font-weight:700 }
+.ta-exercise { min-width:0; padding:0; border:0 }
+.ta-paper .ta-caption { font-size:14px; font-weight:620; margin:12px 0 6px }
+.ta-operation,.ta-paper .ta-exercise>div.bg-slate-50,.ta-paper>div.bg-slate-50 {
+  border:1px solid #dbe6df; border-radius:17px; padding:14px 16px; margin:8px 0 18px;
+  background:radial-gradient(#c8dbd5 1px,transparent 1.1px) 0 0/16px 16px,#f5faf6;
+}
+.ta-operation p { margin:2px 0; font:600 16px/1.55 Consolas,monospace; color:#245e52 }
+.ta-code,.ta-choice { background:#142e39; color:#f3feff; border-radius:16px; margin:18px 0; padding:14px 0; font:16px/1.85 Consolas,monospace }
+.ta-code>div,.ta-code>button { display:grid; grid-template-columns:32px minmax(0,1fr); width:100%; text-align:left; border-left:4px solid transparent; padding:3px 14px }
+.ta-code button { min-height:44px; align-items:center }
+.ta-code button:hover,.ta-code .ta-highlight,.ta-code button[aria-pressed=true] { background:#254951; border-left-color:#8adaa9 }
+.ta-code button[aria-pressed=true] { background:#56488b }
+.ta-code span { color:#bcd4d8; font-size:14px }
+.ta-code code,.ta-choice,.ta-ordered code { font-family:inherit; white-space:pre-wrap; overflow-wrap:anywhere }
+.ta-choice { padding:16px }
+.ta-options { margin:15px 0 0 }
+.ta-options button,.ta-ordered { max-width:100%; padding:10px 15px; min-height:44px; background:white; border:1.5px solid #cedad6; text-align:left; color:#183f41; border-radius:12px; overflow-wrap:anywhere; font:600 16px/1.4 Consolas,monospace }
+.ta-options button:enabled:hover { background:#f2f9f6 }
+.ta-options button[aria-pressed=true] { border-color:#6e55c9; color:#49389d; box-shadow:0 0 0 1px #6e55c9; background:#f1ecff }
+.ta-options .ta-pill { font:650 14px/1.4 "Segoe UI",system-ui,sans-serif; color:#105f4e; border:none; background:#eef5f0; border-radius:24px }
+.ta-ordered { display:flex; align-items:center; padding:6px 8px; margin:6px 0 }
+.ta-ordered code { flex:1; min-width:0 }
+.ta-ordered button { padding:10px; color:var(--ta-pine) }
+.ta-paper .ta-bar { margin-top:20px; border-top:1px solid #e8ede9; padding-top:17px }
+.ta-help { margin-top:6px }
+.ta-paper .ta-note { margin:16px 0; padding:14px; color:#254f4b; background:#edf6f1; border-radius:12px }
+.ta-summary li { margin:10px 0; padding:15px; border:1px solid var(--ta-border); border-radius:14px }
+.ta-summary span { display:block; color:#47615d }
+.ta-summary b small { font-size:inherit; font-weight:500; color:#47615d }
+.ta-recap { margin:18px 0 6px }
+.ta-recap h2 { font-size:18px; font-weight:700 }
+.ta-recap h2 span { font-weight:500; color:#47615d }
+.ta-recap > p { color:#47615d; margin:2px 0 6px }
+.ta-recap.is-check h2 { color:#8a4b12 }
+.ta-review { margin-top:18px }
+.ta-review h2 { font-size:19px; font-weight:700; margin-bottom:10px }
+.ta-review details { padding:10px 0; border-top:1px solid var(--ta-border) }
+.ta-review summary { color:var(--ta-pine); font-weight:650; cursor:pointer }
+.ta-review ul { list-style:disc; padding-left:22px }
+/* TA5: side questions, earlier picks, why, comparisons, videos, milestones, questions */
+.ta-side { display:inline-block; margin:0 8px 6px 0; padding:4px 9px; color:#56488b; background:#f1ecff; border-radius:8px; font-size:13px; font-weight:700 }
+.ta-why { margin:4px 0 12px; font-size:14px }
+.ta-why summary,.ta-milestone summary { color:var(--ta-pine); font-weight:650; cursor:pointer; min-height:32px; display:inline-flex; align-items:center }
+.ta-paper .ta-why p { margin:4px 0 8px }
+.ta-paper .ta-earlier { font-size:14px; display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.ta-earlier code { padding:2px 8px; border-radius:8px; background:#f4f1ea; font:600 14px/1.5 Consolas,monospace; color:#5b4a2a }
+/* side by side only when both programs fit whole; otherwise one above the other */
+.ta-compare { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr)); gap:16px; margin:12px 0 }
+.ta-compare figure { min-width:0; margin:0; padding:12px; border:1px solid var(--ta-border); border-radius:16px }
+.ta-compare figcaption { font-weight:700; font-size:14px; color:var(--ta-pine) }
+.ta-compare .ta-code { font-size:14px }
+.ta-video { color:var(--ta-pine); font-weight:650; text-decoration:underline }
+.ta-milestone { margin:16px 0; padding:14px 16px; border-radius:14px; border:1px solid #cfe5d8; background:#f3faf5 }
+.ta-milestone.is-needs_check { border-color:#ecd9b0; background:#fdf8ec }
+.ta-milestone strong { display:block; font-size:15px }
+.ta-paper .ta-milestone p { margin:6px 0 }
+.ta-ask { margin-top:10px }
+.ta-ask label { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:650; color:#47615d }
+.ta-ask input { min-height:42px; padding:8px 12px; border:1.5px solid #cedad6; border-radius:12px; font:15px "Segoe UI",system-ui,sans-serif; color:var(--ta-ink); background:white }
+.ta-ask input:focus-visible { outline:3px solid #8056ed; outline-offset:1px }
+.ta-ask .ta-bar { justify-content:flex-start; margin-top:8px }
+.ta-ask .ta-hint { margin:6px 0 0; font-size:12.5px; color:#5c726e }
+@media (min-width:1051px) {
+  .ta-paper :is(div.bg-slate-50):has(> .border-dashed) {
+    display:flex; align-items:center; gap:15px; flex-wrap:wrap;
+  }
+  .ta-paper div.bg-slate-50 > .border-dashed {
+    border:0; border-left:1px dashed #aac8bb; margin:0; padding:0 0 0 18px;
+  }
+  .ta-paper div.bg-slate-50 > .border-dashed > p { margin:0; font-size:12px }
+  .ta-paper div.bg-slate-50 button { border-radius:13px; font-size:17px; min-width:49px }
+  .ta-paper div.bg-slate-50 span.text-slate-700 { color:var(--ta-pine); font-size:13px; font-weight:650 }
+}
+@media (max-width:1050px) {
+  .ta-layout { gap:14px }
+  .ta-paper { padding:20px }
+}
+@media (max-width:839px) {
+  .ta-session header { position:sticky; top:0; z-index:2 }
+  .ta-tools .ta-mobile-mira { display:inline-flex }
+  .ta-layout { display:flex; flex-direction:column }
+  .ta-layout .mira-teacher { position:static; order:-1 }
+  .ta-paper { width:100% }
+  .ta-tools button span { display:none }
+  .ta-progress { margin:12px 0 }
+}
+@media (max-width:555px) {
+  .ta-paper { padding:16px }
+  .ta-code,.ta-options button,.ta-ordered { font-size:14px }
+  .ta-code>div,.ta-code>button { grid-template-columns:20px minmax(0,1fr); padding:3px 8px }
+  .ta-tools,.ta-session header .ta-bar { gap:2px }
+  .ta-link,.ta-tools button { font-size:13px; padding:6px }
+  .ta-progress { font-size:13px }
+}
+@media (max-width:374px) {
+  .ta-session header .ta-bar { justify-content:center }
+  .ta-tools button { padding:4px }
+}

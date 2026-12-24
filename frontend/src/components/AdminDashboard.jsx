@@ -1,6 +1,11 @@
 import { useState, useEffect } from 'react';
 import { adaptiveApi, adminApi, studyApi } from '../services/api';
 import ControllerStudio, { LiveDecisions } from './ControllerStudio';
+import AgentDecisions from './teaching/AgentDecisions';
+import AgentStudio from './teaching/AgentStudio';
+import { adminPreview, adminSandbox, adminTeachingStatus } from '../services/teachingApi';
+
+const SANDBOX = { sandbox: adminSandbox, preview: adminPreview };
 
 // The classroom study at a glance (counts only, no student data). Hidden when
 // STUDY_ENABLED is off. Refresh with the button during class.
@@ -92,7 +97,13 @@ function formatConfidence(c) {
 
 export default function AdminDashboard({ onBack }) {
   const [labOpen, setLabOpen] = useState(false);
+  // The Tutor Agent's switches. Its demo only while it is open; what students did stays
+  // readable with the entry off (never during a study or the lab pilot).
+  const [agent, setAgent] = useState(null);
+  const agentOpen = !!agent?.open;
+  const agentRecords = !!agent?.records && (agentOpen || agent.plans > 0);
   const [preview, setPreview] = useState(false);
+  const [agentDemo, setAgentDemo] = useState(false);
   const [overview, setOverview] = useState(null);
   const [students, setStudents] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -101,6 +112,7 @@ export default function AdminDashboard({ onBack }) {
 
   useEffect(() => {
     adaptiveApi.status().then(r => setLabOpen(r.enabled)).catch(() => {});
+    adminTeachingStatus().then(setAgent).catch(() => {});
     Promise.all([adminApi.getOverview(), adminApi.getStudents()])
       .then(([ov, st]) => { setOverview(ov); setStudents(st); })
       .catch(() => {})
@@ -115,6 +127,7 @@ export default function AdminDashboard({ onBack }) {
   };
 
   if (preview) return <ControllerStudio onBack={() => setPreview(false)} />;
+  if (agentDemo) return <AgentStudio api={SANDBOX} onBack={() => setAgentDemo(false)} />;
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Top bar */}
@@ -125,6 +138,10 @@ export default function AdminDashboard({ onBack }) {
             className="rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-violet-500">
             Controller demo
           </button>}
+          {agentOpen && <button onClick={() => setAgentDemo(true)}
+            className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-500">
+            Tutor Agent demo
+          </button>}
           <button onClick={onBack}
             className="ml-auto border border-slate-600 rounded-lg px-3 py-1.5 text-slate-300 text-sm font-semibold hover:bg-slate-800">
             Logout
@@ -132,10 +149,11 @@ export default function AdminDashboard({ onBack }) {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-8 py-6 flex gap-6">
+      {/* one column under 768 px (a phone): the student list, then the teacher's views */}
+      <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 flex flex-col md:flex-row gap-6">
 
         {/* Left: overview + student list */}
-        <div className="w-80 shrink-0 flex flex-col gap-4">
+        <div className="w-full md:w-80 shrink-0 flex flex-col gap-4">
 
           {/* Overview stats */}
           {overview && (
@@ -207,9 +225,10 @@ export default function AdminDashboard({ onBack }) {
         {/* Right: emotion timeline */}
         <div className="flex-1 min-w-0">
           {labOpen && selected && <LiveDecisions key={selected.id} student={selected}/>}
+          {agentRecords && selected && <AgentDecisions key={selected.id} student={selected} switches={agent}/>}
           {!selected ? (
             <div className="bg-white rounded-xl border border-gray-200 flex items-center justify-center h-64">
-              <p className="text-gray-400">Select a student to view {labOpen ? 'teaching decisions and their emotion timeline' : 'their emotion timeline'}</p>
+              <p className="text-gray-400">Select a student to view {labOpen || agentRecords ? 'teaching decisions and their emotion timeline' : 'their emotion timeline'}</p>
             </div>
           ) : (
             <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">

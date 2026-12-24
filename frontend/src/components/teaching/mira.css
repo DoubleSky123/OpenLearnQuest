@@ -1,0 +1,78 @@
+.mira-teacher {
+  display:flex; flex-direction:column; align-items:center; min-width:0;
+  width:100%; padding:8px 7px 0; color:#152f38; text-align:left;
+  font-family:"Segoe UI",system-ui,sans-serif; container-type:inline-size;
+}
+.mira-bubble {
+  position:relative; width:100%; padding:22px 24px; background:white;
+  border:1.5px solid #bbd7ce; border-radius:32px; overflow-wrap:anywhere;
+  filter:drop-shadow(0 5px 0 #204c3c08); transition:opacity .24s ease;
+}
+.mira-bubble strong { display:block; font-size:21px; letter-spacing:-.025em; line-height:1.2 }
+.mira-bubble p { margin:8px 0 0; font-size:17px; line-height:1.55; color:#253f45 }
+.mira-tail { position:absolute; bottom:-27px; left:34%; width:40px; height:29px; pointer-events:none }
+.mira-teacher.is-idle .mira-bubble {
+  opacity:0; visibility:hidden; pointer-events:none; transition:opacity .32s ease,visibility 0s .32s;
+}
+.mira-actor {
+  display:flex; flex-direction:column; align-items:center; gap:6px; margin-top:26px;
+  color:#386a60; line-height:1.25; background:transparent; border:0; cursor:pointer; border-radius:24px;
+}
+.mira-teacher .mira { display:block; width:min(203px, 88cqw); line-height:0 }
+.mira-teacher .mira svg { display:block; width:100%; height:auto; overflow:visible; filter:drop-shadow(0 4px 0 #1a364414) }
+.mira-name { color:#516670; font-size:14px }
+.mira-name b { font-size:18px; color:#1e403e }
+.mira-name span::before { content:"· " }
+.mira-cue { font-size:13px }
+.mira-actor:hover .mira-cue { text-decoration:underline }
+.mira-teacher button:focus-visible { outline:3px solid #8056ed; outline-offset:3px }
+.mira-bubble:focus { outline:none }
+.mira-bubble:focus-visible { outline:3px solid #8056ed; outline-offset:3px }
+.mira-teacher.is-idle .mira { animation:mira-breathe 4.8s ease-in-out infinite }
+@keyframes mira-breathe { 50% { transform:translateY(-3px) } }
+.mira-teacher .mira .head{transform-origin:145px 165px;animation:mira-look 6.7s ease-in-out infinite}
+.mira-teacher .mira .eyes{transform-origin:148px 117px;animation:mira-blink 4.9s ease-in-out infinite}
+.mira-teacher .mira .hand{transform-origin:219px 226px}
+.mira-teacher .mira .resting, .mira-teacher .mira .pointing, .mira-teacher .mira:not(.wave):not(.happy) .hand{display:none}
+.mira-teacher .mira:not(.wave):not(.happy):not(.explain) .resting, .mira-teacher .mira.explain .pointing{display:inline}
+.mira-teacher .mira.explain svg{transform:scaleX(-1)}
+.mira-teacher .mira.explain .pointing{transform-origin:214px 220px;animation:mira-point .8s ease-out 1}
+@keyframes mira-point{0%{transform:rotate(14deg)}60%{transform:rotate(-4deg)}100%{transform:rotate(0)}}
+.mira-teacher .wave .hand{animation:mira-wave 5s ease-in-out 1}
+.mira-teacher .mira:hover .hand{animation:mira-wave 2.2s ease-in-out infinite}
+.mira-teacher .question .head{animation:mira-tilt 3.5s ease-in-out infinite}
+.mira-teacher .question .brow{transform:translateY(-5px)}
+.mira-teacher .mira .smile, .mira-teacher .mira .spark, .mira-teacher .mira .curious, .mira-teacher .happy .normal, .mira-teacher .happy .eyes, .mira-teacher .question .normal{display:none}
+.mira-teacher .happy .smile, .mira-teacher .happy .spark, .mira-teacher .question .curious{display:inline}
+.mira-teacher .happy .head{animation:mira-nod .65s ease-in-out 2}
+.mira-teacher .happy .hand{animation:mira-wave 1.6s ease-in-out 2}
+.mira-teacher .happy .spark{transform-origin:237px 81px;animation:mira-pop 1.5s ease-out 2}
+@keyframes mira-wave{0%,35%,100%{transform:rotate(0)}8%,24%{transform:rotate(9deg)}16%,31%{transform:rotate(-11deg)}}
+@keyframes mira-look{0%,60%,100%{transform:rotate(-2deg)}38%,85%{transform:rotate(2deg)}}
+@keyframes mira-blink{0%,45%,48%,95%,98%,100%{transform:scaleY(1)}46.5%,96.5%{transform:scaleY(.07)}}
+@keyframes mira-tilt{0%,100%{transform:rotate(4deg)}50%{transform:rotate(8deg)}}
+@keyframes mira-nod{45%{transform:translateY(7px) rotate(3deg)}}
+@keyframes mira-pop{42%{transform:scale(1.21) rotate(8deg)}}
+/* nod: a smile and one nod, the book stays in hand (a step done right; no spark, no wave) */
+.mira-teacher .nod .head{animation:mira-nod .65s ease-in-out 1}
+.mira-teacher .nod .normal, .mira-teacher .nod .eyes{display:none}
+.mira-teacher .nod .smile{display:inline}
+
+/* Keep the speech space when silent so a timed fade never moves the answer buttons. */
+@media (max-width:839px) {
+  .mira-teacher { display:grid; grid-template-columns:clamp(76px,22vw,140px) minmax(0,1fr); gap:18px; padding:2px 0 }
+  .mira-bubble { grid-area:1/2; padding:15px; border-radius:22px }
+  .mira-bubble strong { font-size:18px }
+  .mira-bubble p { font-size:15px }
+  .mira-tail { transform:rotate(90deg); width:29px; height:21px; left:-23px; top:calc(44% - 10px) }
+  .mira-actor { grid-area:1/1; margin:0; transition:transform .3s ease }
+  .mira-teacher .mira { width:100% }
+  .mira-teacher.is-idle .mira-actor { transform:translateX(calc(50cqw - 50%)) }
+  .mira-name,.mira-cue { font-size:12px }
+  .mira-name span { display:block }
+  .mira-name span::before { content:none }
+}
+.mira-still .mira-teacher * { animation:none!important; transition:none!important }
+@media (prefers-reduced-motion:reduce) {
+  .mira-teacher * { animation:none!important; transition:none!important }
+}

@@ -28,6 +28,8 @@ const STUDY_CHECK_SCREENS = new Set(['menu', 'school', 'path']);
 
 // Home is the student's 3D city (three.js loads only here, after login).
 const CityHome = lazy(() => import('./city/CityHome'));
+// A unit's lesson with Mira (the Tutor Agent, TA6.5): loads only when a card opens one.
+const LessonSession = lazy(() => import('./components/teaching/LessonSession'));
 
 // If the city can't load (chunk or GL failure), home falls back to the module menu.
 class CityBoundary extends Component {
@@ -53,6 +55,7 @@ export default function App() {
   const [moduleId,          setModuleId]          = useState('singly');
   const [gameMode,          setGameMode]          = useState('stress-free');
   const [chosenOperation,   setChosenOperation]   = useState(null);
+  const [lessonOperation,   setLessonOperation]   = useState(null);   // the unit card's operation (its lesson)
   const [cityOk,            setCityOk]            = useState(hasWebGL);
   const [mistakesBack,      setMistakesBack]      = useState('path');
   const [labAction,         setLabAction]         = useState(null);   // what the path card asked the lab to do first
@@ -60,8 +63,23 @@ export default function App() {
   // The classroom study (off unless the server enables it): consent or a test
   // comes before playing. undefined = not checked yet, null = nothing to do.
   const [studyStep,         setStudyStep]         = useState(undefined);
+
+  // Another login on this computer starts at home, never inside the last student's
+  // lesson, game, unit or study step (a shared classroom computer: the screen used to
+  // survive a log-out, and the next student opened the previous one's unit). Reset
+  // while rendering, not in an effect: nothing of the old screen is drawn for the new user.
+  const [navUser, setNavUser] = useState(user?.id ?? null);
+  if ((user?.id ?? null) !== navUser) {
+    setNavUser(user?.id ?? null);
+    setScreen('menu');
+    setModuleId('singly');
+    setGameMode('stress-free');
+    setChosenOperation(null);
+    setLessonOperation(null);
+    setLabAction(null);
+    setStudyStep(undefined);
+  }
   const checkStudy = user && !user.is_admin && STUDY_CHECK_SCREENS.has(screen);
-  useEffect(() => { setStudyStep(undefined); }, [user?.id]);   // another login: never show the last one's step
   useEffect(() => {
     if (!checkStudy) return undefined;
     let alive = true;
@@ -177,6 +195,10 @@ export default function App() {
           setChosenOperation(operation);
           setScreen('session');
         }}
+        onLesson={moduleId === 'singly' ? (operation) => {
+          setLessonOperation(operation);
+          setScreen('lesson');
+        } : undefined}
         onBack={() => setScreen('school')}
         onDailyChallenge={moduleId === 'singly' ? () => setScreen('daily-challenge') : undefined}
         onMistakeBook={() => openMistakes('path')}
@@ -189,6 +211,14 @@ export default function App() {
   // The starting-point lab (shown on the path only when the server opens it)
   if (screen === 'lab')
     return <AdaptiveLab initialAction={labAction} onBack={() => setScreen('path')} />;
+
+  // A unit's lesson with Mira (Stress-Free, while the server has the Tutor Agent open)
+  if (screen === 'lesson')
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-gray-50" />}>
+        <LessonSession operation={lessonOperation} xp={user.xp} onBack={() => setScreen('path')} />
+      </Suspense>
+    );
 
   // Teach Quinn — the elective (shown on the path only when the server enables it)
   if (screen === 'teach')

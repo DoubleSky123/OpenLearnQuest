@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { adaptiveApi, gameMasterApi, npcApi } from '../services/api';
+import { teachingStatus } from '../services/teachingApi';
 import HelpModal from './HelpModal';
+
+const LessonEntry = lazy(() => import('./teaching/LessonEntry'));
 
 /**
  * The learning path: five ideas in teaching order (backend services/curriculum.py),
@@ -9,6 +12,13 @@ import HelpModal from './HelpModal';
  *
  * A unit card starts a session on whatever the curriculum says to practise next
  * in that unit (`next_op`); the session then stays inside the unit.
+ *
+ * While the Tutor Agent is open (TA6.5), a Stress-Free card of the singly list opens
+ * the unit's lesson with Mira instead (`onLesson`): the server refuses the old
+ * Stress-Free session then. The card above the units (LessonEntry) opens the same
+ * lesson: the unfinished one, or the unit the course says is next. A card pressed
+ * before the status arrived waits for it (it used to open the old game, which the
+ * server then refused). Competitive is unchanged.
  */
 
 const C = {
@@ -75,11 +85,12 @@ function GroupRow({ group, opsById }) {
   );
 }
 
-function UnitCard({ unit, prevTitle, current, mode, onStart }) {
+function UnitCard({ unit, prevTitle, current, mode, onStart, inLesson = false }) {
   const [open, setOpen] = useState(false);
   const locked = !unit.unlocked;
   const accent = unit.mastered ? C.done : current ? (mode === 'competitive' ? '#7C3AED' : C.now) : C.faint;
-  const label = unit.mastered ? 'Review' : unit.ops.some(o => o.attempts > 0) ? 'Continue' : 'Start';
+  // a lesson left open on this unit says Continue, whatever the unit's progress
+  const label = inLesson ? 'Continue' : unit.mastered ? 'Review' : unit.ops.some(o => o.attempts > 0) ? 'Continue' : 'Start';
   const opsById = Object.fromEntries(unit.ops.map(o => [o.operation, o]));
   const extra = unit.ops.filter(o => !unit.groups.flat().includes(o.operation));
 
@@ -219,13 +230,14 @@ function StartCard({ view, onLab }) {
   );
 }
 
-export default function UnitPath({ moduleId, onStart, onBack, onMistakeBook, onLeaderboard, onDailyChallenge, onTeach, onLab }) {
+export default function UnitPath({ moduleId, onStart, onLesson, onBack, onMistakeBook, onLeaderboard, onDailyChallenge, onTeach, onLab }) {
   const moduleName = moduleId === 'singly' ? 'Singly Linked List' : 'Doubly Linked List';
   const [mode, setMode]       = useState('stress-free');
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [teachOn, setTeachOn] = useState(false);
   const [lab, setLab]         = useState(null);   // the starting-point lab's state, when it is open
+  const [teaching, setTeaching] = useState(null);  // the Tutor Agent's status: open = lessons replace Stress-Free
 
   useEffect(() => {
     gameMasterApi.getMastery(moduleId)
@@ -253,6 +265,26 @@ export default function UnitPath({ moduleId, onStart, onBack, onMistakeBook, onL
     if (!onTeach || moduleId !== 'singly') return;
     npcApi.status().then(r => setTeachOn(!!r.enabled)).catch(() => {});
   }, [onTeach, moduleId]);
+
+  useEffect(() => {
+    if (!onLesson || moduleId !== 'singly') return undefined;
+    const controller = new AbortController();
+    teachingStatus(controller.signal).then(setTeaching).catch(() => {});
+    return () => controller.abort();
+  }, [onLesson, moduleId]);
+  const lessons = !!teaching?.open && !!onLesson && moduleId === 'singly';
+  const lessonUnit = teaching?.active_run?.lesson?.unit ?? null;
+  // a Stress-Free card opens its unit's lesson; Competitive keeps the game's session.
+  // Before the status arrived, a Stress-Free card asks for it first.
+  const startUnit = async (m, op) => {
+    if (m !== 'stress-free' || !onLesson || moduleId !== 'singly') return onStart(m, op);
+    let status = teaching;
+    if (status === null) {
+      status = await teachingStatus().catch(() => null);
+      if (status) setTeaching(status);
+    }
+    return status?.open ? onLesson(op) : onStart(m, op);
+  };
 
   const units = summary?.units ?? [];
   const currentIdx = units.findIndex(u => u.unlocked && !u.mastered);
@@ -290,6 +322,11 @@ export default function UnitPath({ moduleId, onStart, onBack, onMistakeBook, onL
           ))}
         </div>
 
+        {lessons && mode === 'stress-free' && (
+          <Suspense fallback={null}>
+            <LessonEntry teaching={teaching} units={units} currentIdx={currentIdx} onLesson={onLesson} />
+          </Suspense>
+        )}
         {lab && mode === 'stress-free' && <StartCard view={lab} onLab={openLab} />}
 
         {loading ? (
@@ -304,7 +341,8 @@ export default function UnitPath({ moduleId, onStart, onBack, onMistakeBook, onL
               prevTitle={i > 0 ? units[i - 1].title : ''}
               current={i === currentIdx}
               mode={mode}
-              onStart={onStart}
+              onStart={startUnit}
+              inLesson={lessons && mode === 'stress-free' && lessonUnit === u.id}
             />
           ))
         )}

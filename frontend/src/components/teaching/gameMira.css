@@ -1,0 +1,92 @@
+/* Mira in the regular game (GameMira): the same teacher as the Tutor Agent's page,
+   sized for the game's right column. Everything is scoped to .is-game, so the
+   Tutor Agent's page (mira.css, teaching.css) is unchanged. */
+.mira-teacher.is-game {
+  --gm-pine:#116651;
+  padding:2px 2px 0;
+}
+.mira-teacher.is-game .mira-bubble { padding:14px 16px 15px; border-radius:22px }
+.mira-teacher.is-game .mira-bubble strong { font-size:16px; letter-spacing:-.01em }
+.mira-teacher.is-game .mira-bubble p { margin-top:5px; font-size:14.5px; line-height:1.5; white-space:pre-line }
+/* a long reply scrolls inside the bubble instead of pushing Mira off the screen */
+.mira-teacher.is-game .mira-bubble > [role=status] { max-height:min(38vh,360px); overflow-y:auto; overscroll-behavior:contain }
+.mira-teacher.is-game .mira-bubble code {
+  font:600 13px/1.4 Consolas,monospace; background:#f1f6f3; border-radius:5px; padding:1px 4px; white-space:pre-wrap;
+}
+.mira-teacher.is-game .mira-actor { margin-top:22px; gap:3px }
+.mira-teacher.is-game .mira { width:min(150px, 62cqw) }
+.mira-teacher.is-game .mira-name { font-size:12px }
+.mira-teacher.is-game .mira-name b { font-size:15px }
+.mira-teacher.is-game .mira-cue { font-size:12px }
+@media (max-height:820px) and (min-width:840px) {
+  .mira-teacher.is-game .mira { width:min(118px, 52cqw) }
+}
+
+/* the student's question, above Mira's answer */
+.gm-asked { display:block; margin:0 0 8px; padding:6px 10px; border-radius:12px; background:#f3f6fb; color:#41506b; font-size:13px; line-height:1.4 }
+.gm-asked b { font-weight:650; color:#27344c }
+.gm-thinking { display:flex; align-items:center; gap:8px; margin-top:8px; color:#47706a; font-size:13px }
+.gm-dots { display:inline-flex; gap:4px }
+.gm-dots i { width:6px; height:6px; border-radius:50%; background:#5aa894; animation:gm-dot 1.1s ease-in-out infinite }
+.gm-dots i:nth-child(2) { animation-delay:.15s }
+.gm-dots i:nth-child(3) { animation-delay:.3s }
+@keyframes gm-dot { 0%,60%,100% { transform:translateY(0); opacity:.55 } 30% { transform:translateY(-4px); opacity:1 } }
+
+.gm-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px }
+.gm-pill {
+  display:inline-flex; align-items:center; min-height:36px; padding:6px 13px; border-radius:999px;
+  font:650 13px/1.3 "Segoe UI",system-ui,sans-serif; color:#105f4e; background:#eef5f0; border:none; cursor:pointer;
+}
+.gm-pill:hover { background:#e1efe7 }
+.gm-pill.is-primary { color:white; background:var(--gm-pine) }
+.gm-pill.is-primary:hover { background:#0d5444 }
+.gm-pill:disabled { opacity:.5; cursor:default }
+
+/* room below Mira for her focus ring: the sticky column scrolls, and would clip it */
+.gm-wrap { padding-bottom:10px }
+.gm-ask { margin-top:11px }
+.gm-ask-row { display:flex; gap:6px; align-items:flex-end }
+.gm-ask textarea {
+  flex:1; min-width:0; min-height:38px; padding:8px 13px; border-radius:19px; border:1.5px solid #bbd7ce;
+  background:#f8fbf9; color:#152f38; font:14px/1.35 "Segoe UI",system-ui,sans-serif; resize:none;
+}
+.gm-ask textarea::placeholder { color:#7d918d }
+.gm-ask textarea:focus { outline:none; border-color:#2f7a6c; box-shadow:0 0 0 3px #2f7a6c2e; background:white }
+.gm-send {
+  flex:none; width:38px; height:38px; border-radius:50%; border:none; color:white; background:var(--gm-pine);
+  font:700 17px/1 "Segoe UI",system-ui,sans-serif; cursor:pointer;
+}
+.gm-send:disabled { opacity:.4; cursor:default }
+.gm-close {
+  flex:none; width:30px; height:30px; border-radius:50%; border:none; background:transparent; color:#5d726e;
+  font:400 20px/1 "Segoe UI",system-ui,sans-serif; cursor:pointer;
+}
+.gm-close:hover { background:#eef5f0 }
+.gm-ask-note { margin:5px 4px 0; font-size:11.5px; color:#6b7f7b }
+.mira-teacher.is-game button:focus-visible,
+.gm-ask textarea:focus-visible { outline:3px solid #8056ed; outline-offset:2px }
+
+/* the top bar's small Mira: under 840px, where Mira is above the board and scrolls away */
+.gm-topbar-mira {
+  position:relative; display:none; width:40px; height:40px; padding:2px; border-radius:50%;
+  border:1.5px solid #cfe2db; background:#f6fbf8; cursor:pointer; line-height:0;
+}
+.gm-topbar-mira svg { width:100%; height:auto }
+.gm-topbar-mira :is(.hand,.pointing,.smile,.spark,.curious) { display:none }
+.gm-topbar-mira .gm-unread {
+  position:absolute; top:-2px; right:-2px; width:11px; height:11px; border-radius:50%;
+  background:#e2554a; border:2px solid white;
+}
+.gm-topbar-mira:focus-visible { outline:3px solid #8056ed; outline-offset:2px }
+
+@media (max-width:839px) {
+  .gm-topbar-mira { display:inline-block }
+  .mira-teacher.is-game { grid-template-columns:clamp(64px,20vw,104px) minmax(0,1fr); gap:14px }
+  .mira-teacher.is-game .mira { width:100% }
+  .mira-teacher.is-game .mira-bubble { padding:12px 13px }
+  .mira-teacher.is-game .mira-bubble > [role=status] { max-height:46vh }
+  .gm-ask textarea { font-size:16px }   /* under 16px, phones zoom the page when the box gets the focus */
+}
+@media (prefers-reduced-motion:reduce) {
+  .gm-dots i { animation:none }
+}
