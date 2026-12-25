@@ -3,6 +3,7 @@ included, and nobody else's. Runs on the throwaway SQLite database only."""
 import uuid
 from datetime import datetime
 
+import pytest
 from sqlalchemy import func, select
 
 import clear_user_data
@@ -10,6 +11,27 @@ from app.models import GameSession, Mistake, QuestionAttempt, User
 from app.models.teaching import (LearnerProfile, LearningEpisode, LearningEvidence, MasteryAssessment,
                                  TeachingAssignment, TeachingDecision, TeachingEvent, TeachingInstance,
                                  TeachingRequest, TeachingRun)
+
+
+@pytest.mark.parametrize("argv", [
+    [], ["--apply"], ["--email", "  ", "--apply"], ["--email", "tester@example.com", "--app"],
+])
+def test_cli_rejects_invalid_arguments_before_opening_db(monkeypatch, argv):
+    monkeypatch.setattr(clear_user_data, "SessionLocal", lambda: pytest.fail("unexpected DB access"))
+    with pytest.raises(SystemExit) as exc:
+        clear_user_data.main(argv)
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("apply", [False, True])
+def test_cli_previews_unless_explicitly_applied(db, monkeypatch, apply):
+    db.add_all([User(email="other@example.com", username="other", password_hash="x", xp=40),
+                User(email="tester@example.com", username="tester", password_hash="x", xp=300)])
+    db.commit()
+    monkeypatch.setattr(clear_user_data, "SessionLocal", lambda: db)
+    argv = ["--email", "tester@example.com"]
+    clear_user_data.main(argv + (["--apply"] if apply else []))
+    assert dict(db.query(User.username, User.xp).all()) == {"other": 40, "tester": 0 if apply else 300}
 
 
 def _seed(db, user):

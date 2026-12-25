@@ -3,7 +3,7 @@
 `clear(db, uid)` is what the script runs; tests/test_clear_user_data.py runs it on
 a throwaway database. Never point this at a real student's account.
 """
-import sys
+import argparse
 
 from app.database import SessionLocal
 from app.models.user import User
@@ -19,8 +19,6 @@ from app.models.npc import NpcCase, NpcEvent
 from app.models.teaching import (LearnerProfile, LearningEpisode, LearningEvidence, MasteryAssessment,
                                  TeachingAssignment, TeachingDecision, TeachingEvent, TeachingInstance,
                                  TeachingRequest, TeachingRun)
-
-EMAIL = "shi.kun@northeastern.edu"
 
 
 def counts(db, uid: str) -> dict[str, int]:
@@ -89,18 +87,24 @@ def clear(db, uid: str) -> None:
     db.commit()
 
 
-def main() -> None:
-    dry_run = "--apply" not in sys.argv
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--email", required=True, help="Exact email of the test account")
+    parser.add_argument("--apply", action="store_true", help="Delete the listed data and reset XP")
+    args = parser.parse_args(argv)
+    email = args.email.strip()
+    if not email:
+        parser.error("--email cannot be empty")
+
     db = SessionLocal()
     try:
-        user = db.query(User).filter(User.email == EMAIL).first()
+        user = db.query(User).filter(User.email == email).one_or_none()
         if not user:
-            print(f"User '{EMAIL}' not found.")
-            sys.exit(1)
+            raise SystemExit("No user found for the supplied email.")
         print(f"User: id={user.id}, username={user.username}, xp={user.xp}")
         for name, n in counts(db, user.id).items():
             print(f"  {name + ':':20} {n}")
-        if dry_run:
+        if not args.apply:
             print("\nDry run — pass --apply to actually delete.")
             return
         clear(db, user.id)

@@ -284,7 +284,7 @@ Students **choose when to advance**. `type_unlocked` is the ceiling (what has be
 - **ZPD difficulty controller** (`_intra_from_history`, pure; `compute_intra_difficulty` is the DB wrapper): targets a ~25–30% error rate via **EMA + hysteresis** — dead zone 0.22–0.40, two consecutive confirmations, one level per move. This replaced a windowed-rate version that oscillated. Emotion only scales the control *gain* (frustrated eases sooner, bored ramps sooner, confused is neutral); the naïve "bored → harder / frustrated → easier" mapping is unsound. Output `intra_difficulty` ∈ {1,2,3} drives `select_spec` params and `INTRA_KNOBS` (node count, distractor count and similarity, number of blanks, bug subtlety).
 - **Scaffold orchestrator** (`useScaffold.js`): `scaffold_level = emotion baseline + per-error climb − mastery fading cap`. On a question: error-highlight always, the animation auto-opens on the 1st mistake, the proactive tutor push comes on the 2nd (level ≥ 2), and at level 4 with ≥ 3 board mistakes a final hint offers the current step's answer (built from the question data, never the model, and shown only when the student asks). **Confused raises scaffolding but keeps difficulty; frustrated lowers difficulty** (D'Mello affect dynamics). The client-computed level is **clamped server-side** (`game_master.clamp_scaffold`) — never trust client telemetry.
 
-Emotion is inferred **every question** (instant behavioural rules) and from tutor chat (LLM), each with a confidence that weights its influence. Per-question telemetry (`intra_difficulty` / `scaffold_level` / `emotion` / `variant`) is written to `question_attempts`, and interventions in `emotion_logs` get the question result written back onto them (`outcome`) to close the loop. `analytics/difficulty_eval.py` is the offline evaluator: intervention-success rate, emotion-transition matrix, difficulty-oscillation rate.
+The legacy tutor infers emotion **every question** (instant behavioural rules) and from tutor chat (LLM), each with a confidence that weights its influence. Per-question telemetry (`intra_difficulty` / `scaffold_level` / `emotion` / `variant`) is written to `question_attempts`, and interventions in `emotion_logs` get the question result written back onto them (`outcome`) to close the loop. Mira lessons use behavioural signals from their own attempts to adjust difficulty and skip the legacy intervention log.
 
 **Why deterministic here**: progression and control loops must be explainable, predictable, and stable. An LLM would add variance and latency to a well-defined rule. **Why LLM for tutoring**: natural-language guidance has to understand a specific mistake and adapt tone — exactly where LLMs beat rules.
 
@@ -402,9 +402,12 @@ d:/openLearnquest/venv/Scripts/python.exe refill_pool.py --ops all
 d:/openLearnquest/venv/Scripts/python.exe refill_pool.py --ops reverseList --purge   # after a TEMPLATES edit
 ```
 
-### Reset user data
+### Reset a test account
+
+From the repository root, supply the test account's email and review the preview. Add `--apply` only to clear that account's test data and reset its XP.
+
 ```bash
-d:/openLearnquest/venv/Scripts/python.exe backend/clear_user_data.py --apply
+venv/Scripts/python.exe backend/clear_user_data.py --email tester@example.com
 ```
 
 ---
@@ -472,7 +475,6 @@ backend/
       concept_graph.py         # concept dependency graph per operation
       emotion_agent.py         # behavioral signal → emotion label
     analytics/
-      difficulty_eval.py       # offline eval: transition matrix, intervention success, oscillation
       misconception_eval.py    # offline eval: recurrence by arm, resolution, shadow plans
     data/teaching/             # skill catalog, step mappings, rubric (drafts until a teacher reviews them)
     models/ schemas/ alembic/
@@ -546,7 +548,7 @@ Start with [CLAUDE.md](CLAUDE.md). [Project agents](.claude/agents/) handle scop
 | Start local services | [`/dev`](.claude/skills/dev/SKILL.md) |
 | Check generated questions | [`/gen-check`](.claude/skills/gen-check/SKILL.md), paid for real generation |
 
-For older features, run the relevant tests from `backend/`, such as `tests/test_tutor_harness.py`, `tests/test_tutor_context.py` or `tests/test_npc.py`. `python tutor_sim.py --show-context` prints what the legacy tutor would read, for free. Its full run and `opener_matrix.py` call the paid model and stop without `--approve-calls`. The Quinn simulation `npc_sim.py` was removed. Its last version is in commit 9174e08 under `.claude/skills/tutor-sim/`. The original difficulty metrics remain available through `python -m app.analytics.difficulty_eval` with authorized local data.
+For older features, run the relevant tests from `backend/`, such as `tests/test_tutor_harness.py`, `tests/test_tutor_context.py` or `tests/test_npc.py`. `python tutor_sim.py --show-context` prints what the legacy tutor would read, for free. Its full run and `opener_matrix.py` call the paid model and stop without `--approve-calls`. The Quinn simulation `npc_sim.py` was removed. Its last version is in commit 9174e08 under `.claude/skills/tutor-sim/`.
 
 ---
 
