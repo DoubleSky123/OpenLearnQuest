@@ -444,9 +444,7 @@ def auto_conversation(turns: int, persona: str, operation: str = "insertAtHead",
                       qtype: str = "ordering", errors: int = 1) -> None:
     """Watch a full conversation unfold: Haiku plays the student for N turns.
     Costs ~2 calls per turn (student + tutor). Prints the transcript; no checks."""
-    from anthropic import Anthropic
-    from app.config import settings
-    client = Anthropic(api_key=settings.anthropic_api_key)
+    client = anthropic_client.get_client("interactive")
 
     base = _conversation_config(operation, qtype, errors)
     history: list[dict] = []
@@ -496,7 +494,7 @@ LOOP_MAX = 3   # tutor_agent.chat: at most three model calls per reply (reason, 
 
 
 def most_calls(args) -> int:
-    """The most paid calls this run can make (an SDK retry after a network error aside)."""
+    """The most paid calls this run can make."""
     if args.auto_student > 0:                                   # plus the student's own lines, between turns
         return LOOP_MAX * args.auto_student + args.auto_student - 1
     if args.show_context:

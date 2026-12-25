@@ -1,14 +1,19 @@
 """The scripts that call the paid model stop before the first call unless exactly the
-most calls they can make were approved (--approve-calls). teaching_eval.py has its own
-test (test_teaching_eval.py). No model is called here: a call raises `Called`."""
+most calls they can make were approved (--approve-calls), and an approved run never sends
+more requests than that, retries included. teaching_eval.py has its own test
+(test_teaching_eval.py). No model is called here: a call raises `Called`, or goes to a
+fake network."""
 import importlib.util
 import pathlib
+import re
 import sys
 
+import anthropic
+import httpx
 import pytest
 
 from app.models import QuestionPool
-from app.services import claude_service, question_pool
+from app.services import anthropic_client, claude_service, question_pool
 from app.services.static_questions import TEMPLATES
 
 BACKEND = pathlib.Path(__file__).resolve().parents[1]
@@ -28,6 +33,11 @@ def _load(path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture(autouse=True)
+def _no_limit_left_behind(monkeypatch):
+    monkeypatch.setattr(anthropic_client, "_left", None)         # an approval is for one process: one test here
 
 
 @pytest.fixture()
@@ -119,3 +129,95 @@ def test_refill_pool_counts_the_calls_of_a_targeted_run(refill, capsys):
 def test_refill_pool_runs_its_free_modes_without_approval(refill):
     go, calls = refill
     assert go("--tag-existing") == 0 and go("--rehash") == 0 and not calls
+
+
+# ── the misconception check ───────────────────────────────────────────────────
+
+@pytest.fixture()
+def check(run, monkeypatch, tmp_path):
+    """misconception_llm_check.py writing into a throwaway folder: (run it, the module, the
+    calls a run makes)."""
+    ck = _load(BACKEND / "misconception_llm_check.py")
+    monkeypatch.setattr(ck, "OUT", tmp_path / "out")
+    n = len(ck.sample(ck.eligible()))
+    return (lambda *args: run(ck, *args)), ck, n + min(n, ck.N_REPEAT)
+
+
+def test_misconception_llm_check_waits_for_approval(check, monkeypatch, capsys):
+    go, ck, most = check
+    asked = []
+
+    def answer(text, allowed):
+        asked.append(text)
+        return {"pick": allowed[0], "reason": "", "in": 1, "out": 1, "ms": 1}
+    monkeypatch.setattr(ck, "ask", answer)
+    assert go("--dry-run") == 0                                  # free: the counts and one prompt
+    assert go() == 2
+    assert f"--approve-calls {most} " in capsys.readouterr().out
+    assert go("--approve-calls", str(most - 1)) == 2
+    assert not asked and not ck.OUT.exists()
+    assert go("--approve-calls", str(most)) == 0
+    assert len(asked) == most and (ck.OUT / "report.md").exists()
+
+
+# ── the number approved is the most requests sent ─────────────────────────────
+
+@pytest.fixture()
+def busy(monkeypatch):
+    """The real clients on a fake network that always answers "overloaded": the requests sent."""
+    sent = []
+
+    def answer(request):
+        sent.append(request.url.path)
+        return httpx.Response(529, headers={"retry-after-ms": "1"},
+                              json={"type": "error", "error": {"type": "overloaded_error", "message": "busy"}})
+    http = httpx.Client(transport=httpx.MockTransport(answer))
+    for purpose in anthropic_client.PROFILES:
+        client = anthropic_client.get_client(purpose)
+        monkeypatch.setattr(client, "_client", http)
+        monkeypatch.setattr(client, "api_key", "not-a-key")      # never the .env's, and none is needed
+    return sent
+
+
+def _ask(purpose="generation", **options):
+    return anthropic_client.get_client(purpose).with_options(**options).messages.create(
+        **anthropic_client.options(purpose), max_tokens=10, messages=[{"role": "user", "content": "hi"}])
+
+
+def test_an_sdk_retry_is_one_of_the_approved_requests(busy):
+    with pytest.raises(anthropic.APIStatusError):
+        _ask()
+    assert len(busy) == 3                                        # the app: one call, and the SDK's two retries
+    busy.clear()
+    assert anthropic_client.approved(4, 4)
+    with pytest.raises(anthropic.APIStatusError):
+        _ask()
+    with pytest.raises(anthropic_client.CallLimitReached):       # one request left: no retry after it
+        _ask(timeout=5)
+    with pytest.raises(anthropic_client.CallLimitReached):
+        _ask("interactive")                                      # any client: one count for the process
+    assert len(busy) == 4
+
+
+def test_a_run_that_counts_no_calls_can_make_none(busy):
+    assert anthropic_client.approved(0, None)
+    with pytest.raises(anthropic_client.CallLimitReached):
+        _ask()
+    assert busy == []
+
+
+def test_the_misconception_check_stops_at_the_approved_number_on_a_bad_network(check, busy):
+    go, ck, most = check
+    assert go("--approve-calls", str(most)) == 0
+    assert len(busy) == most                                     # not three times as many
+    report = (ck.OUT / "report.md").read_text(encoding="utf-8")
+    assert f"no answer, left out of the rates: {most}" in report
+    assert "execution tags: **0/0**" in report                   # a call that failed is not a disagreement
+    assert "- model: **ERROR**" not in report
+
+
+def test_no_script_builds_a_client_of_its_own():
+    """A client built elsewhere is not counted (tutor_sim.py --auto-student had one)."""
+    for path in [*BACKEND.glob("*.py"), *(BACKEND / "app").rglob("*.py"), GEN_CHECK]:
+        if path.name != "anthropic_client.py":
+            assert not re.search(r"\bAnthropic\(", path.read_text(encoding="utf-8")), path

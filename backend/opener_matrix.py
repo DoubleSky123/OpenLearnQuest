@@ -616,7 +616,7 @@ def write_xlsx(meta, rows, out, before=None, changes=""):
 
 
 def most_calls(ops_filter, types_filter) -> int:
-    """The most paid calls run() can make (a turn retried after a network error aside)."""
+    """The most paid calls run() can make."""
     from app.services import curriculum
     ops = [op for unit in curriculum.UNITS for op in unit.ops if not ops_filter or op in ops_filter]
     types = [t for t in TYPES if not types_filter or t in types_filter]

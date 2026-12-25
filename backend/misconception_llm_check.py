@@ -16,7 +16,11 @@ note) plus "none". Its pick is compared with the execution tags.
 
     cd backend
     d:/openLearnquest/venv/Scripts/python.exe misconception_llm_check.py --dry-run   # free: counts + one prompt
-    d:/openLearnquest/venv/Scripts/python.exe misconception_llm_check.py             # ~130 Haiku calls
+    d:/openLearnquest/venv/Scripts/python.exe misconception_llm_check.py --approve-calls N   # paid
+
+Paid: one Haiku call per question asked, about 130. Without --approve-calls it prints
+that number and stops before the first one. A retry counts too, so on a bad network the
+last questions may stay without an answer: the report leaves those out of its rates.
 
 Writes docs/diagnosis-check-<date>/results.json and report.md (docs/ is local).
 """
@@ -166,6 +170,8 @@ def pct(a: int, b: int) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="counts and one prompt, no model calls")
+    ap.add_argument("--approve-calls", type=int, default=None, metavar="N",
+                    help="the most paid calls this run can make, as printed without this flag")
     args = ap.parse_args()
 
     pool = eligible()
@@ -179,6 +185,8 @@ def main() -> int:
     if args.dry_run:
         print("\n--- example prompt ---\n" + prompt_for(items[0])[0])
         return 0
+    if not anthropic_client.approved(len(items) + len(repeat), args.approve_calls):
+        return 2
 
     jobs = [(i, w) for i, w in enumerate(items)] + [(i, w) for i, w in enumerate(repeat)]
     with ThreadPoolExecutor(max_workers=4) as ex:
@@ -193,15 +201,18 @@ def main() -> int:
             "exec_tags": sorted(w.tags), "run": run_consequence(w),
             "llm": a["pick"], "llm_reason": a["reason"],
             "llm_repeat": second[i]["pick"] if i < len(second) else None,
-            "agree": (a["pick"] in w.tags) if w.tags else (a["pick"] == "none"),
+            "agree": (None if a["pick"] == "ERROR" else        # a failed call is no answer, right or wrong
+                      (a["pick"] in w.tags) if w.tags else (a["pick"] == "none")),
         })
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "results.json").write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    tagged = [r for r in rows if r["exec_tags"]]
-    untagged = [r for r in rows if not r["exec_tags"]]
-    errs = [r for r in rows if r["llm"] == "ERROR" or str(r["llm"]).startswith("INVALID")]
-    rep = [r for r in rows if r["llm_repeat"] is not None]
+    answered = [r for r in rows if r["llm"] != "ERROR"]
+    tagged = [r for r in answered if r["exec_tags"]]
+    untagged = [r for r in answered if not r["exec_tags"]]
+    failed = sum(a["pick"] == "ERROR" for a in answers)
+    invalid = sum(str(a["pick"]).startswith("INVALID") for a in answers)
+    rep = [r for r in answered if r["llm_repeat"] not in (None, "ERROR")]
     lines = [f"# LLM guess vs. execution tags ({date.today().isoformat()})", "",
              f"Model: {anthropic_client.MODEL}, effort {anthropic_client.EFFORT['generation']}. "
              f"Seed {SEED}. Script: `backend/misconception_llm_check.py`.", "",
@@ -212,9 +223,9 @@ def main() -> int:
         lines.append(f"  - {qt}: {pct(sum(r['agree'] for r in t), len(t))}")
     lines += [f"- Tagged options where the model said `none`: {pct(sum(r['llm'] == 'none' for r in tagged), len(tagged))}",
               f"- Untagged options (behaviour matches no catalog misconception), the model still named one: "
-              f"**{pct(sum(r['llm'] not in ('none', 'ERROR') and not str(r['llm']).startswith('INVALID') for r in untagged), len(untagged))}**",
+              f"**{pct(sum(r['llm'] != 'none' and not str(r['llm']).startswith('INVALID') for r in untagged), len(untagged))}**",
               f"- Same answer when asked twice: {pct(sum(r['llm'] == r['llm_repeat'] for r in rep), len(rep))}",
-              f"- Errors / invalid replies: {len(errs)}",
+              f"- Calls with no answer, left out of the rates: {failed}; invalid replies: {invalid}",
               f"- Tokens: input {sum(a['in'] for a in answers)}, output {sum(a['out'] for a in answers)}; "
               f"calls {len(answers)}", ""]
     conf = Counter((r["exec_tags"][0], r["llm"]) for r in tagged if not r["agree"])
@@ -222,7 +233,7 @@ def main() -> int:
         lines += ["## Most common disagreements (execution tag → model's pick)", ""]
         lines += [f"- {a} → {b}: {n}" for (a, b), n in conf.most_common(10)] + [""]
     lines += ["## Every disagreement (for human review: who is right?)", ""]
-    for r in rows:
+    for r in answered:
         if r["agree"]:
             continue
         lines += [f"### {r['operation']} · {r['qtype']} · {r['where']}",

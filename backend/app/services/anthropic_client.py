@@ -3,7 +3,9 @@ The one place Anthropic clients are built, so every caller gets a timeout.
 
 The SDK default is a 10-minute timeout: in a class of 30, one hung call holds a
 worker thread while a student watches a spinner. Retries stay the SDK's own
-(exponential backoff on 408/409/429/5xx and connection errors).
+(exponential backoff on 408/409/429/5xx, timeouts and connection errors), so one call
+can be up to 1 + max_retries requests. A script that asks for approval first
+(`approved`) is held to the number approved, retries included.
 
 Profiles by who is waiting:
   interactive  a student is watching (tutor chat, chat emotion inference)
@@ -15,6 +17,7 @@ Profiles by who is waiting:
                one call per trigger, no SDK retry, 8 s in all; past that Group A's line
 """
 from functools import lru_cache
+from threading import Lock
 
 from anthropic import Anthropic
 
@@ -72,14 +75,40 @@ PRICES: dict[str, dict] = {
 }
 
 
+class CallLimitReached(RuntimeError):
+    """An approved script has sent every request it was approved for."""
+
+
+_left: int | None = None      # requests an approved script may still send; None: no limit (the app)
+_lock = Lock()
+
+
 def approved(calls: int, n: int | None) -> bool:
     """The gate of the scripts that call the paid model: run only when --approve-calls (n)
-    is exactly the most calls this run can make. Prints that number otherwise."""
-    if calls == 0 or n == calls:
-        return True
-    print(f"Refused: this run can make up to {calls} paid model call(s). "
-          f"Pass --approve-calls {calls} once the calls and their cost are approved.")
-    return False
+    is exactly the most calls this run can make. Prints that number otherwise. From then
+    on the process sends at most that many requests: a retry (the SDK's own, or the old
+    tutor route's second try) is one of them, and the next one raises CallLimitReached."""
+    global _left
+    if calls and n != calls:
+        print(f"Refused: this run can make up to {calls} paid model call(s). "
+              f"Pass --approve-calls {calls} once the calls and their cost are approved.")
+        return False
+    _left = calls
+    return True
+
+
+class _Client(Anthropic):
+    """The SDK's client. Every request passes here on its way out, each retry again, so
+    this is where an approved script's requests are counted."""
+
+    def _prepare_request(self, request) -> None:
+        global _left
+        with _lock:
+            if _left is not None:
+                if _left < 1:
+                    raise CallLimitReached("Every approved model call has been used (a retry counts as one).")
+                _left -= 1
+        super()._prepare_request(request)
 
 
 class RefusedError(RuntimeError):
@@ -103,4 +132,4 @@ def options(purpose: str) -> dict:
 @lru_cache(maxsize=None)
 def get_client(purpose: str = "interactive") -> Anthropic:
     timeout, max_retries = PROFILES[purpose]
-    return Anthropic(api_key=settings.anthropic_api_key, timeout=timeout, max_retries=max_retries)
+    return _Client(api_key=settings.anthropic_api_key, timeout=timeout, max_retries=max_retries)

@@ -811,8 +811,7 @@ def main() -> int:
     if args.planner == "model":
         n = count_calls(scenarios)
         print(f"--planner model makes {n} model call(s) ({anthropic_client.MODEL}, lesson profile).")
-        if args.approve_calls != n:
-            print(f"Refused: pass --approve-calls {n} once the calls and their cost are approved.")
+        if not anthropic_client.approved(n, args.approve_calls):
             return 2
         client = anthropic_client.get_client("lesson")
     res = run(args.out, args.planner, args.seed, scenarios, client)
