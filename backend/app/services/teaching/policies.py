@@ -27,10 +27,11 @@ from ..adaptive_lessons import TASKS as LAB_TASKS
 from . import tasks
 from .candidates import EPISODE_ITEM, SESSION_LEN, ItemSituation, Snapshot, card_id
 
-POLICY_VERSION = "ta6.5-2026-12-23.6"   # bump when what a policy chooses, a teacher line or a help changes
+POLICY_VERSION = "ta6.5-2026-12-24.7"   # bump when what a policy chooses, a teacher line or a help changes
                                         # .4: Group B teaches on lesson questions (contract v2, phase C)
                                         # .5: the first lesson's warm-up, the returning learner's line (phase D)
                                         # .6: the warm-up's last screen says how it ended (done / stopped / skipped)
+                                        # .7: the warm-up picks up only its own answers (placement.VERSION place2)
 
 SCRIPT = ("lab:tail", "op:insertAtTail:fill_blank", "op:insertAtHead:find_bug",
           "op:insertAtTail:ordering", "lab:unlink")

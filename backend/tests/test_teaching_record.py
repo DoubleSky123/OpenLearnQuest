@@ -20,7 +20,7 @@ from sqlalchemy import func, select
 
 from app.config import settings
 from app.models.teaching import TeachingDecision, TeachingEvent
-from app.services.teaching import cost, decisions, planner, teacher
+from app.services.teaching import cost, decisions, placement, planner, teacher
 
 from test_teaching_admin import _admin, _detail
 from test_teaching_events import agent  # noqa: F401  (a fixture)
@@ -272,14 +272,17 @@ def test_a_typed_question_is_their_next_move_and_a_line_seen_before_is_said_apar
 
 def test_a_warm_up_answer_and_not_sure_read_as_what_they_are():
     """Left from phase D: the teacher's words called every warm-up answer, "Not sure"
-    included, a prediction."""
+    included, a prediction. The same diagram question in ordinary practice is not the warm-up."""
     def ev(kind, **p):
         return SimpleNamespace(kind=kind, payload=p, instance_id="ti_x")
     titles = {"ti_x": "Pause after creation"}
-    assert teacher.fact_words(ev("probe_answered", outcome="unsure", choice="unsure", purpose="diagnose"),
+    warm_up = {"purpose": "diagnose", "placement": placement.VERSION}
+    assert teacher.fact_words(ev("probe_answered", outcome="unsure", choice="unsure", **warm_up),
                               titles) == "Pause after creation: said they were not sure"
-    assert teacher.fact_words(ev("probe_answered", outcome="correct", choice_text="32", purpose="diagnose"),
+    assert teacher.fact_words(ev("probe_answered", outcome="correct", choice_text="32", **warm_up),
                               titles) == "Pause after creation: chose 32 in the warm-up (right)"
+    assert teacher.fact_words(ev("probe_answered", outcome="correct", choice_text="32", purpose="diagnose"),
+                              titles) == "Pause after creation: predicted 32 (right)"        # ordinary practice
     assert teacher.fact_words(ev("probe_answered", outcome="wrong", choice_text="NULL", purpose="probe"),
                               titles) == "Pause after creation: predicted NULL (wrong)"    # the lab's prediction
     assert teacher.fact_words(ev("answer_graded", outcome="unsure", target="line0"), titles).endswith(

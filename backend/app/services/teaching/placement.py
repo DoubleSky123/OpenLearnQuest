@@ -19,6 +19,10 @@ re-checks, chosen by the lab's own routing (adaptive_controller.next_entry).
   stopped / skipped, the answers, the lab's suggestion for them). A lesson left in the
   middle of the warm-up picks it up again, in the next lesson too: the answers so far
   come from the facts.
+- Only its own answers are its answers: each carries the version of the warm-up that
+  asked (`placement`), and only those of this version are picked up. The same tasks are
+  also served as ordinary diagnostics (a practice plan); an answer there, right or
+  wrong, neither replaces a warm-up question nor routes it.
 - No warm-up item is a lesson question: none is in the lesson's list of 20 or writes
   the game's record.
 - TUTOR_AGENT_PLACEMENT=off: no warm-up (the tests of the questions after it, the
@@ -34,7 +38,8 @@ from .. import adaptive_controller as lab
 from . import runtime
 from .policies import Proposal
 
-VERSION = "place1"
+VERSION = "place2"                      # place1 could pick up an ordinary diagnostic answer as its own (its
+                                        # records may hold some). Same questions, routing and words.
 TASKS = lab.ENTRY_TASKS                 # D1, D1a, D2, D2a, D3, D3a, D4
 MOST = lab.MAX_ENTRY                    # at most four questions
 EXAMPLE = "intro"                       # the lab's start-screen example: one arrow at a time
@@ -71,8 +76,11 @@ def _facts(db: Session, user_id: str, module_id: str, scope: str, kinds: tuple[s
 
 def due(db: Session, user_id: str, module_id: str, scope: str) -> dict | None:
     """The warm-up's state for a new lesson, or None when it is not due (switched
-    off, or ended once already). Answers given earlier, in a lesson left in the
-    middle of it, count: the same question is not asked twice."""
+    off, or ended once already). Answers this version of it got earlier, in a lesson
+    left in the middle of it, count: it does not ask the same question twice. Any other
+    answer on the same task does not: the warm-up asks it, and that answer says the
+    question was seen before (`prior_exposures`). An example watched in any version's
+    warm-up stays help that came before the answers."""
     if not enabled():
         return None
     evs = _facts(db, user_id, module_id, scope, ("placement_ended", "probe_answered", "help_delivered"))
@@ -82,9 +90,8 @@ def due(db: Session, user_id: str, module_id: str, scope: str) -> dict | None:
     examples: list[str] = []
     for e in evs:
         p = e.payload or {}
-        if (e.kind == "probe_answered" and p.get("purpose") == "diagnose" and p.get("item_key") in ITEMS
-                and p.get("item_key")[4:] not in answers):
-            answers[p["item_key"][4:]] = p.get("outcome")
+        if e.kind == "probe_answered" and p.get("placement") == VERSION and p.get("item_key") in ITEMS:
+            answers.setdefault(p["item_key"][4:], p.get("outcome"))
         elif e.kind == "help_delivered" and p.get("placement") and e.instance_id is None:
             examples.append(p.get("help_id"))
     return {"status": "running", "version": VERSION, "answers": answers, "examples": examples}
@@ -102,11 +109,11 @@ def next_task(answers: dict) -> str | None:
     return lab.next_entry(answers)
 
 
-def proposal(task: str, answers: dict) -> Proposal:
+def proposal(task: str, pl: dict) -> Proposal:
     return Proposal("diagnose", item_key=f"lab:{task}", purpose="diagnose", rule="placement.next",
                     reason="The warm-up's next question, chosen by the starting-point lab's routing from the "
                            "answers so far.",
-                    basis={"placement": {"version": VERSION, "answers": dict(answers)}},
+                    basis={"placement": {"version": pl["version"], "answers": dict(pl["answers"])}},
                     reason_code="diagnose_start")
 
 
@@ -122,12 +129,13 @@ def how_it_ended(answers: dict, stopped: bool) -> str:
     return "stopped" if answers else "skipped"
 
 
-def summary(answers: dict, how: str) -> dict:
+def summary(pl: dict, how: str) -> dict:
     """What the warm-up found, for the record: the answers and the lab's suggestion
     for them (its own vocabulary, e.g. `move`, `pair_code`; `basic` when it was ended
     early). The suggestion chooses nothing in the lesson."""
+    answers = pl["answers"]
     return {"how": how, "answers": dict(answers), "lab_route": lab.route(answers, how == "finished"),
-            "asked": len(answers), "version": VERSION}
+            "asked": len(answers), "version": pl["version"]}
 
 
 def example_view() -> dict:

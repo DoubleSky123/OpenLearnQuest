@@ -263,7 +263,7 @@ def fact_words(e: TeachingEvent, titles: dict[str, str]) -> str:
         tries = p.get("attempt_index")
         tried = f", try {tries}" if tries and tries > 1 else ""
         choice = p.get("choice_text") or p.get("choice") or "?"
-        if e.kind == "probe_answered" and p.get("purpose") == "diagnose":     # the first lesson's warm-up
+        if e.kind == "probe_answered" and p.get("placement"):                 # the first lesson's warm-up
             return f"{title}: chose {choice} in the warm-up ({OUTCOME.get(p.get('outcome'), p.get('outcome'))})"
         return f"{title}{_step(p.get('target'))}: {verb} {choice} ({OUTCOME.get(p.get('outcome'), p.get('outcome'))}{tried})"
     return {

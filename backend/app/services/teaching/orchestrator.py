@@ -991,7 +991,7 @@ def _placement_next(m: Move, trigger: str) -> None:
     if task is None:
         _placement_end(m, stopped=False)
         return
-    p = placement.proposal(task, pl["answers"])
+    p = placement.proposal(task, pl)
     row = decisions.create(m.db, m.run, kind="between", trigger=trigger, status="executed", executor="script",
                            base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq, rule=p, cards=[])
     _between(m, p, row.id, "script", trigger, now=True)
@@ -1007,8 +1007,7 @@ def _placement_end(m: Move, *, stopped: bool) -> None:
     pl = st["placement"]
     how = placement.how_it_ended(pl["answers"], stopped)
     pl["status"] = how
-    m.facts.add("placement_ended", dict(placement.summary(pl["answers"], how),
-                                        examples=list(pl.get("examples") or [])))
+    m.facts.add("placement_ended", dict(placement.summary(pl, how), examples=list(pl.get("examples") or [])))
     st.update(screen="welcome", instance=None, result=None, offer=None, help=None, why=None, message=None)
     m.inst = None
     turns.set_turn(st, "placement_done", m.facts.revision, text=f"{placement.DONE[how]} {baseline.LESSON_HOW}",
@@ -1021,12 +1020,11 @@ def _placement_example(m: Move) -> None:
     """"See an example first": the lab's start-screen example, as help before the
     warm-up (every warm-up answer after it lists it as help before it)."""
     st = m.state
-    hid = ev.new_id("th")
-    m.facts.add("help_requested", {"target": None, "item_key": None, "placement": placement.VERSION,
-                                   **_view_ms(m)})
+    hid, version = ev.new_id("th"), st["placement"]["version"]
+    m.facts.add("help_requested", {"target": None, "item_key": None, "placement": version, **_view_ms(m)})
     m.facts.add("help_delivered", {"help_id": hid, "help_kind": "demo", "ref": f"lab:{placement.EXAMPLE}",
                                    "target": None, "item_key": None, "by": "teacher", "covers": None,
-                                   "placement": placement.VERSION})
+                                   "placement": version})
     st["placement"].setdefault("examples", []).append(hid)
     st.update(screen="help", help={"help_id": hid, "kind": "demo", "teach": False, "back": "welcome",
                                    "demo": placement.example_view()})
@@ -1189,7 +1187,7 @@ def _submit(m: Move) -> None:
         "misconception_candidates": g.misconception_candidates,
         "misconceptions_available": grading.available(private, g.target),
         "step": grading.step_of(private, g.target), "detail": g.detail, **_view_ms(m),
-        **({"placement": placement.VERSION} if _placement_item(st, inst) else {}),
+        **({"placement": st["placement"]["version"]} if _placement_item(st, inst) else {}),
     }, instance_id=inst.id)
     if g.outcome == "correct":
         prog["solved"][g.target] = g.solved
@@ -2331,7 +2329,7 @@ def _next(m: Move) -> None:
 def _skip(m: Move) -> None:
     st = m.state
     if st["screen"] == "welcome":                  # "Skip the warm-up" before it began
-        m.facts.add("navigated", {"action": "skip", "from": "welcome", "placement": placement.VERSION,
+        m.facts.add("navigated", {"action": "skip", "from": "welcome", "placement": st["placement"]["version"],
                                   **_view_ms(m)})
         _placement_end(m, stopped=True)
         return

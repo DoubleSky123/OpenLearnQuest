@@ -6,7 +6,9 @@ every group, with no model call. Each answer is a prediction: no marks on screen
 sure" recorded as an answer, never a sample, never one of the lesson's 20 questions,
 never the game's record. "See an example first" is help before every answer after it;
 "Skip the warm-up" ends it, before it began or on any of its questions; a lesson left
-in the middle of it picks it up again. It happens once.
+in the middle of it picks it up again. It happens once. Only the warm-up's own answers
+(tagged with its version) are ever picked up: the same tasks answered in a practice plan
+before the first lesson, or between two visits, are not.
 """
 import uuid
 
@@ -20,9 +22,9 @@ from app.services import adaptive_controller as lab
 from app.services import game_master as gm
 from app.services.teaching import baseline, decisions, placement, teacher
 
-from test_teaching_events import _inst, agent, answer  # noqa: F401  (agent is a fixture)
+from test_teaching_events import _inst, _script, agent, answer  # noqa: F401  (agent is a fixture)
 from test_teaching_lesson import lesson, solve
-from test_teaching_planner import tutor  # noqa: F401  (a fixture: the fake model)
+from test_teaching_planner import BASE, default_answer, tutor  # noqa: F401  (tutor is a fixture: the fake model)
 
 
 @pytest.fixture(autouse=True)
@@ -51,6 +53,27 @@ def warm(s, picks=None):
         how = picks.get(task, "right")
         s.act("submit", answer(s, right=how == "right", lab_pick="unsure" if how == "unsure" else None))
     return seen
+
+
+def submit(s, how="right"):
+    s.act("submit", answer(s, right=how == "right", lab_pick="unsure" if how == "unsure" else None))
+
+
+def practise(s, monkeypatch, picks):
+    """Ordinary diagnostic practice: the warm-up's own tasks served by a practice plan, outside
+    any warm-up (`picks` = task -> right / wrong / unsure). Leaves an open lesson, if any."""
+    _script(monkeypatch, *(f"lab:{t}" for t in picks))
+    s.open_run(restart=bool(s.view))
+    s.act("start")
+    for task, how in picks.items():
+        assert (key(s), s.view["task"]["purpose"]) == (f"lab:{task}", "diagnose")
+        submit(s, how)
+        s.act("next")
+
+
+def probes(s, tagged):
+    """The answers to diagnostic tasks: the warm-up's own (tagged), or the others."""
+    return [e.payload for e in facts(s, "probe_answered") if ("placement" in e.payload) is tagged]
 
 
 def snap(s):
@@ -122,7 +145,8 @@ def test_no_marks_on_screen_and_not_sure_is_an_answer_routed_as_the_lab_routes_i
         ("lab:D1", "unsure", "diagnose", placement.VERSION), ("lab:D1a", "wrong", "diagnose", placement.VERSION)]
     (ended,) = facts(agent, "placement_ended")
     assert ended.payload == {"how": "finished", "answers": {"D1": "unsure", "D1a": "wrong"}, "asked": 2,
-                             "lab_route": lab.route({"D1": "unsure", "D1a": "wrong"}, True), "version": "place1",
+                             "lab_route": lab.route({"D1": "unsure", "D1a": "wrong"}, True),
+                             "version": placement.VERSION,
                              "examples": []}
     assert ended.payload["lab_route"] == "read"
 
@@ -288,6 +312,101 @@ def test_a_lesson_left_in_the_warm_up_picks_it_up_again(agent):
     assert agent.db.get(TeachingInstance, d2).status == "closed"
     old = agent.db.execute(select(TeachingRun).where(TeachingRun.status == "ended")).scalar_one()
     assert old.state["finished"] == []
+
+
+# ── only the warm-up's own answers count as its answers ────────────────────────
+
+@pytest.mark.parametrize("practised", [
+    {"D1": "right"}, {"D1": "wrong"}, {"D1": "unsure"},
+    {"D1": "right", "D2": "wrong"}, {"D1": "right", "D2": "right", "D3": "right", "D4": "right"},
+])
+def test_diagnostic_practice_before_the_first_lesson_is_not_a_warm_up_answer(agent, monkeypatch, practised):
+    """The leak (found by Codex, 2026-12-24): any earlier `diagnose` answer on D1-D4 was restored
+    as the warm-up's. D1 right skipped to D2, D1 wrong opened on its re-check D1a, and D1-D4
+    right ended the warm-up without asking anything, all on answers the warm-up never got."""
+    practise(agent, monkeypatch, practised)
+    assert len(probes(agent, tagged=False)) == len(practised) and probes(agent, tagged=True) == []
+    lesson(agent)
+    assert agent.view["placement"]["status"] == "running" and agent.view["placement"]["asked"] == 0
+    agent.act("start")
+    assert key(agent) == "lab:D1" and agent.view["teacher_turn"]["text"] == placement.INTRO.format(n=1)
+    own = "wrong" if practised["D1"] == "right" else "right"      # the other way round: its own answer routes it
+    asked = warm(agent, {"D1": own})
+    assert asked == (["D1", "D1a"] if own == "wrong" else ["D1", "D2", "D3", "D4"])
+    mine = probes(agent, tagged=True)
+    assert [p["item_key"] for p in mine] == [f"lab:{t}" for t in asked]
+    assert {p["placement"] for p in mine} == {placement.VERSION}
+    assert mine[0]["prior_exposures"] == 1                        # asked again, and the record says it was seen
+    (ended,) = facts(agent, "placement_ended")
+    want = {t: "correct" for t in asked} | {"D1": "wrong" if own == "wrong" else "correct"}
+    assert ended.payload["answers"] == want and ended.payload["asked"] == len(asked)
+    assert ended.payload["lab_route"] == lab.route(want, True)
+
+
+@pytest.mark.parametrize("own, then", [("right", "D2"), ("wrong", "D1a"), ("unsure", "D1a")])
+def test_an_interrupted_warm_up_picks_up_its_own_answers_only(agent, monkeypatch, own, then):
+    """Practice before it and between the two visits: the warm-up goes on from the one answer it
+    got itself, whatever that was, and ends on its own answers."""
+    practise(agent, monkeypatch, {"D1": "wrong" if own == "right" else "right", "D2": "wrong"})
+    lesson(agent)
+    agent.act("start")
+    submit(agent, own)                                            # D1, then the student leaves
+    assert key(agent) == f"lab:{then}"
+    practise(agent, monkeypatch, {"D2": "wrong", "D3": "wrong", "D4": "wrong"})
+    lesson(agent)
+    v = agent.view
+    assert v["placement"]["status"] == "running" and v["placement"]["asked"] == 1
+    agent.act("start")
+    assert key(agent) == f"lab:{then}" and agent.view["teacher_turn"]["text"] == placement.INTRO.format(n=2)
+    asked = ["D1", *warm(agent)]
+    assert asked == (["D1", "D2", "D3", "D4"] if own == "right" else ["D1", "D1a"])
+    (ended,) = facts(agent, "placement_ended")
+    first = {"right": "correct"}.get(own, own)
+    assert ended.payload["answers"] == {t: "correct" for t in asked} | {"D1": first}
+    lesson(agent, restart=True)                                   # it ended: never again
+    assert "placement" not in agent.view
+
+
+def test_a_diagnostic_the_planner_chose_in_practice_is_not_a_warm_up_answer(tutor):
+    """The way it really happens: in a Group B practice plan the planner may serve D1 itself."""
+    def pick(inp):
+        c = next((c for c in inp.get("candidates") or [] if "diagnose" in c["purposes"]), None)
+        if inp["kind"] == "between" and c and not inp["situation"]["items_done_this_plan"]:
+            return dict(BASE, action="diagnose", candidate_id=c["id"], reason_code="diagnose_start")
+        return default_answer(inp)
+    tutor.fake.answer = pick
+    tutor.open_run()
+    tutor.act("start")
+    assert (key(tutor), tutor.view["task"]["purpose"]) == ("lab:D1", "diagnose")
+    submit(tutor, "wrong")
+    lesson(tutor)
+    assert tutor.view["placement"]["asked"] == 0
+    tutor.act("start")
+    assert key(tutor) == "lab:D1"
+    (e,) = facts(tutor, "probe_answered")
+    assert "warm-up" not in teacher.fact_words(e, {})             # nor does the teacher's page call it one
+    submit(tutor)
+    assert "in the warm-up" in teacher.fact_words(facts(tutor, "probe_answered")[-1], {})
+
+
+def test_answers_belong_to_the_version_of_the_warm_up_that_asked(agent, monkeypatch):
+    """A warm-up on screen when the version changes goes on, and is recorded, as the version it
+    began as. A new one never takes over another version's answers."""
+    lesson(agent)
+    agent.act("start")
+    submit(agent)                                                 # D1
+    old, new = placement.VERSION, "another-version"
+    monkeypatch.setattr(placement, "VERSION", new)
+    submit(agent, "wrong")                                        # D2, in the lesson that was open
+    assert [p["placement"] for p in probes(agent, tagged=True)] == [old, old]
+    lesson(agent, restart=True)
+    assert agent.view["placement"]["asked"] == 0
+    agent.act("start")
+    assert key(agent) == "lab:D1"
+    submit(agent, "wrong")
+    assert warm(agent) == ["D1a"]
+    (ended,) = facts(agent, "placement_ended")
+    assert (ended.payload["version"], ended.payload["answers"]) == (new, {"D1": "wrong", "D1a": "correct"})
 
 
 # ── the groups ─────────────────────────────────────────────────────────────────
