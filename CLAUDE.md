@@ -5,8 +5,8 @@ A linked-list learning game and research project. Learners fill blanks, find bug
 ## Start here
 
 - Read the latest relevant entry at the top of [CHANGELOG.md](CHANGELOG.md) and check the working tree. Preserve in-progress edits, including untracked files. Use [TODOS.md](TODOS.md) for earlier review follow-ups only.
-- TA6.5 Phases A–E are implemented. Offline checks, real-model evaluation, instructor review and classroom readiness are distinct. TA6.6 is the planned next milestone. TA7 remains paused. Use the requested scope and the latest handoff for status.
-- Milestone briefs are in `docs/tutor-agent/`. Git tracks `TA*.md` and `engineering/teaching-reference-en.md`. The rest of `docs/` is local. Start with `TA6.6.md` section 8 for phase exits or `TA6.5.md` for the baseline. Look up individual contracts in `engineering/teaching-reference-en.md`, results in `engineering/ta6.5-implementation-log.md` and recovery in `engineering/tutor-agent-runbook-zh.md`. Read only the relevant sections. If a local file is absent, report it instead of assuming it shipped with the repo.
+- TA6.5 Phases A–E are implemented. Offline checks, real-model evaluation, instructor review and classroom readiness are distinct. TA6.6 Phase A, the question bank audit, is done and waits for instructor review (`docs/tutor-agent/TA6.6-bank-audit.md`). Phases B–H are not started. TA7 remains paused. Use the requested scope and the latest handoff for status.
+- Milestone briefs are in `docs/tutor-agent/`. Git tracks `TA*.md` and `engineering/teaching-reference-en.md`. The rest of `docs/` is local. Start with `TA6.6.md` section 8 for phase exits or `TA6.5.md` for the baseline. Look up individual contracts in `engineering/teaching-reference-en.md`, results in `engineering/ta6.5-implementation-log.md` and `engineering/ta6.6-implementation-log.md`, and recovery in `engineering/tutor-agent-runbook-zh.md`. Read only the relevant sections. If a local file is absent, report it instead of assuming it shipped with the repo.
 
 ## Workflows
 

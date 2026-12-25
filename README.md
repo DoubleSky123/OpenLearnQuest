@@ -417,6 +417,7 @@ backend/
   refill_pool.py               # offline question-pool filler (paid, needs --approve-calls)
   item_report.py               # teacher-readable item review: what every option does when run
   misconception_report.py      # misconception tag coverage and gaps
+  teaching_bank_audit.py       # what each lesson question asks, which skill it counts for, what is missing (free, read-only)
   misconception_llm_check.py   # a model's guess against the run-based tags (paid, needs --approve-calls)
   load_test.py                 # classroom load test (Claude stubbed, throwaway DB)
   teaching_tool.py             # Mira's records: profiles, decisions, cost, assignments

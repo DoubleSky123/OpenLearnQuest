@@ -1,0 +1,3027 @@
+{
+ "_comment": "Written by tests/test_teaching_warm_up_replay.py --write. The stored copy is the TA6.5 code's (commit b8451bc) and is never rewritten.",
+ "bank": "tb1",
+ "lab": "b60108243bb4",
+ "placement": "place1",
+ "questions": {
+  "D1": {
+   "shows": {
+    "key": "D1",
+    "phase": "diagnostic",
+    "title": "Follow a pointer",
+    "prompt": "p starts at 8. Where will p point after this line?",
+    "board": {
+     "nodes": [
+      {
+       "id": "a",
+       "value": 8,
+       "next": "b"
+      },
+      {
+       "id": "b",
+       "value": 13,
+       "next": null
+      }
+     ],
+     "pointers": {
+      "head": "a",
+      "p": "a"
+     }
+    },
+    "code": [
+     "p = p.next;"
+    ],
+    "active_line": 0,
+    "caption": "",
+    "interaction": "choice",
+    "pick": "node",
+    "choices": [
+     {
+      "id": "a",
+      "label": "8"
+     },
+     {
+      "id": "b",
+      "label": "13"
+     },
+     {
+      "id": "null",
+      "label": "NULL"
+     },
+     {
+      "id": "unsure",
+      "label": "Not sure"
+     }
+    ],
+    "kind": "lab",
+    "item_key": "lab:D1"
+   },
+   "skill": "KC02",
+   "family": "trace.pointer_step",
+   "touches": [
+    "KC01"
+   ],
+   "grades": {
+    "8": "wrong",
+    "13": "correct",
+    "NULL": "wrong",
+    "Not sure": "unsure"
+   }
+  },
+  "D1a": {
+   "shows": {
+    "key": "D1a",
+    "phase": "diagnostic",
+    "title": "Read one arrow",
+    "prompt": "Follow the arrow out of 4. Where does it lead?",
+    "board": {
+     "nodes": [
+      {
+       "id": "a",
+       "value": 4,
+       "next": "b"
+      },
+      {
+       "id": "b",
+       "value": 7,
+       "next": null
+      }
+     ],
+     "pointers": {
+      "head": "a"
+     }
+    },
+    "code": [],
+    "active_line": null,
+    "caption": "",
+    "interaction": "choice",
+    "pick": "node",
+    "choices": [
+     {
+      "id": "a",
+      "label": "4"
+     },
+     {
+      "id": "b",
+      "label": "7"
+     },
+     {
+      "id": "null",
+      "label": "NULL"
+     },
+     {
+      "id": "unsure",
+      "label": "Not sure"
+     }
+    ],
+    "kind": "lab",
+    "item_key": "lab:D1a"
+   },
+   "skill": "KC01",
+   "family": "read.arrow",
+   "touches": [],
+   "grades": {
+    "4": "wrong",
+    "7": "correct",
+    "NULL": "wrong",
+    "Not sure": "unsure"
+   }
+  },
+  "D2": {
+   "shows": {
+    "key": "D2",
+    "phase": "diagnostic",
+    "title": "Two pointers",
+    "prompt": "Run this line. Where does the next arrow on node 5 point now?",
+    "board": {
+     "nodes": [
+      {
+       "id": "a",
+       "value": 5,
+       "next": "b"
+      },
+      {
+       "id": "b",
+       "value": 9,
+       "next": null
+      },
+      {
+       "id": "c",
+       "value": 2,
+       "next": null
+      }
+     ],
+     "pointers": {
+      "head": "a",
+      "p": "a",
+      "q": "c"
+     }
+    },
+    "code": [
+     "p = q;"
+    ],
+    "active_line": 0,
+    "caption": "",
+    "interaction": "choice",
+    "pick": "node",
+    "choices": [
+     {
+      "id": "a",
+      "label": "5"
+     },
+     {
+      "id": "b",
+      "label": "9"
+     },
+     {
+      "id": "c",
+      "label": "2"
+     },
+     {
+      "id": "null",
+      "label": "NULL"
+     },
+     {
+      "id": "unsure",
+      "label": "Not sure"
+     }
+    ],
+    "kind": "lab",
+    "item_key": "lab:D2"
+   },
+   "skill": "KC03",
+   "family": "predict.assign_not_link",
+   "touches": [
+    "KC02"
+   ],
+   "grades": {
+    "5": "wrong",
+    "9": "correct",
+    "2": "wrong",
+    "NULL": "wrong",
+    "Not sure": "unsure"
+   }
+  },
+  "D2a": {
+   "shows": {
+    "key": "D2a",
+    "phase": "diagnostic",
+    "title": "Check a different assignment",
+    "prompt": "After setting p to NULL, where does the next arrow on node 4 point?",
+    "board": {
+     "nodes": [
+      {
+       "id": "a",
+       "value": 4,
+       "next": "b"
+      },
+      {
+       "id": "b",
+       "value": 7,
+       "next": null
+      }
+     ],
+     "pointers": {
+      "head": "a",
+      "p": "a"
+     }
+    },
+    "code": [
+     "p = NULL;"
+    ],
+    "active_line": 0,
+    "caption": "",
+    "interaction": "choice",
+    "pick": "node",
+    "choices": [
+     {
+      "id": "a",
+      "label": "4"
+     },
+     {
+      "id": "b",
+      "label": "7"
+     },
+     {
+      "id": "null",
+      "label": "NULL"
+     },
+     {
+      "id": "unsure",
+      "label": "Not sure"
+     }
+    ],
+    "kind": "lab",
+    "item_key": "lab:D2a"
+   },
+   "skill": "KC03",
+   "family": "predict.assign_null_not_link",
+   "touches": [
+    "KC02"
+   ],
+   "grades": {
+    "4": "wrong",
+    "7": "correct",
+    "NULL": "wrong",
+    "Not sure": "unsure"
+   }
+  },
+  "D3": {
+   "shows": {
+    "key": "D3",
+    "phase": "diagnostic",
+    "title": "Find the stopping point",
+    "prompt": "p starts at 3. Where is p when the loop finishes?",
+    "board": {
+     "nodes": [
+      {
+       "id": "a",
+       "value": 3,
+       "next": "b"
+      },
+      {
+       "id": "b",
+       "value": 6,
+       "next": "c"
+      },
+      {
+       "id": "c",
+       "value": 8,
+       "next": null
+      }
+     ],
+     "pointers": {
+      "head": "a",
+      "p": "a"
+     }
+    },
+    "code": [
+     "while (p.next != NULL) p = p.next;"
+    ],
+    "active_line": 0,
+    "caption": "",
+    "interaction": "choice",
+    "pick": "node",
+    "choices": [
+     {
+      "id": "a",
+      "label": "3"
+     },
+     {
+      "id": "b",
+      "label": "6"
+     },
+     {
+      "id": "c",
+      "label": "8"
+     },
+     {
+      "id": "null",
+      "label": "NULL"
+     },
+     {
+      "id": "unsure",
+      "label": "Not sure"
+     }
+    ],
+    "kind": "lab",
+    "item_key": "lab:D3"
+   },
+   "skill": "KC05",
+   "family": "trace.walk_to_end",
+   "touches": [
+    "KC02"
+   ],
+   "grades": {
+    "3": "wrong",
+    "6": "wrong",
+    "8": "correct",
+    "NULL": "wrong",
+    "Not sure": "unsure"
+   }
+  },
+  "D3a": {
+   "shows": {
+    "key": "D3a",
+    "phase": "diagnostic",
+    "title": "Check the loop condition",
+    "prompt": "p is at 7. Is this condition true?",
+    "board": {
+     "nodes": [
+      {
+       "id": "a",
+       "value": 4,
+       "next": "b"
+      },
+      {
+       "id": "b",
+       "value": 7,
+       "next": null
+      }
+     ],
+     "pointers": {
+      "head": "a",
+      "p": "b"
+     }
+    },
+    "code": [
+     "p.next != NULL"
+    ],
+    "active_line": 0,
+    "caption": "",
+    "interaction": "choice",
+    "pick": "option",
+    "choices": [
+     {
+      "id": "o1",
+      "label": "Yes"
+     },
+     {
+      "id": "o3",
+      "label": "No"
+     },
+     {
+      "id": "o2",
+      "label": "Not sure"
+     }
+    ],
+    "kind": "lab",
+    "item_key": "lab:D3a"
+   },
+   "skill": "KC06",
+   "family": "trace.loop_condition",
+   "touches": [
+    "KC05"
+   ],
+   "grades": {
+    "Yes": "wrong",
+    "No": "correct",
+    "Not sure": "unsure"
+   }
+  },
+  "D4": {
+   "shows": {
+    "key": "D4",
+    "phase": "diagnostic",
+    "title": "Predict the new arrow",
+    "prompt": "After both lines run in this order, where does the next arrow on node 1 point?",
+    "board": {
+     "nodes": [
+      {
+       "id": "a",
+       "value": 4,
+       "next": null
+      },
+      {
+       "id": "b",
+       "value": 1,
+       "next": null
+      }
+     ],
+     "pointers": {
+      "head": "a",
+      "n": "b"
+     }
+    },
+    "code": [
+     "head = n;",
+     "n.next = head;"
+    ],
+    "active_line": null,
+    "caption": "",
+    "interaction": "choice",
+    "pick": "node",
+    "choices": [
+     {
+      "id": "a",
+      "label": "4"
+     },
+     {
+      "id": "b",
+      "label": "1"
+     },
+     {
+      "id": "null",
+      "label": "NULL"
+     },
+     {
+      "id": "unsure",
+      "label": "Not sure"
+     }
+    ],
+    "kind": "lab",
+    "item_key": "lab:D4"
+   },
+   "skill": "KC07",
+   "family": "predict.order_overwrite",
+   "touches": [
+    "KC03"
+   ],
+   "grades": {
+    "4": "wrong",
+    "1": "correct",
+    "NULL": "wrong",
+    "Not sure": "unsure"
+   }
+  }
+ },
+ "routes": {
+  "D1 correct, D2 correct, D3 correct, D4 correct": "challenge",
+  "D1 correct, D2 correct, D3 correct, D4 wrong": "head_bug",
+  "D1 correct, D2 correct, D3 correct, D4 unsure": "head_bug",
+  "D1 correct, D2 correct, D3 wrong, D3a correct": "trace",
+  "D1 correct, D2 correct, D3 wrong, D3a wrong": "guard",
+  "D1 correct, D2 correct, D3 wrong, D3a unsure": "guard",
+  "D1 correct, D2 correct, D3 unsure, D3a correct": "trace",
+  "D1 correct, D2 correct, D3 unsure, D3a wrong": "guard",
+  "D1 correct, D2 correct, D3 unsure, D3a unsure": "guard",
+  "D1 correct, D2 wrong, D3 correct, D2a correct": "pair_code",
+  "D1 correct, D2 wrong, D3 correct, D2a wrong": "two_node",
+  "D1 correct, D2 wrong, D3 correct, D2a unsure": "two_node",
+  "D1 correct, D2 wrong, D3 wrong, D2a correct": "pair_code",
+  "D1 correct, D2 wrong, D3 wrong, D2a wrong": "two_node",
+  "D1 correct, D2 wrong, D3 wrong, D2a unsure": "two_node",
+  "D1 correct, D2 wrong, D3 unsure, D2a correct": "pair_code",
+  "D1 correct, D2 wrong, D3 unsure, D2a wrong": "two_node",
+  "D1 correct, D2 wrong, D3 unsure, D2a unsure": "two_node",
+  "D1 correct, D2 unsure, D3 correct, D2a correct": "pair_code",
+  "D1 correct, D2 unsure, D3 correct, D2a wrong": "two_node",
+  "D1 correct, D2 unsure, D3 correct, D2a unsure": "two_node",
+  "D1 correct, D2 unsure, D3 wrong, D2a correct": "pair_code",
+  "D1 correct, D2 unsure, D3 wrong, D2a wrong": "two_node",
+  "D1 correct, D2 unsure, D3 wrong, D2a unsure": "two_node",
+  "D1 correct, D2 unsure, D3 unsure, D2a correct": "pair_code",
+  "D1 correct, D2 unsure, D3 unsure, D2a wrong": "two_node",
+  "D1 correct, D2 unsure, D3 unsure, D2a unsure": "two_node",
+  "D1 wrong, D1a correct": "move",
+  "D1 wrong, D1a wrong": "read",
+  "D1 wrong, D1a unsure": "read",
+  "D1 unsure, D1a correct": "move",
+  "D1 unsure, D1a wrong": "read",
+  "D1 unsure, D1a unsure": "read"
+ },
+ "lessons": {
+  "challenge": {
+   "steps": [
+    {
+     "move": "lesson",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": "Unit 1 · Change the front",
+     "says": "Link the new node to the old head before you move head. Save the old head before you cut it off. Before your first question, a short warm-up: two to four quick questions about a diagram show me where to start. They are not marked, and “Not sure” is a fine answer.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "lab:D1",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 1. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D2",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 1,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 2. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D3",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 2,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 3. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D4",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 3,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 4. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "start"
+     ],
+     "warm_up": {
+      "status": "finished",
+      "asked": 4,
+      "most": 4,
+      "labels": {
+       "start": "Start the first question"
+      }
+     },
+     "title": "Warm-up done",
+     "says": "Thanks, that is all I needed. Questions come one at a time, and each answer is checked as you go.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "op:insertAtHead:fill_blank",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": null,
+     "title": "Hi, I’m Mira",
+     "says": "Insert 54 at the head. Pick what belongs in each blank, from the top.",
+     "result": null,
+     "done": 0
+    }
+   ],
+   "facts": [
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1",
+     "choice_text": "13",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D2",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D2",
+     "choice_text": "9",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D3",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D3",
+     "choice_text": "8",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D4",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D4",
+     "choice_text": "1",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "placement_ended",
+     "how": "finished",
+     "answers": {
+      "D1": "correct",
+      "D2": "correct",
+      "D3": "correct",
+      "D4": "correct"
+     },
+     "lab_route": "challenge",
+     "asked": 4
+    }
+   ],
+   "evidence": [
+    [
+     "KC02",
+     "trace.pointer_step",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC01",
+     "trace.pointer_step",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC03",
+     "predict.assign_not_link",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "predict.assign_not_link",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC05",
+     "trace.walk_to_end",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "trace.walk_to_end",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC07",
+     "predict.order_overwrite",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC03",
+     "predict.order_overwrite",
+     "context",
+     "context_only",
+     false
+    ]
+   ],
+   "game_attempts": 0
+  },
+  "head_bug": {
+   "steps": [
+    {
+     "move": "lesson",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": "Unit 1 · Change the front",
+     "says": "Link the new node to the old head before you move head. Save the old head before you cut it off. Before your first question, a short warm-up: two to four quick questions about a diagram show me where to start. They are not marked, and “Not sure” is a fine answer.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "lab:D1",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 1. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D2",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 1,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 2. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D3",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 2,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 3. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D4",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 3,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 4. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "wrong",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "start"
+     ],
+     "warm_up": {
+      "status": "finished",
+      "asked": 4,
+      "most": 4,
+      "labels": {
+       "start": "Start the first question"
+      }
+     },
+     "title": "Warm-up done",
+     "says": "Thanks, that is all I needed. Questions come one at a time, and each answer is checked as you go.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "op:insertAtHead:fill_blank",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": null,
+     "title": "Hi, I’m Mira",
+     "says": "Insert 54 at the head. Pick what belongs in each blank, from the top.",
+     "result": null,
+     "done": 0
+    }
+   ],
+   "facts": [
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1",
+     "choice_text": "13",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D2",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D2",
+     "choice_text": "9",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D3",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D3",
+     "choice_text": "8",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D4",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D4",
+     "choice_text": "4",
+     "outcome": "wrong",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "placement_ended",
+     "how": "finished",
+     "answers": {
+      "D1": "correct",
+      "D2": "correct",
+      "D3": "correct",
+      "D4": "wrong"
+     },
+     "lab_route": "head_bug",
+     "asked": 4
+    }
+   ],
+   "evidence": [
+    [
+     "KC02",
+     "trace.pointer_step",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC01",
+     "trace.pointer_step",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC03",
+     "predict.assign_not_link",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "predict.assign_not_link",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC05",
+     "trace.walk_to_end",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "trace.walk_to_end",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC07",
+     "predict.order_overwrite",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC03",
+     "predict.order_overwrite",
+     "context",
+     "context_only",
+     false
+    ]
+   ],
+   "game_attempts": 0
+  },
+  "trace": {
+   "steps": [
+    {
+     "move": "lesson",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": "Unit 1 · Change the front",
+     "says": "Link the new node to the old head before you move head. Save the old head before you cut it off. Before your first question, a short warm-up: two to four quick questions about a diagram show me where to start. They are not marked, and “Not sure” is a fine answer.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "lab:D1",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 1. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D2",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 1,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 2. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D3",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 2,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 3. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "wrong",
+     "screen": "task",
+     "asks": "lab:D3a",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 3,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 4. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "start"
+     ],
+     "warm_up": {
+      "status": "finished",
+      "asked": 4,
+      "most": 4,
+      "labels": {
+       "start": "Start the first question"
+      }
+     },
+     "title": "Warm-up done",
+     "says": "Thanks, that is all I needed. Questions come one at a time, and each answer is checked as you go.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "op:insertAtHead:fill_blank",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": null,
+     "title": "Hi, I’m Mira",
+     "says": "Insert 54 at the head. Pick what belongs in each blank, from the top.",
+     "result": null,
+     "done": 0
+    }
+   ],
+   "facts": [
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1",
+     "choice_text": "13",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D2",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D2",
+     "choice_text": "9",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D3",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D3",
+     "choice_text": "3",
+     "outcome": "wrong",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D3a",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D3a",
+     "choice_text": "No",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "placement_ended",
+     "how": "finished",
+     "answers": {
+      "D1": "correct",
+      "D2": "correct",
+      "D3": "wrong",
+      "D3a": "correct"
+     },
+     "lab_route": "trace",
+     "asked": 4
+    }
+   ],
+   "evidence": [
+    [
+     "KC02",
+     "trace.pointer_step",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC01",
+     "trace.pointer_step",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC03",
+     "predict.assign_not_link",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "predict.assign_not_link",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC05",
+     "trace.walk_to_end",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "trace.walk_to_end",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC06",
+     "trace.loop_condition",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC05",
+     "trace.loop_condition",
+     "context",
+     "context_only",
+     false
+    ]
+   ],
+   "game_attempts": 0
+  },
+  "guard": {
+   "steps": [
+    {
+     "move": "lesson",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": "Unit 1 · Change the front",
+     "says": "Link the new node to the old head before you move head. Save the old head before you cut it off. Before your first question, a short warm-up: two to four quick questions about a diagram show me where to start. They are not marked, and “Not sure” is a fine answer.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "lab:D1",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 1. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D2",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 1,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 2. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D3",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 2,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 3. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "unsure",
+     "screen": "task",
+     "asks": "lab:D3a",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 3,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 4. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "wrong",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "start"
+     ],
+     "warm_up": {
+      "status": "finished",
+      "asked": 4,
+      "most": 4,
+      "labels": {
+       "start": "Start the first question"
+      }
+     },
+     "title": "Warm-up done",
+     "says": "Thanks, that is all I needed. Questions come one at a time, and each answer is checked as you go.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "op:insertAtHead:fill_blank",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": null,
+     "title": "Hi, I’m Mira",
+     "says": "Insert 54 at the head. Pick what belongs in each blank, from the top.",
+     "result": null,
+     "done": 0
+    }
+   ],
+   "facts": [
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1",
+     "choice_text": "13",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D2",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D2",
+     "choice_text": "9",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D3",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D3",
+     "choice_text": "Not sure",
+     "outcome": "unsure",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D3a",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D3a",
+     "choice_text": "Yes",
+     "outcome": "wrong",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "placement_ended",
+     "how": "finished",
+     "answers": {
+      "D1": "correct",
+      "D2": "correct",
+      "D3": "unsure",
+      "D3a": "wrong"
+     },
+     "lab_route": "guard",
+     "asked": 4
+    }
+   ],
+   "evidence": [
+    [
+     "KC02",
+     "trace.pointer_step",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC01",
+     "trace.pointer_step",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC03",
+     "predict.assign_not_link",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "predict.assign_not_link",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC05",
+     "trace.walk_to_end",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "trace.walk_to_end",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC06",
+     "trace.loop_condition",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC05",
+     "trace.loop_condition",
+     "context",
+     "context_only",
+     false
+    ]
+   ],
+   "game_attempts": 0
+  },
+  "pair_code": {
+   "steps": [
+    {
+     "move": "lesson",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": "Unit 1 · Change the front",
+     "says": "Link the new node to the old head before you move head. Save the old head before you cut it off. Before your first question, a short warm-up: two to four quick questions about a diagram show me where to start. They are not marked, and “Not sure” is a fine answer.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "lab:D1",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 1. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D2",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 1,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 2. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "wrong",
+     "screen": "task",
+     "asks": "lab:D3",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 2,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 3. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D2a",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 3,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 4. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "start"
+     ],
+     "warm_up": {
+      "status": "finished",
+      "asked": 4,
+      "most": 4,
+      "labels": {
+       "start": "Start the first question"
+      }
+     },
+     "title": "Warm-up done",
+     "says": "Thanks, that is all I needed. Questions come one at a time, and each answer is checked as you go.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "op:insertAtHead:fill_blank",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": null,
+     "title": "Hi, I’m Mira",
+     "says": "Insert 54 at the head. Pick what belongs in each blank, from the top.",
+     "result": null,
+     "done": 0
+    }
+   ],
+   "facts": [
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1",
+     "choice_text": "13",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D2",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D2",
+     "choice_text": "5",
+     "outcome": "wrong",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D3",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D3",
+     "choice_text": "8",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D2a",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D2a",
+     "choice_text": "7",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "placement_ended",
+     "how": "finished",
+     "answers": {
+      "D1": "correct",
+      "D2": "wrong",
+      "D3": "correct",
+      "D2a": "correct"
+     },
+     "lab_route": "pair_code",
+     "asked": 4
+    }
+   ],
+   "evidence": [
+    [
+     "KC02",
+     "trace.pointer_step",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC01",
+     "trace.pointer_step",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC03",
+     "predict.assign_not_link",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "predict.assign_not_link",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC05",
+     "trace.walk_to_end",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "trace.walk_to_end",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC03",
+     "predict.assign_null_not_link",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "predict.assign_null_not_link",
+     "context",
+     "context_only",
+     false
+    ]
+   ],
+   "game_attempts": 0
+  },
+  "two_node": {
+   "steps": [
+    {
+     "move": "lesson",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": "Unit 1 · Change the front",
+     "says": "Link the new node to the old head before you move head. Save the old head before you cut it off. Before your first question, a short warm-up: two to four quick questions about a diagram show me where to start. They are not marked, and “Not sure” is a fine answer.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "lab:D1",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 1. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D2",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 1,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 2. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "wrong",
+     "screen": "task",
+     "asks": "lab:D3",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 2,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 3. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "wrong",
+     "screen": "task",
+     "asks": "lab:D2a",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 3,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 4. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "unsure",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "start"
+     ],
+     "warm_up": {
+      "status": "finished",
+      "asked": 4,
+      "most": 4,
+      "labels": {
+       "start": "Start the first question"
+      }
+     },
+     "title": "Warm-up done",
+     "says": "Thanks, that is all I needed. Questions come one at a time, and each answer is checked as you go.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "op:insertAtHead:fill_blank",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": null,
+     "title": "Hi, I’m Mira",
+     "says": "Insert 54 at the head. Pick what belongs in each blank, from the top.",
+     "result": null,
+     "done": 0
+    }
+   ],
+   "facts": [
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1",
+     "choice_text": "13",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D2",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D2",
+     "choice_text": "5",
+     "outcome": "wrong",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D3",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D3",
+     "choice_text": "3",
+     "outcome": "wrong",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D2a",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D2a",
+     "choice_text": "Not sure",
+     "outcome": "unsure",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "placement_ended",
+     "how": "finished",
+     "answers": {
+      "D1": "correct",
+      "D2": "wrong",
+      "D3": "wrong",
+      "D2a": "unsure"
+     },
+     "lab_route": "two_node",
+     "asked": 4
+    }
+   ],
+   "evidence": [
+    [
+     "KC02",
+     "trace.pointer_step",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC01",
+     "trace.pointer_step",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC03",
+     "predict.assign_not_link",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "predict.assign_not_link",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC05",
+     "trace.walk_to_end",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "trace.walk_to_end",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC03",
+     "predict.assign_null_not_link",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC02",
+     "predict.assign_null_not_link",
+     "context",
+     "context_only",
+     false
+    ]
+   ],
+   "game_attempts": 0
+  },
+  "move": {
+   "steps": [
+    {
+     "move": "lesson",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": "Unit 1 · Change the front",
+     "says": "Link the new node to the old head before you move head. Save the old head before you cut it off. Before your first question, a short warm-up: two to four quick questions about a diagram show me where to start. They are not marked, and “Not sure” is a fine answer.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "lab:D1",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 1. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "wrong",
+     "screen": "task",
+     "asks": "lab:D1a",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 1,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 2. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "start"
+     ],
+     "warm_up": {
+      "status": "finished",
+      "asked": 2,
+      "most": 4,
+      "labels": {
+       "start": "Start the first question"
+      }
+     },
+     "title": "Warm-up done",
+     "says": "Thanks, that is all I needed. Questions come one at a time, and each answer is checked as you go.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "op:insertAtHead:fill_blank",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": null,
+     "title": "Hi, I’m Mira",
+     "says": "Insert 29 at the head. Pick what belongs in each blank, from the top.",
+     "result": null,
+     "done": 0
+    }
+   ],
+   "facts": [
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1",
+     "choice_text": "8",
+     "outcome": "wrong",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1a",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1a",
+     "choice_text": "7",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "placement_ended",
+     "how": "finished",
+     "answers": {
+      "D1": "wrong",
+      "D1a": "correct"
+     },
+     "lab_route": "move",
+     "asked": 2
+    }
+   ],
+   "evidence": [
+    [
+     "KC02",
+     "trace.pointer_step",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC01",
+     "trace.pointer_step",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC01",
+     "read.arrow",
+     "diagnostic",
+     "prediction",
+     false
+    ]
+   ],
+   "game_attempts": 0
+  },
+  "read": {
+   "steps": [
+    {
+     "move": "lesson",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": "Unit 1 · Change the front",
+     "says": "Link the new node to the old head before you move head. Save the old head before you cut it off. Before your first question, a short warm-up: two to four quick questions about a diagram show me where to start. They are not marked, and “Not sure” is a fine answer.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "lab:D1",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 1. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "unsure",
+     "screen": "task",
+     "asks": "lab:D1a",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 1,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 2. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "unsure",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "start"
+     ],
+     "warm_up": {
+      "status": "finished",
+      "asked": 2,
+      "most": 4,
+      "labels": {
+       "start": "Start the first question"
+      }
+     },
+     "title": "Warm-up done",
+     "says": "Thanks, that is all I needed. Questions come one at a time, and each answer is checked as you go.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "op:insertAtHead:fill_blank",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": null,
+     "title": "Hi, I’m Mira",
+     "says": "Insert 29 at the head. Pick what belongs in each blank, from the top.",
+     "result": null,
+     "done": 0
+    }
+   ],
+   "facts": [
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1",
+     "choice_text": "Not sure",
+     "outcome": "unsure",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1a",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1a",
+     "choice_text": "Not sure",
+     "outcome": "unsure",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "placement_ended",
+     "how": "finished",
+     "answers": {
+      "D1": "unsure",
+      "D1a": "unsure"
+     },
+     "lab_route": "read",
+     "asked": 2
+    }
+   ],
+   "evidence": [
+    [
+     "KC02",
+     "trace.pointer_step",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC01",
+     "trace.pointer_step",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC01",
+     "read.arrow",
+     "diagnostic",
+     "prediction",
+     false
+    ]
+   ],
+   "game_attempts": 0
+  },
+  "an example first": {
+   "steps": [
+    {
+     "move": "lesson",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": "Unit 1 · Change the front",
+     "says": "Link the new node to the old head before you move head. Save the old head before you cut it off. Before your first question, a short warm-up: two to four quick questions about a diagram show me where to start. They are not marked, and “Not sure” is a fine answer.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "help",
+     "screen": "help",
+     "asks": null,
+     "actions": [
+      "continue",
+      "pause"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "continue": "Back"
+      }
+     },
+     "title": null,
+     "says": "Here is how these diagrams work: one arrow at a time. Start the warm-up when you are ready.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "continue",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": null,
+     "says": "Here is how these diagrams work: one arrow at a time. Start the warm-up when you are ready.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "lab:D1",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 1. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "wrong",
+     "screen": "task",
+     "asks": "lab:D1a",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 1,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 2. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "start"
+     ],
+     "warm_up": {
+      "status": "finished",
+      "asked": 2,
+      "most": 4,
+      "labels": {
+       "start": "Start the first question"
+      }
+     },
+     "title": "Warm-up done",
+     "says": "Thanks, that is all I needed. Questions come one at a time, and each answer is checked as you go.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "op:insertAtHead:fill_blank",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": null,
+     "title": "Hi, I’m Mira",
+     "says": "Insert 29 at the head. Pick what belongs in each blank, from the top.",
+     "result": null,
+     "done": 0
+    }
+   ],
+   "facts": [
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1",
+     "choice_text": "8",
+     "outcome": "wrong",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 1
+    },
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1a",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1a",
+     "choice_text": "7",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 1
+    },
+    {
+     "kind": "placement_ended",
+     "how": "finished",
+     "answers": {
+      "D1": "wrong",
+      "D1a": "correct"
+     },
+     "lab_route": "move",
+     "asked": 2
+    }
+   ],
+   "evidence": [
+    [
+     "KC02",
+     "trace.pointer_step",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC01",
+     "trace.pointer_step",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC01",
+     "read.arrow",
+     "diagnostic",
+     "prediction",
+     false
+    ]
+   ],
+   "game_attempts": 0
+  },
+  "stopped after one": {
+   "steps": [
+    {
+     "move": "lesson",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": "Unit 1 · Change the front",
+     "says": "Link the new node to the old head before you move head. Save the old head before you cut it off. Before your first question, a short warm-up: two to four quick questions about a diagram show me where to start. They are not marked, and “Not sure” is a fine answer.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "lab:D1",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 1. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "right",
+     "screen": "task",
+     "asks": "lab:D2",
+     "actions": [
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 1,
+      "most": 4,
+      "labels": {
+       "skip": "Skip the warm-up",
+       "submit": "Save my answer"
+      }
+     },
+     "title": null,
+     "says": "Warm-up question 2. No marks: your best guess, or “Not sure”.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "skip",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "start"
+     ],
+     "warm_up": {
+      "status": "stopped",
+      "asked": 1,
+      "most": 4,
+      "labels": {
+       "start": "Start the first question"
+      }
+     },
+     "title": "Warm-up stopped",
+     "says": "OK, we stop the warm-up here. Questions come one at a time, and each answer is checked as you go.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "op:insertAtHead:fill_blank",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": null,
+     "title": "Hi, I’m Mira",
+     "says": "Insert 29 at the head. Pick what belongs in each blank, from the top.",
+     "result": null,
+     "done": 0
+    }
+   ],
+   "facts": [
+    {
+     "kind": "probe_answered",
+     "item_key": "lab:D1",
+     "purpose": "diagnose",
+     "target": "pick",
+     "exposure_key": "lab:D1",
+     "choice_text": "13",
+     "outcome": "correct",
+     "attempt_index": 1,
+     "prior_exposures": 0,
+     "misconception_candidates": [],
+     "misconceptions_available": [],
+     "help_before": 0
+    },
+    {
+     "kind": "placement_ended",
+     "how": "stopped",
+     "answers": {
+      "D1": "correct"
+     },
+     "lab_route": "basic",
+     "asked": 1
+    }
+   ],
+   "evidence": [
+    [
+     "KC02",
+     "trace.pointer_step",
+     "diagnostic",
+     "prediction",
+     false
+    ],
+    [
+     "KC01",
+     "trace.pointer_step",
+     "context",
+     "context_only",
+     false
+    ],
+    [
+     "KC03",
+     "predict.assign_not_link",
+     "unknown",
+     "skipped",
+     false
+    ]
+   ],
+   "game_attempts": 0
+  },
+  "skipped": {
+   "steps": [
+    {
+     "move": "lesson",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "help",
+      "skip",
+      "start"
+     ],
+     "warm_up": {
+      "status": "running",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "help": "See an example first",
+       "skip": "Skip the warm-up",
+       "start": "Start the warm-up"
+      }
+     },
+     "title": "Unit 1 · Change the front",
+     "says": "Link the new node to the old head before you move head. Save the old head before you cut it off. Before your first question, a short warm-up: two to four quick questions about a diagram show me where to start. They are not marked, and “Not sure” is a fine answer.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "skip",
+     "screen": "welcome",
+     "asks": null,
+     "actions": [
+      "start"
+     ],
+     "warm_up": {
+      "status": "skipped",
+      "asked": 0,
+      "most": 4,
+      "labels": {
+       "start": "Start the first question"
+      }
+     },
+     "title": "Warm-up skipped",
+     "says": "OK, we skip the warm-up. Questions come one at a time, and each answer is checked as you go.",
+     "result": null,
+     "done": 0
+    },
+    {
+     "move": "start",
+     "screen": "task",
+     "asks": "op:insertAtHead:fill_blank",
+     "actions": [
+      "animate",
+      "help",
+      "pause",
+      "skip",
+      "submit"
+     ],
+     "warm_up": null,
+     "title": "Hi, I’m Mira",
+     "says": "Insert 13 at the head. Pick what belongs in each blank, from the top.",
+     "result": null,
+     "done": 0
+    }
+   ],
+   "facts": [
+    {
+     "kind": "placement_ended",
+     "how": "skipped",
+     "answers": {},
+     "lab_route": "basic",
+     "asked": 0
+    }
+   ],
+   "evidence": [],
+   "game_attempts": 0
+  }
+ }
+}

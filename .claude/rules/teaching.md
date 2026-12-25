@@ -22,7 +22,7 @@ paths:
 
 ## Change checks
 
-From `backend/` with the project interpreter, inspect fixture diffs after intentional changes. Do not refresh snapshots to silence failures.
+From `backend/` with the project interpreter, inspect fixture diffs after intentional changes. Do not refresh snapshots to silence failures. A question draws its board and wrong choices anew each time. A test whose result depends on that draw pins it (`runtime.seed`) and checks what was offered.
 
 | Change | Version and test |
 | --- | --- |
