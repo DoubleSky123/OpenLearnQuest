@@ -1,9 +1,12 @@
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useState, useEffect, useRef } from 'react';
 import { adaptiveApi, gameMasterApi, npcApi } from '../services/api';
-import { teachingStatus } from '../services/teachingApi';
+import { endsBy, teachingStatus } from '../services/teachingApi';
 import HelpModal from './HelpModal';
+import ScreenBoundary from './shared/ScreenBoundary';
+import { finishFirst } from './teaching/learningPath';
 
 const LessonEntry = lazy(() => import('./teaching/LessonEntry'));
+const LearningMap = lazy(() => import('./teaching/LearningMap'));
 
 /**
  * The learning path: five ideas in teaching order (backend services/curriculum.py),
@@ -19,6 +22,11 @@ const LessonEntry = lazy(() => import('./teaching/LessonEntry'));
  * lesson: the unfinished one, or the unit the course says is next. A card pressed
  * before the status arrived waits for it (it used to open the old game, which the
  * server then refused). Competitive is unchanged.
+ *
+ * While the server also has the learning map on (TA6.6, `status.map`), Stress-Free shows
+ * that map instead of the cards (LearningMap): Mira's entry, the learning profile and the
+ * five units, from one payload. Competitive keeps the cards and their locks. Without the
+ * map nothing here changes.
  */
 
 const C = {
@@ -28,10 +36,10 @@ const C = {
   locked: '#F3F4F6',
 };
 
-function TopBar({ onBack, moduleName }) {
+function TopBar({ onBack, moduleName, className }) {
   const [showHelp, setShowHelp] = useState(false);
   return (
-    <div style={{ position: 'sticky', top: 0, zIndex: 100, background: C.ink, boxShadow: '0 3px 14px rgba(0,0,0,0.28)' }}>
+    <div className={className} style={{ position: 'sticky', top: 0, zIndex: 100, background: C.ink, boxShadow: '0 3px 14px rgba(0,0,0,0.28)' }}>
       <div style={{ maxWidth: 960, margin: '0 auto', padding: '13px 36px', display: 'flex', alignItems: 'center' }}>
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10 }}>
           <button
@@ -230,7 +238,16 @@ function StartCard({ view, onLab }) {
   );
 }
 
-export default function UnitPath({ moduleId, onStart, onLesson, onBack, onMistakeBook, onLeaderboard, onDailyChallenge, onTeach, onLab }) {
+/**
+ * The learning map's props (TA6.6): `learner` (their id), `mapKnown` (the map was on when
+ * this page was last open: its place is kept while the status is read), `onMap(on)` (what
+ * the status says now), `onOpened(view)` (a lesson or a placement was opened from the map),
+ * `onProfile()` (the learning profile).
+ */
+export default function UnitPath({
+  moduleId, onStart, onLesson, onBack, onMistakeBook, onLeaderboard, onDailyChallenge, onTeach, onLab,
+  learner, mapKnown = false, onMap, onOpened, onProfile,
+}) {
   const moduleName = moduleId === 'singly' ? 'Singly Linked List' : 'Doubly Linked List';
   const [mode, setMode]       = useState('stress-free');
   const [summary, setSummary] = useState(null);
@@ -266,13 +283,66 @@ export default function UnitPath({ moduleId, onStart, onLesson, onBack, onMistak
     npcApi.status().then(r => setTeachOn(!!r.enabled)).catch(() => {});
   }, [onTeach, moduleId]);
 
+  // The learning map: `expected` keeps its place until the status is read, `unread`: the
+  // status did not come ({ signedOut }), `shut`: it was switched off between the status and the map
+  const [expected] = useState(mapKnown);
+  const [unread, setUnread] = useState(null);
+  const [shut, setShut] = useState(false);
+  const [asked, setAsked] = useState(0);
+  const [totals, setTotals] = useState(null);
+  const title = useRef(null);
+
   useEffect(() => {
     if (!onLesson || moduleId !== 'singly') return undefined;
     const controller = new AbortController();
-    teachingStatus(controller.signal).then(setTeaching).catch(() => {});
-    return () => controller.abort();
-  }, [onLesson, moduleId]);
+    let again;
+    teachingStatus(expected ? endsBy(controller.signal, 20000) : controller.signal)
+      .then(status => {
+        if (controller.signal.aborted) return;
+        setTeaching(status);
+        setUnread(null);
+        onMap?.(!!status.open && !!status.map);
+      })
+      .catch(err => {
+        if (controller.signal.aborted) return;
+        setUnread({ signedOut: err.status === 401 });
+        // where the map is expected, its place says so and offers to try again. Else nobody can
+        // know that there is one: the cards stand there, and the page asks twice more
+        const down = !err.status || err.status >= 500;
+        if (!expected && asked < 2 && down) again = setTimeout(() => setAsked(n => n + 1), 3000);
+      });
+    return () => {
+      controller.abort();
+      clearTimeout(again);
+    };
+  }, [onLesson, onMap, moduleId, expected, asked]);
   const lessons = !!teaching?.open && !!onLesson && moduleId === 'singly';
+  const hasMap = !shut && !!onOpened && moduleId === 'singly' && (teaching ? !!teaching.open && !!teaching.map : expected);
+  const onMapNow = hasMap && mode === 'stress-free';
+  const askAgain = () => { setUnread(null); setAsked(n => n + 1); };
+  const mapRead = useCallback(page => setTotals(page.totals), []);
+  const mapShut = useCallback(() => { setShut(true); setTeaching(null); setAsked(n => n + 1); }, []);
+  // a keyboard starts at the page's title, on a new screen and when the map replaced what had the focus
+  useEffect(() => {
+    if (hasMap && document.activeElement === document.body) title.current?.focus({ preventScroll: true });
+  }, [hasMap, totals]);
+
+  // The first time, the cards can be ready a moment before the page knows it shows the map.
+  // They wait that moment, and no longer, instead of being drawn and replaced.
+  const undecided = mode === 'stress-free' && !!onLesson && moduleId === 'singly' && !teaching && !unread && !expected && !shut;
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (loading || !undecided) return undefined;
+    const timer = setTimeout(() => setWaited(true), 250);
+    return () => clearTimeout(timer);
+  }, [loading, undecided]);
+  const waiting = loading || (undecided && !waited);
+
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
   const lessonUnit = teaching?.active_run?.lesson?.unit ?? null;
   // a Stress-Free card opens its unit's lesson; Competitive keeps the game's session.
   // Before the status arrived, a Stress-Free card asks for it first.
@@ -281,7 +351,12 @@ export default function UnitPath({ moduleId, onStart, onLesson, onBack, onMistak
     let status = teaching;
     if (status === null) {
       status = await teachingStatus().catch(() => null);
+      if (!here.current) return undefined;                 // the page was left meanwhile, perhaps by another login
       if (status) setTeaching(status);
+      if (status?.open && status.map && onOpened) {       // the map takes the cards' place: units open from there
+        onMap?.(true);
+        return undefined;
+      }
     }
     return status?.open ? onLesson(op) : onStart(m, op);
   };
@@ -291,19 +366,24 @@ export default function UnitPath({ moduleId, onStart, onLesson, onBack, onMistak
 
   return (
     <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #F0F4F8 0%, #E8EEF5 100%)' }}>
-      <TopBar onBack={onBack} moduleName={moduleName} />
+      <TopBar onBack={onBack} moduleName={moduleName} className={hasMap ? 'lm-top' : undefined} />
 
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '36px 20px 60px' }}>
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <h2 style={{ fontSize: 26, fontWeight: 900, color: C.ink, margin: '0 0 6px' }}>
+          <h2 ref={title} tabIndex={hasMap ? -1 : undefined} className={hasMap ? 'lm-title' : undefined}
+            style={{ fontSize: 26, fontWeight: 900, color: C.ink, margin: '0 0 6px' }}>
             Linked lists, one idea at a time
           </h2>
           <p style={{ color: C.muted, fontSize: 15, margin: 0 }}>
-            Show each idea once, then move on · {summary?.units_mastered ?? 0}/{summary?.total_units ?? 5} units mastered
+            {onMapNow ? <span style={{ visibility: totals ? 'visible' : 'hidden' }}>
+              Show each idea once, then move on · {totals?.units_done ?? 0} of {totals?.units ?? 5} units done
+            </span> : <>
+              Show each idea once, then move on · {summary?.units_mastered ?? 0}/{summary?.total_units ?? 5} units mastered
+            </>}
           </p>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginBottom: 30 }}>
+        <div className={hasMap ? 'lm-modes' : undefined} style={{ display: 'flex', justifyContent: 'center', gap: 8, marginBottom: 30 }}>
           {[
             { id: 'stress-free', label: '🧘 Stress-Free', color: C.now },
             { id: 'competitive', label: '⚡ Competitive', color: '#7C3AED' },
@@ -322,14 +402,26 @@ export default function UnitPath({ moduleId, onStart, onLesson, onBack, onMistak
           ))}
         </div>
 
-        {lessons && mode === 'stress-free' && (
-          <Suspense fallback={null}>
-            <LessonEntry teaching={teaching} units={units} currentIdx={currentIdx} onLesson={onLesson} />
-          </Suspense>
+        {hasMap && (
+          <div hidden={!onMapNow} style={{ marginBottom: lab || teachOn ? 24 : 0 }}>
+            <ScreenBoundary inline text="Your learning path didn’t load.">
+              <Suspense fallback={<div style={{ minHeight: '70vh' }} />}>
+                <LearningMap learner={learner} ready={!!teaching} trouble={unread} shown={onMapNow} onAgain={askAgain}
+                  onRead={mapRead} onOpened={onOpened} onProfile={onProfile} onShut={mapShut} />
+              </Suspense>
+            </ScreenBoundary>
+          </div>
+        )}
+        {lessons && !hasMap && mode === 'stress-free' && (
+          <ScreenBoundary inline text="Mira’s card didn’t load.">
+            <Suspense fallback={null}>
+              <LessonEntry teaching={teaching} units={units} currentIdx={currentIdx} onLesson={onLesson} />
+            </Suspense>
+          </ScreenBoundary>
         )}
         {lab && mode === 'stress-free' && <StartCard view={lab} onLab={openLab} />}
 
-        {loading ? (
+        {onMapNow ? null : waiting ? (
           <div style={{ textAlign: 'center', padding: '60px 0', color: C.muted }}>Loading…</div>
         ) : units.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 0', color: C.muted }}>Couldn't load your progress — try again in a moment.</div>
@@ -338,7 +430,7 @@ export default function UnitPath({ moduleId, onStart, onLesson, onBack, onMistak
             <UnitCard
               key={u.id}
               unit={u}
-              prevTitle={i > 0 ? units[i - 1].title : ''}
+              prevTitle={finishFirst(units, i)?.title ?? ''}
               current={i === currentIdx}
               mode={mode}
               onStart={startUnit}
@@ -347,13 +439,13 @@ export default function UnitPath({ moduleId, onStart, onLesson, onBack, onMistak
           ))
         )}
 
-        {teachOn && !loading && <TeachCard onTeach={onTeach} />}
+        {teachOn && !waiting && <TeachCard onTeach={onTeach} />}
 
-        <p style={{ fontSize: 12, color: C.faint, textAlign: 'center', margin: '4px 0 0' }}>
+        {!onMapNow && <p style={{ fontSize: 12, color: C.faint, textAlign: 'center', margin: '4px 0 0' }}>
           An operation counts once you can put the whole procedure in order with no mistakes.
-        </p>
+        </p>}
 
-        <div style={{ display: 'flex', gap: 12, marginTop: 28 }}>
+        <div className={hasMap ? 'lm-extras' : undefined} style={{ display: 'flex', gap: 12, marginTop: 28 }}>
           {onDailyChallenge && <SecBtn icon="🐛" label="Daily Debug" onClick={onDailyChallenge} color="#D97706" />}
           {onLeaderboard    && <SecBtn icon="🏆" label="My Records"  onClick={onLeaderboard}    color="#D97706" />}
           {onMistakeBook    && <SecBtn icon="📖" label="Mistake Book" onClick={onMistakeBook}    color="#7C3AED" />}

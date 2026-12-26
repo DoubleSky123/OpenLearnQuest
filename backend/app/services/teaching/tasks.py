@@ -1,12 +1,14 @@
 """The items the Tutor Agent can serve, as instances (doc 02, 03.2, 07.4).
 
-Three sources, one shape:
+Four sources, one shape:
   lab:<task>               a hand-reviewed lab task (adaptive_lessons.TASKS): diagram
                            predictions, links, the tail blank, find / fix, order, demos
   op:<operation>:<type>    an authored game question (fill_blank / find_bug / ordering)
                            from the static generators: no model call, item-harness checked
   ta:<key>                 the Tutor Agent's own reviewed items (items.ITEMS: the explain-back
                            after the tail scenario); never a plan item, never a sample
+  pb:<question>            a question of a placement-first run (placement_bank.py, its own
+                           versions): never a lesson or plan item, no skill counted
 
 Every instance is split in two:
   public   what the page may show. Option and block ids are opaque per instance
@@ -28,6 +30,7 @@ from .. import misconception_model, misconceptions as mc
 from ..adaptive_lessons import TASKS as LAB_TASKS
 from ..static_questions import TEMPLATES
 from . import items as ta_items
+from . import placement_bank
 from .contracts import INSTANCE_PREFIX
 
 BANK_VERSION = "tb1"           # bump when an item's content or split changes
@@ -51,6 +54,7 @@ class Built:
     # target -> its exposure key: the same blank / bug / order seen again is not new
     # evidence, whatever the board's values (doc 3.1)
     target_keys: dict[str, str] = field(default_factory=dict)
+    bank_version: str = BANK_VERSION
 
 
 def new_instance_id() -> str:
@@ -59,29 +63,35 @@ def new_instance_id() -> str:
 
 
 def item_keys() -> list[str]:
-    """Every servable item key (the candidate universe before any filter)."""
+    """Every servable item key (the candidate universe before any filter). A placement
+    question is not in it: only a placement-first run asks one."""
     keys = [f"lab:{k}" for k in LAB_ANSWERABLE]
     keys += [f"op:{op}:{t}" for op in TEMPLATES for t in QUESTION_TYPES]
     return keys
 
 
 def parse(item_key: str) -> tuple[str, str, str | None]:
-    """('lab', task, None), ('op', operation, type) or ('ta', key, None); ValueError
-    for anything else."""
+    """('lab', task, None), ('op', operation, type), ('ta', key, None) or ('pb', question,
+    None); ValueError for anything else."""
     parts = item_key.split(":")
     if len(parts) == 2 and parts[0] == "lab" and parts[1] in LAB_TASKS:
         return "lab", parts[1], None
     if len(parts) == 2 and parts[0] == "ta" and parts[1] in ta_items.ITEMS:
         return "ta", parts[1], None
+    if placement_bank.is_own(item_key) and any(item_key in placement_bank.items(v) for v in placement_bank.FILES):
+        return "pb", parts[1], None
     if len(parts) == 3 and parts[0] == "op" and parts[1] in TEMPLATES and parts[2] in QUESTION_TYPES:
         return "op", parts[1], parts[2]
     raise ValueError(f"Unknown item {item_key!r}.")
 
 
-def build(item_key: str, *, intra: int | None = None, seed: int = 0,
-          target_misconception: str | None = None, rng: random.Random | None = None) -> Built:
+def build(item_key: str, *, intra: int | None = None, seed: int = 0, target_misconception: str | None = None,
+          rng: random.Random | None = None, bank: str | None = None) -> Built:
+    """`bank`: the placement bank's version the attempt began with (a `pb:` question only)."""
     source, a, b = parse(item_key)
     rng = rng or random.Random()
+    if source == "pb":
+        return _build_pb(item_key, bank or placement_bank.VERSION, rng)
     if source == "lab":
         return _build_lab(a, rng)
     if source == "ta":
@@ -162,6 +172,28 @@ def _build_ta(key: str, rng: random.Random) -> Built:
     private = {"source": "ta", "task": key, "phase": "explain", "interaction": "choice", "operation": "insertAtTail",
                "ids": to_own, "tags": copy.deepcopy(ta_items.ITEMS[key]["tags"])}
     return Built(f"ta:{key}", f"ta:{key}", public, private, public["board"], ["pick"], {"pick": f"ta:{key}"})
+
+
+def _build_pb(item_key: str, bank: str, rng: random.Random) -> Built:
+    """A placement question, shaped like a lab choice task (the page draws it the same way).
+    Options get opaque ids and a new order each time, "Not sure" last; a node pick keeps the
+    board's node ids. The instance keeps its own answer key (placement_bank.private)."""
+    public = placement_bank.public(item_key, bank)
+    public.update(kind="lab", item_key=item_key)
+    entry = placement_bank.items(bank)[item_key]
+    private = {"source": "pb", "task": public["key"], "phase": public["phase"], "interaction": "choice",
+               "operation": entry["related"]["operation"], "tags": {}, **placement_bank.private(item_key, bank)}
+    if public["pick"] == "option":
+        own, unsure = public["choices"][:-1], public["choices"][-1]
+        rng.shuffle(own)
+        ids = [f"o{i}" for i in range(1, len(own) + 2)]
+        rng.shuffle(ids)
+        public["choices"] = [*own, unsure]
+        private["ids"] = {}
+        for choice, oid in zip(public["choices"], ids):
+            private["ids"][oid] = choice["id"]
+            choice["id"] = oid
+    return Built(item_key, item_key, public, private, public["board"], ["pick"], {"pick": item_key}, bank)
 
 
 # ── game questions ─────────────────────────────────────────────────────────────

@@ -92,10 +92,24 @@ class Settings(BaseSettings):
     # the policy it was given. Switch the model off first, then the entry
     # (TUTOR_AGENT_MODE=off): docs/tutor-agent/engineering/tutor-agent-runbook-zh.md.
     tutor_agent_model: str = "on"
-    # The first lesson's warm-up (TA6.5 phase D, services/teaching/placement.py): before a
-    # student's first lesson question, two to four of the starting-point lab's diagram
-    # questions, the same for every group. off = no warm-up (the first question comes first).
+    # How a student's starting point is found, the same for every group, never with a model:
+    #   on    — the first lesson's warm-up (TA6.5 phase D, services/teaching/placement.py):
+    #           two to four of the starting-point lab's diagram questions before the first
+    #           lesson question (default)
+    #   first — placement first (TA6.6 phase B, placement_first.py): "Find your starting
+    #           point" can be opened before any unit; a unit card opens its lesson directly
+    #   off   — neither (the first question comes first)
+    # A warm-up or a placement already under way goes on under the way it began.
     tutor_agent_placement: str = "on"
+    # Which units a lesson may be opened in, the same for every group (TA6.6 phase D):
+    #   ordered — the course's own order: a unit opens once every unit before it is done (default)
+    #   open    — any of the five units at any time (services/teaching/learning_path.py)
+    # Only for lessons on /api/teaching. Competitive mode, the old game and the classroom
+    # study keep their locks, and no account's record changes: this is not
+    # UNLOCK_ALL_UNITS_FOR. The whole TA6.6 experience is `open` with
+    # TUTOR_AGENT_PLACEMENT=first. A lesson opened while it was open goes on, is graded and
+    # counts after a switch back.
+    tutor_agent_map: str = "ordered"
 
     @field_validator("tutor_agent_mode")
     @classmethod
@@ -125,8 +139,16 @@ class Settings(BaseSettings):
     @classmethod
     def _known_tutor_agent_placement(cls, v: str) -> str:
         v = (v or "on").strip().lower()
-        if v not in ("on", "off"):
-            raise ValueError(f"TUTOR_AGENT_PLACEMENT must be 'on' or 'off', not {v!r}")
+        if v not in ("on", "off", "first"):
+            raise ValueError(f"TUTOR_AGENT_PLACEMENT must be 'on', 'off' or 'first', not {v!r}")
+        return v
+
+    @field_validator("tutor_agent_map")
+    @classmethod
+    def _known_tutor_agent_map(cls, v: str) -> str:
+        v = (v or "ordered").strip().lower()
+        if v not in ("ordered", "open"):
+            raise ValueError(f"TUTOR_AGENT_MAP must be 'ordered' or 'open', not {v!r}")
         return v
 
     @field_validator("tutor_agent_memory_summary")

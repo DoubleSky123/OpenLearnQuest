@@ -22,7 +22,8 @@ export async function request(method, path, body, signal) {
     const detail = Array.isArray(err.detail)
       ? err.detail.map((d) => d?.msg).filter(Boolean).join("; ")
       : err.detail;
-    throw Object.assign(new Error(detail || "Request failed"), { status: res.status });
+    // code and data: a refusal the page can offer a choice for (the learning map's 409)
+    throw Object.assign(new Error(detail || "Request failed"), { status: res.status, code: err.code, data: err });
   }
   return res.json();
 }

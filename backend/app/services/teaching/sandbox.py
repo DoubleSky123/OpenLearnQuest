@@ -217,7 +217,8 @@ class _Replay:
                                  ids=lambda: f"5a{next(self._ids):022x}",
                                  policy="rule" if self.kind == "rule" else "agent", mode="on",
                                  model="on",        # its planner is a stand-in: the real switch is not its concern
-                                 placement="off")   # a replay starts past the first lesson's warm-up
+                                 placement="off",   # a replay starts past the first lesson's warm-up
+                                 map="ordered")     # and on the course's own order, whatever the server's switch
 
     def close(self) -> None:
         self.db.close()

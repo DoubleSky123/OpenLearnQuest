@@ -28,14 +28,15 @@ from sqlalchemy.orm import Session
 
 from ...models.teaching import (LearnerProfile, LearningEpisode, LearningEvidence, TeachingDecision, TeachingEvent,
                                 TeachingInstance, TeachingRun)
+from .. import curriculum
 from .. import misconceptions as mc
-from . import assessment, catalog, cost, decisions, tasks, turns
+from . import assessment, catalog, cost, decisions, placement_first, tasks, turns
 from .contracts import DEFAULT_SCOPE
 
 ANSWERS = ("answer_graded", "probe_answered", "repair_performed")
 # What the student DID (a closure follows from an answer; it is not a move of theirs).
 STUDENT_FACTS = ANSWERS + ("help_requested", "help_declined", "skipped", "paused", "resumed", "run_started",
-                           "navigated", "level_chosen", "question_asked")
+                           "navigated", "level_chosen", "question_asked", "unit_chosen")
 # A typed question's class (questions.CLASSES): the text itself is never kept.
 QUESTION_WORDS = {"how_to": "how this kind of exercise is answered", "why_task": "why this exercise comes now",
                   "content_help": "help with the content", "self_explanation": "what they think",
@@ -97,6 +98,8 @@ RULE_WORDS = {
     "lesson.accepted": "The student took the help Mira offered.",
     "placement.next": "The first lesson's warm-up: the starting-point lab's next diagram question for the answers "
                       "so far (the same in every group; no model).",
+    "placement.route": "Finding a starting point: the next question of its route for the answers so far (the same "
+                       "in every group; no model). The question's skill may still be a proposal.",
 }
 
 CLASS_WORDS = {
@@ -224,6 +227,15 @@ def need_words(m: dict, *, cases: dict | None = None) -> str:
 
 NAV_WORDS = {"start": "pressed Start", "next": "{title}: pressed Next", "continue": "{title}: went on after the help",
              "explain": "{title}: chose to explain their answer", "decline": "{title}: left the explanation"}
+# The same moves while a starting point is being found (placement_first.py)
+PLACE_WORDS = {"start": "started the questions that find a starting point",
+               "continue": "went back to them after the example", "skip": "chose to pick a unit instead",
+               "finish": "stopped the questions that find a starting point", "wish": "came from another unit's card"}
+
+
+def _unit_words(unit_id: str | None) -> str:
+    n = next((i for i, u in enumerate(curriculum.UNITS, 1) if u.id == unit_id), None)
+    return f"Unit {n} ({curriculum.UNITS[n - 1].title})" if n else "a unit"
 
 
 def _title(item_key: str | None, payload: dict | None) -> str:
@@ -263,9 +275,14 @@ def fact_words(e: TeachingEvent, titles: dict[str, str]) -> str:
         tries = p.get("attempt_index")
         tried = f", try {tries}" if tries and tries > 1 else ""
         choice = p.get("choice_text") or p.get("choice") or "?"
-        if e.kind == "probe_answered" and p.get("placement"):                 # the first lesson's warm-up
-            return f"{title}: chose {choice} in the warm-up ({OUTCOME.get(p.get('outcome'), p.get('outcome'))})"
+        if e.kind == "probe_answered" and p.get("placement"):    # the first lesson's warm-up, or a starting point
+            when = "while finding a starting point" if p["placement"] == placement_first.VERSION else "in the warm-up"
+            return f"{title}: chose {choice} {when} ({OUTCOME.get(p.get('outcome'), p.get('outcome'))})"
         return f"{title}{_step(p.get('target'))}: {verb} {choice} ({OUTCOME.get(p.get('outcome'), p.get('outcome'))}{tried})"
+    if p.get("placement") == placement_first.VERSION and e.kind == "help_requested":
+        return "asked for the example before the first question"
+    if p.get("placement") == placement_first.VERSION and e.kind == "navigated":
+        return PLACE_WORDS.get(p.get("action"), "moved on")
     return {
         "help_requested": f"{title}: asked for help",
         "help_declined": f"{title}: said no to the help on offer",
@@ -273,7 +290,9 @@ def fact_words(e: TeachingEvent, titles: dict[str, str]) -> str:
         "paused": "paused the plan",
         "resumed": "came back to the plan",
         "item_closed": f"{title}: finished ({p.get('how') or 'closed'})",
-        "run_started": "started the plan",
+        "run_started": ("opened the questions that find a starting point" if p.get("placement") else "started the plan"),
+        "unit_chosen": f"chose {_unit_words(p.get('unit'))} on the map",
+        "profile_shown": "had their learning profile on screen",       # the page said so: nothing the student did
         "navigated": NAV_WORDS.get(p.get("action"), "moved on").format(title=title),
         "level_chosen": ("chose to play the newly open question type" if p.get("choice") == "advance"
                          else "chose to keep practising the same question type"),
@@ -629,12 +648,15 @@ def record(db: Session, row: TeachingDecision, run: TeachingRun, facts: list, in
                                      ("a later exercise of the same kind", follow or None)) if val is None],
     }
 
-    # 5. the audit
+    # 5. the audit (the bank: that of the exercise it put on screen, else of the one it was inside)
     calls = 1 if row.model else 0
+    shown_now = db.get(TeachingInstance, on_id) if on_id and row.kind == "between" else None
+    asked_from = shown_now or inst
     audit = {
         "source": decisions.source_of(row), "source_says": SOURCE_WORDS.get(decisions.source_of(row)),
         "status": row.status, "versions": dict(row.versions or {}), "policy_version": run.policy_version,
-        "rubric": assessment.RUBRIC_VERSION, "bank": inst.bank_version if inst is not None else tasks.BANK_VERSION,
+        "rubric": assessment.RUBRIC_VERSION,
+        "bank": asked_from.bank_version if asked_from is not None else tasks.BANK_VERSION,
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "resolved_at": row.resolved_at.isoformat() if row.resolved_at else None,
         "latency_ms": row.latency_ms, "provider_calls": calls, "model": row.model, "client": row.client,

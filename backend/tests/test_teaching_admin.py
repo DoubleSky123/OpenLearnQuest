@@ -204,7 +204,7 @@ def test_every_rule_the_policies_can_name_has_teacher_words():
     import ast
     import pathlib
     names = set()
-    for f in ("policies.py", "orchestrator.py", "baseline.py", "course.py"):
+    for f in ("policies.py", "orchestrator.py", "baseline.py", "course.py", "placement.py", "placement_first.py"):
         tree = ast.parse(pathlib.Path("app/services/teaching", f).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.keyword) and node.arg == "rule" and isinstance(node.value, ast.Constant):
@@ -248,6 +248,34 @@ def test_the_teachers_sheet_holds_every_line_a_student_can_see(tmp_path):
     want += [placement.WARM_UP, placement.INTRO.format(n=1), placement.EXAMPLE_LINE, *placement.DONE_TITLE.values(),
              *(f"{t} {baseline.LESSON_HOW}" for t in placement.DONE.values()),
              *placement.LABELS.values(), *placement.AFTER.values()]
+    from app.services.teaching import placement_bank, placement_engine, placement_first    # before any unit (TA6.6)
+    want += [placement_first.TITLE, placement_first.AGAIN, placement_first.EXAMPLE_LINE, placement_first.GO_ON,
+             placement_first.CLOSED, placement_first.DONE, placement_first.CHANGED, placement_first.UNDER_WAY,
+             placement_first.CLOSED_NOW, placement_first.SKIPPED_OPEN, placement_first.question_text(1),
+             placement_first.QUESTION.format(n=2), placement_first.welcome_text(placement_engine.load()),
+             placement_first.welcome({**placement_first.fresh(), "examples": ["th_1"]})[1],
+             *placement_first.RESUME.values(),
+             *(title for title, _ in placement_first.EXIT.values()),
+             *(text for r, (_, text) in placement_first.EXIT.items() if r != placement_engine.MISSING),
+             *(label for table in placement_first.LABELS.values() for label in table.values()),
+             *(placement_first.EXIT[placement_engine.MISSING][1].format(about=s["about"], say=place["say"])
+               for s in placement_engine.load()["start_with"].values() for place in (s, *s.get("unless", ())))]
+    from app.services.teaching import learning_path as lp, placement_report       # the profile and the map (TA6.6 C, D)
+    want += [x for pair in (*lp.SAYS.values(), *lp.LEAVE.values()) for x in pair]
+    want += [x for table in (lp.MOVE, lp.CARD, lp.OFFER, lp.SO_FAR, lp.ASKED_SO_FAR, lp.GOING, lp.OPEN_QUESTION, lp.GO, lp.ABOUT, lp.PROGRESS)
+             for x in table.values()]
+    want += [lp.PROFILE, lp.LOCKED, lp.COME_BACK, lp.CHECKED, lp.UNKNOWN_UNIT]
+    said = placement_report.words()
+    want += [said["title"], said["button"], said["preferred"], *said["happened"].values(), *said["nothing"].values(),
+             *(x for s in said["skills"].values() for x in s.values()), *(g[k] for g in said["groups"] for k in ("title", "note", "empty")),
+             *(x for p in said["places"].values() for x in p["says"].values()), *said["cause"].values()]
+    about_them = [r for r in rows if r["key"].startswith("profile:")]
+    about_them += [r for r in rows if r["key"] in ("map:suggested", "map:returning", "map:all_done", "map_checked", "map_so_far:one", "map_progress:one")]
+    assert len(about_them) > 100 and all(r["risk"] == "high" for r in about_them)     # what it says of a learner is read first
+    new = {k: it for k, it in placement_bank.items().items() if placement_bank.is_own(k)}
+    assert len(new) == 12
+    want += [x for it in new.values() for x in (it["task"]["title"], it["task"]["prompt"],
+                                                *(o["label"] for o in it["options"] if "label" in o))]
     assert not [w for w in want if w not in texts]
     assert all(r["why"] for r in rows if r["risk"] == "high")
     assert [r["risk"] for r in rows] == sorted((r["risk"] for r in rows), key=lambda x: x != "high")   # high first
@@ -259,6 +287,21 @@ def test_the_teachers_sheet_holds_every_line_a_student_can_see(tmp_path):
     assert teaching_tool.lines_cmd(sheet) == 0
     from openpyxl import load_workbook
     wb = load_workbook(sheet)
-    assert wb.sheetnames == ["Read me", "Lines", "Misconceptions"]
+    assert wb.sheetnames == ["Read me", "Lines", "Misconceptions", "Decisions"]
+    assert any("Not on that sheet" in str(c.value) for c in wb["Read me"]["A"])     # it does not claim to be everything
     assert wb["Lines"].max_row == len(rows) + 1 and wb["Misconceptions"].max_row == len(mc.CATALOG) + 1
+    # what a teacher still has to decide about the starting point, the profile and the map (TA6.6)
+    todo = teaching_tool.open_decisions()
+    assert wb["Decisions"].max_row == len(todo) + 1 and all(d["about"] and d["now"] for d in todo)
+    asked = {d["about"] for d in todo}
+    for file in (placement_engine.load(), said):
+        assert {d["about"] for d in file["waits_for_the_teacher"]} <= asked
+
+
+def test_the_tool_says_what_no_teacher_has_read_yet(agent, capsys):
+    import teaching_tool
+    teaching_tool.status(agent.db)
+    said = capsys.readouterr().out
+    for what in ("questions pb1", "rules pr1", "words rp1"):
+        assert f"{what}: DRAFT, not reviewed by a teacher" in said
 

@@ -1424,14 +1424,18 @@ def invalidate(db: Session, instance_ids: list[str], *, reason: str, by: str) ->
     """An item served with a fault (two right answers, a wrong key): its answers stop
     counting for anything (doc 3.3, 5.3). Appends one `evidence_invalidated` fact per
     student and re-judges in the same transaction (a skill verified on it becomes
-    needs_check). The facts themselves are never edited."""
+    needs_check). The facts themselves are never edited.
+
+    The items may come from several runs. The one fact is written in the run of the item
+    named last and holds for all of them, so a reader of one run finds the corrections of
+    its items with `events.withdrawn`, not among that run's facts."""
     from . import orchestrator               # the orchestrator imports this module
     from ...models.teaching import TeachingRun
-    insts = list(db.execute(select(TeachingInstance).where(TeachingInstance.id.in_(instance_ids))).scalars())
-    found = {i.id for i in insts}
-    out = {"unknown": sorted(set(instance_ids) - found), "students": 0, "recorded": 0}
+    found = {i.id: i for i in db.execute(select(TeachingInstance)
+                                         .where(TeachingInstance.id.in_(instance_ids))).scalars()}
+    out = {"unknown": sorted(set(instance_ids) - set(found)), "students": 0, "recorded": 0}
     groups: dict[tuple, list[TeachingInstance]] = {}
-    for i in insts:
+    for i in (found[k] for k in dict.fromkeys(instance_ids) if k in found):    # in the order they were named
         run = db.get(TeachingRun, i.run_id)
         groups.setdefault((run.user_id, run.module_id, run.scope), []).append(i)
     for (_user, _module, _scope), items in sorted(groups.items()):

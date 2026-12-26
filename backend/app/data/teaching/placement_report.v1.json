@@ -1,0 +1,197 @@
+{
+  "version": "rp1",
+  "bank": "pb1",
+  "status": "draft",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "note": "TA6.6 Phase C. The words and the choices of \"Your learning profile\", the page a learner reads after finding a starting point. placement_report.py makes the page fresh from the attempt's own answers every time it is read: this file holds sentences and an order of choices, never a result. Every sentence here is a draft for the teacher. The sentences under `happened` say what the code really does on the board of a question; the check compares each with the question's right answer. They are shown only for a question the learner missed, and only after the attempt is over. Once learners have read a version, change it only in a new file with a new version. Nothing here touches verified mastery (rubric.v1.json) or the course.",
+
+  "title": "Your learning profile",
+  "button": "View my learning plan",
+  "saw": "Here is what I saw",
+
+  "skills": {
+    "KC01": {"name": "Reading where an arrow leads", "about": "where an arrow leads", "did": "read where an arrow leads"},
+    "KC02": {"name": "Moving a pointer along an arrow", "about": "moving a pointer along an arrow", "did": "moved a pointer along an arrow"},
+    "KC03": {"name": "Moving a pointer or changing an arrow", "about": "moving a pointer and changing an arrow", "did": "told a moved pointer from a changed arrow"},
+    "KC04": {"name": "Making a new node", "about": "making a new node", "did": "made a new node"},
+    "KC05": {"name": "Walking along a list", "about": "walking along a list", "did": "followed a loop to the end of a list"},
+    "KC06": {"name": "Choosing where to stop", "about": "choosing where to stop in a list", "did": "worked out where a walk has to stop"},
+    "KC07": {"name": "Keeping a way to reach the rest of the list", "about": "keeping a way to reach the rest of the list", "did": "saw when part of a list gets lost"},
+    "KC08": {"name": "Linking a new node in", "about": "linking a new node in", "did": "linked a new node in"},
+    "KC09": {"name": "Taking a node out and deleting it", "about": "taking a node out and deleting it", "did": "took a node out"},
+    "KC10": {"name": "Handling the smallest lists", "about": "the smallest lists", "did": "worked out what happens with one node"},
+    "KC11": {"name": "Following two pointers", "about": "following two pointers", "did": "kept track of two pointers"},
+    "KC12": {"name": "Keeping every node in the right list", "about": "keeping every node in the right list", "did": "found where to cut a list in two"}
+  },
+
+  "groups": [
+    {"key": "demonstrated", "title": "Demonstrated here", "note": "Right on your own here. A good sign, from only a few questions.", "empty": "Nothing here yet. These were only a few questions."},
+    {"key": "needs_practice", "title": "Needs practice", "note": "You had no right answer on two or more related questions. The units practise these step by step.", "empty": "No topic is in this group."},
+    {"key": "worth_checking", "title": "Worth checking", "note": "Too early to say: some right and some not, a single miss or “Not sure”, or right only after help or on a question you had seen before.", "empty": "No topic is in this group."},
+    {"key": "not_assessed", "title": "Not assessed", "note": "The questions say nothing about these. That does not mean you cannot do them.", "empty": "Nothing here. Every topic had a question."}
+  ],
+
+  "why": {
+    "right_alone": "Right on your own, on {right_questions}.",
+    "right_partly_alone": "Right on {right_questions}{not_alone}.",
+    "right_after_help": "Right, after you had seen the example.",
+    "right_seen_before": "Right, on a question you had seen before.",
+    "mixed": "{Questions}: {parts}.",
+    "one_wrong": "One question, not right. A single miss can be a slip.",
+    "one_unsure": "One question, and you were not sure.",
+    "all_wrong": "{Questions}, none of them right.",
+    "all_unsure": "{Questions}, and you were not sure each time.",
+    "all_missed": "{Questions}: {parts}.",
+    "missed_together": "Not right, and you had no right answer on a related question either.",
+    "unsure_together": "You were not sure, and you had no right answer on a related question either.",
+    "skipped": {"one": "You skipped the question about this.", "many": "You skipped the questions about this."},
+    "withdrawn": {"one": "Our question about this had a mistake in it, so it does not count.", "many": "Our questions about this had mistakes in them, so they do not count."},
+    "not_asked": "None of the questions you answered was about this.",
+    "no_question": "These short questions never ask about this. The lessons do."
+  },
+
+  "also": {
+    "skipped": "You skipped {n} more.",
+    "withdrawn": {"one": "One more had a mistake in it and does not count.", "many": "{N} more had mistakes in them and do not count."}
+  },
+
+  "parts": {
+    "right": "{n} right",
+    "right_helped": "{n} right after the example",
+    "right_seen_before": "{n} right on a question you had seen before",
+    "wrong": "{n} not right",
+    "unsure": "{n} “Not sure”",
+    "skipped": "{n} skipped",
+    "withdrawn": "{n} left out for a mistake in it"
+  },
+
+  "happened": {
+    "lab:D1": "In 8 → 13, p = p.next moves p one arrow on, to 13.",
+    "lab:D1a": "In 4 → 7, the arrow out of 4 leads to 7.",
+    "lab:D2": "In 5 → 9, p = q moved only p. The arrow still led to 9.",
+    "lab:D2a": "In 4 → 7, p = NULL moved only p. The arrow still led to 7.",
+    "lab:D3": "In 3 → 6 → 8, p moves while there is a next node, so it stopped on 8.",
+    "lab:D3a": "7 is the last node: its arrow leads to NULL, so the condition was false. The answer was No.",
+    "lab:D4": "head had already moved to 1, so the arrow out of 1 led back to 1 itself.",
+    "pb:P01": "head moved to 5. The list 12 → 20 is still there, but a walk from head reaches only 5.",
+    "pb:P02": "In 7 → 3 → 9, head moved on to 3, and no arrow leads back to 7. So 7 could not be reached any more.",
+    "pb:P03": "In 8 → 3 → 7, the new node goes after curr. So curr has to stop on 7, the last node.",
+    "pb:P04": "In 6 → 1 → 9 → 4, the arrow to 4 comes out of 9. To cut it, curr has to stop on 9.",
+    "pb:P05": "In 5 → 8 → 2, free(curr) deletes 5 and its arrow. temp has to hold 8 first.",
+    "pb:P06": "curr.next = prev turned the arrow out of 2 to 6, and temp had kept 9 for curr.",
+    "pb:P07": "Each .next is one arrow. slow went 3 → 8, and fast went 3 → 8 → 6.",
+    "pb:P08": "4 is smaller than 5, so 4 joined and l2 moved on. l1 waits at 5.",
+    "pb:P09": "curr.next = l2 links the whole rest of l2: 2, 4, 5, 7 and 9 could be reached.",
+    "pb:P10": "In 4 → 9 → 2 → 7, the second list starts at 2. So the arrow out of 9 has to be cut.",
+    "pb:P11": "With one node, head.next is NULL. The second condition is true, so the function returns the list."
+  },
+
+  "places": {
+    "KC01": {"unit": "front", "says": {"front": "Unit 1 works on short lists, one arrow at a time."}, "not_scored_in": ["front"]},
+    "KC02": {"unit": "front", "says": {"front": "In Unit 1 you also move head along an arrow."}, "not_scored_in": ["front"]},
+    "KC03": {"unit": "front", "says": {"front": "Unit 1 practises both, one at a time."}, "not_scored_in": ["front"]},
+    "KC05": {"unit": "walk", "says": {"walk": "In Unit 2 you walk along a list and choose where to stop."}},
+    "KC06": {"unit": "walk", "says": {"walk": "In Unit 2 you walk along a list and choose where to stop."}},
+    "KC07": {"unit": "front", "says": {"front": "In Unit 1 you practise this each time head moves.", "sweep": "In Unit 3 you practise this while a list is deleted or turned around."}},
+    "KC10": {"unit": "compose", "says": {"compose": "Unit 5 builds a sort that starts from the smallest list."}},
+    "KC11": {"unit": "two_pointers", "says": {"sweep": "In Unit 3 you move several pointers through one list.", "two_pointers": "In Unit 4 you do this in one list, then in two."}},
+    "KC12": {"unit": "compose", "says": {"two_pointers": "In Unit 4 you join two lists into one.", "compose": "In Unit 5 you split a list, sort the parts and join them again."}}
+  },
+
+  "suggest": {
+    "order": ["missing", "need", "uncertain", "not_looked_at", "all_right"],
+    "all_right": "compose",
+    "why": "The brief (section 5) gives three steps, for Group A only: a gap the answers support, then something uncertain, then what was not looked at. The first and the last step here are added: when the questions stopped at one idea, its place comes first, as the last screen said, and with everything right it is the last unit. For now both groups get this order. In words: the idea the questions stopped at; else the earliest unit with a clear need; then the earliest unit where some answer was not right, a slip or a mixed pair; then the first unit without an answer; with everything right, the last unit. An answer that was right after help, or on a question seen before, is worth checking, but it is no reason to begin earlier."
+  },
+
+  "cause": {
+    "need": "{About} needs practice.",
+    "mixed": "{Right} of your {answers} answers about {about} {was} right.",
+    "one_wrong": "One answer about {about} was not right.",
+    "one_unsure": "You were not sure about {about}.",
+    "not_looked_at": "There is {no_answer} about Unit {number} yet. Try it and see how it goes.",
+    "all_right": "Every answer {that} was right{not_alone}. You can begin with Unit {number}, or any other."
+  },
+
+  "earlier": "You have {no_right_answer} about Unit {number} yet, so begin there. Unit {later} then practises this.",
+  "later": "{cause} Unit {number} practises this, and it opens later on your path. Unit {open_number} is open now.",
+  "later_any": "Unit {number} would be next for you, and it opens later on your path. Unit {open_number} is open now.",
+
+  "mira": {
+    "one": "You {did}.",
+    "both": "You {did} and {also}.",
+    "after_example": "After the example, you {did}.",
+    "on_map": "In the short questions, you {did}.",
+    "on_map_after_example": "In the short questions, after the example, you {did}.",
+    "happened": "Question {n}: {happened}",
+    "look": "The lessons come back to this.",
+    "all_right": "Every answer {that} was right{not_alone}.",
+    "strong": "A strong start, from only a few questions.",
+    "nothing_yet": "A few short questions show where to begin, not how good you are."
+  },
+
+  "size": {
+    "one": "From one short question.",
+    "many": "From {n} short questions.",
+    "some": "From your answers to {answered} of {n} short questions.",
+    "left_out": {"one": "One question had a mistake in it and does not count.", "many": "{N} questions had mistakes in them and do not count."},
+    "not_a_grade": "A first look, not a grade."
+  },
+
+  "that": {"gave": "you gave", "counts": "that counts"},
+  "no_answer": {"none": "no answer", "counts": "no answer that counts"},
+  "no_right_answer": {"none": "no right answer", "counts": "no right answer that counts"},
+  "not_alone": {
+    "right_helped": {"one": "one of them after the example", "many": "{n} of them after the example"},
+    "right_seen_before": {"one": "one of them on a question you had seen before", "many": "{n} of them on questions you had seen before"}
+  },
+
+  "partial": {
+    "by_learner": "You ended the questions early.",
+    "by_rules": "The questions stopped early, because the rest build on an idea to practise first.",
+    "left_out": "Some questions were left out, because they build on an idea to practise first.",
+    "corrected": "The questions stopped early, after a question that had a mistake in it.",
+    "gaps": "There is {no_answer} about {units} yet."
+  },
+
+  "units": {
+    "one": "Unit {a}",
+    "range": "Units {a} to {b}",
+    "list": "Units {list} and {b}"
+  },
+
+  "coverage": {
+    "foundations": "The basics: arrows and pointers",
+    "none": "Not looked at",
+    "answered": {"one": "1 question", "many": "{n} questions"},
+    "skipped": "{n} skipped",
+    "withdrawn": "{n} left out for a mistake in it"
+  },
+
+  "preferred": "You were about to open Unit {number}, “{title}”. It is there whenever you want it.",
+
+  "nothing": {
+    "none": "You have not looked for your starting point yet, so there is no profile to show.",
+    "running": "Your questions are not finished yet. Your profile comes when they are.",
+    "skipped": "You chose to go without the questions, so there is no profile to show. Any unit is a fine place to begin.",
+    "changed": "These questions have changed since you answered them, so the old answers are not shown. They are still saved.",
+    "nothing_counts": "The questions you answered had a mistake in them, so there is nothing to show from them. That was not your mistake."
+  },
+
+  "waits_for_the_teacher": [
+    {"about": "The names of the four groups and what each note says", "now": "The brief's names. The notes say how small the sample is."},
+    {"about": "Is one right answer enough for “Demonstrated here”?", "now": "Yes, with the number of questions beside it."},
+    {"about": "May the page say what really happens on a question that was missed?", "now": "Yes, after the attempt is over. The kept question P12 is never explained."},
+    {"about": "The order of reasons for a suggested unit", "now": "The idea the questions stopped at, then a clear need, then something uncertain, then what was not looked at, and Unit 5 when everything was right. The brief gives the three steps in the middle, and for Group A only. The first and the last are added here, and for now both groups get the same order."},
+    {"about": "Unit 1 practises three of these ideas (where an arrow leads, moving a pointer, a pointer or an arrow), and none of its lesson questions scores them", "now": "Unit 1 is still suggested for them, as the brief says: its lessons move head and change arrows. But their questions count for other skills, so a lesson in Unit 1 cannot show that the idea is understood. The next phase has to serve a question that does, or say so."},
+    {"about": "Two misses in a later unit and one slip in an earlier one: where to begin?", "now": "In the later unit: the need is the stronger sign. The slip is still named on the page."},
+    {"about": "One slip on a basic question and everything after it right: where to begin?", "now": "In Unit 1, where the slip is practised. The other choice is where the answers end."},
+    {"about": "The learner ends early and every answer so far was right: where to begin?", "now": "In the first unit without an answer, even when Unit 1 had only one question."},
+    {"about": "The reason for Unit 1 when the idea that needs practice is Unit 2's", "now": "“You have no right answer about Unit 1 yet, so begin there. Unit 2 then practises this.” The rules file says only that Unit 1 is a good place to begin."},
+    {"about": "When may a unit's card on the map show its key idea and what to watch out for?", "now": "Once the learner has begun the unit. Until then the card says what one does there: the idea answers some of the questions about a starting point, and it is written in code words. The titles of Units 2 and 3 still hint at an answer."},
+    {"about": "Where to begin after one miss about keeping the rest of a list", "now": "In the unit whose question was missed (Unit 1 or Unit 3)."},
+    {"about": "Where to begin when everything was right", "now": "Unit 5."},
+    {"about": "The short names of the skills", "now": "Drafts. The catalog's own names are for teachers."}
+  ]
+}

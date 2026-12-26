@@ -174,11 +174,18 @@ def check(version: str = VERSION) -> list[str]:
 
 def startup_check() -> None:
     """Refuse to start an agent on a catalog, or a mastery rubric, that does not hold
-    together."""
+    together. While any part of the TA6.6 path is on (finding a starting point before a unit, or
+    its map and the profile), the placement's questions, its rules and the words of the profile
+    must hold too: every choice of every question is run."""
     from ...config import settings
+    from . import placement_bank, placement_engine, placement_report, runtime
     from .assessment import rubric_check
     if settings.tutor_agent_mode == "off":
         return
     problems = check() or rubric_check()
+    if not problems and runtime.ta66():
+        problems = [p for v in placement_bank.FILES for p in placement_bank.check(v)]
+        problems += [p for v in placement_engine.FILES for p in placement_engine.check(v)]
+        problems += [p for v in placement_bank.FILES for p in placement_report.check(v)]
     if problems:
         raise CatalogError("Tutor agent catalog: " + "; ".join(problems[:10]))

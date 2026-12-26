@@ -1,0 +1,130 @@
+{
+  "version": "pr1",
+  "bank": "pb1",
+  "status": "draft",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "note": "TA6.6 Phase B. The teaching choices of a placement-first run, apart from the code that carries them out (placement_engine.py). A teacher's decision changes this file, not the engine: which question comes when, how many, when to stop early, what counts as help, and how answers are grouped at the end. Everything here is a draft for the teacher. Once learners have used a version, change it only in a new file with a new version: an attempt keeps the rules it began with. Nothing in this file touches verified mastery (rubric.v1.json) or the course.",
+
+  "size": {"first": 6, "more": 4},
+  "ask_unreviewed": true,
+  "again_after": ["skipped"],
+  "difficulty": ["wrong", "unsure"],
+  "example": {
+    "ref": "lab:intro",
+    "counts_as_help_on": ["lab:D1", "lab:D1a", "lab:D2", "lab:D2a"],
+    "why": "The example follows one arrow and says that only the pointer label moves. These four questions ask that."
+  },
+  "leave_out": {
+    "when_a_needed_skill_needs_practice": true,
+    "when_its_own_skill_needs_practice": true,
+    "why": "A wrong answer there would say nothing new."
+  },
+
+  "route": [
+    {"id": "arrows", "part": "first", "ask": ["lab:D1"],
+     "why": "The first question: can the learner move a pointer along one arrow?"},
+    {"id": "arrows_again", "part": "more", "ask": ["lab:D1a"], "rechecks": "arrows",
+     "when": {"any": [{"not_right": "arrows"}, {"skipped": "arrows"}]},
+     "why": "The first question was not answered right. Can they read a single arrow?"},
+    {"id": "front", "part": "first", "ask": ["pb:P01", "lab:D4"],
+     "why": "Unit 1: what can still be reached when head moves before the new node is linked?"},
+    {"id": "links", "part": "first", "ask": ["lab:D2"],
+     "why": "Does moving a pointer change an arrow?"},
+    {"id": "links_again", "part": "more", "ask": ["lab:D2a"], "rechecks": "links",
+     "when": {"not_right": "links"},
+     "why": "The same idea on another list, to tell a slip from a gap."},
+    {"id": "front_again", "part": "more", "ask": ["lab:D4"], "rechecks": "front",
+     "when": {"all": [{"not_right": "front"}, {"right": ["arrows", "links"]}]},
+     "why": "The same idea as the Unit 1 question on another list, to tell a slip from a gap. Only when the questions about arrows and pointers were right: else a miss here could come from those."},
+    {"id": "walk", "part": "first", "ask": ["pb:P04", "lab:D3"],
+     "why": "Unit 2: do they stop on the node before the one that goes?"},
+    {"id": "walk_again", "part": "more", "ask": ["pb:P03", "lab:D3a"], "rechecks": "walk",
+     "when": {"not_right": "walk"},
+     "why": "An easier place to stop: the last node. Missed as well, choosing where to stop needs practice. Right, it fits a learner who always stops on the last node, so the first miss stays open."},
+    {"id": "walk_basics", "part": "more", "ask": ["lab:D3"], "rechecks": "walk",
+     "when": {"all": [{"not_right": "walk"}, {"not_right": "walk_again"}]},
+     "why": "Both questions about where to stop were missed. Can they follow the walk at all?"},
+    {"id": "sweep", "part": "first", "ask": ["pb:P05"],
+     "why": "Unit 3: what must be kept before the current node is deleted?"},
+    {"id": "sweep_again", "part": "more", "ask": ["pb:P02"], "rechecks": "sweep",
+     "when": {"all": [{"not_right": "sweep"}, {"skipped": "front"}]},
+     "why": "The Unit 1 question was skipped, so this one miss is all there is about keeping a node. The same idea on a shorter task."},
+    {"id": "two_pointers", "part": "first", "ask": ["pb:P07"],
+     "why": "Unit 4: can they move two pointers that follow different rules?"},
+    {"id": "merge", "part": "more", "ask": ["pb:P08"], "rechecks": "two_pointers",
+     "when": {"any": [{"not_right": "two_pointers"}, {"right": ["walk", "sweep", "two_pointers"]}]},
+     "why": "Unit 4's other operation: a second look after a miss, or the next step when Units 2 to 4 went well."},
+    {"id": "split", "part": "more", "ask": ["pb:P10"],
+     "when": {"right": ["walk", "sweep", "two_pointers", "merge"]},
+     "why": "Units 2 to 4 went well: is Unit 5 a place to start?"},
+    {"id": "one_node", "part": "more", "ask": ["pb:P11"],
+     "when": {"right": ["walk", "sweep", "two_pointers", "merge"]},
+     "why": "Unit 5's smallest case, scored apart from cutting the list."}
+  ],
+
+  "not_on_the_route": {
+    "pb:P06": "Unit 3 is sampled by P05. This one counts for Unit 4's skill, which P07 and P08 already look at.",
+    "pb:P09": "Unit 4 has two questions already. P10 asks about the whole result in Unit 5.",
+    "pb:P12": "Kept for the first activity after a mixed answer on moving a pointer and changing an arrow, so it must be new then."
+  },
+
+  "early_stop": [
+    {"id": "cannot_follow_arrows", "missing": ["KC01", "KC02"],
+     "when": {"all": [{"not_right": "arrows"}, {"not_right": "arrows_again"}]},
+     "why": "Two different questions about following an arrow were missed. Every other question needs that."},
+    {"id": "pointer_or_arrow", "missing": ["KC03"],
+     "when": {"all": [{"not_right": "links"}, {"not_right": "links_again"}]},
+     "why": "Two different questions about moving a pointer and changing an arrow were missed. The units build on that."},
+    {"id": "cannot_walk", "missing": ["KC06", "KC05"],
+     "when": {"all": [{"not_right": "walk"}, {"not_right": "walk_again"}, {"not_right": "walk_basics"}]},
+     "why": "Three different questions about walking and stopping were missed. Units 3 to 5 build on that, so the questions would only add misses."}
+  ],
+
+  "groups": {
+    "by": "skill",
+    "rules": [
+      {"group": "not_assessed", "when": {"answered_at_most": 0}},
+      {"group": "needs_practice", "when": {"not_right_at_least": 2, "right_at_most": 0}},
+      {"group": "demonstrated", "when": {"alone_at_least": 1, "not_right_at_most": 0}},
+      {"group": "worth_checking", "when": {}}
+    ],
+    "an_early_stop_is_a_need": true,
+    "why": "One miss is only a guess. Two different questions missed and none right is a need. Right on their own with nothing against it was shown here, once. Everything else is open: a mixed pair, one miss, or right only after help or on a question seen before. An early stop rests on two or three different questions, so the skills it names need practice, even with one miss on each."
+  },
+
+  "start_with": {
+    "KC01": {"unit": "front", "operation": "insertAtHead", "about": "following the arrows of a list",
+             "say": "Unit 1 is a good place to begin. You add a node to the front of a short list, and you can ask for help on each question."},
+    "KC02": {"unit": "front", "operation": "insertAtHead", "about": "following the arrows of a list",
+             "say": "Unit 1 is a good place to begin. You add a node to the front of a short list, and you can ask for help on each question."},
+    "KC03": {"unit": "front", "operation": "insertAtHead", "about": "moving a pointer and changing an arrow",
+             "say": "Unit 1 is a good place to begin. Adding a node to the front practises both, one at a time."},
+    "KC05": {"unit": "walk", "operation": "insertAtTail", "about": "walking along a list one node at a time",
+             "say": "Unit 2 is a good place to begin. You move along a list and choose where to stop.",
+             "unless": [{"when": {"not": {"right": "front"}}, "unit": "front", "operation": "insertAtHead",
+                         "say": "Unit 1 is a good place to begin. Unit 2 comes right after it and practises this idea.",
+                         "why": "Unit 1 comes first, and its question was not answered right."}]},
+    "KC06": {"unit": "walk", "operation": "insertAtTail", "about": "choosing where to stop in a list",
+             "say": "Unit 2 is a good place to begin. You move along a list and choose where to stop.",
+             "unless": [{"when": {"not": {"right": "front"}}, "unit": "front", "operation": "insertAtHead",
+                         "say": "Unit 1 is a good place to begin. Unit 2 comes right after it and practises this idea.",
+                         "why": "Unit 1 comes first, and its question was not answered right."}]},
+    "KC07": {"unit": "front", "operation": "insertAtHead", "about": "keeping a way to reach the rest of the list",
+             "say": "Unit 1 is a good place to begin. Adding a node to the front practises this."}
+  },
+
+  "waits_for_the_teacher": [
+    {"decision": 4, "about": "Does cutting a link count for KC03 or KC12?", "now": "P10 is proposed for KC12, as in the brief."},
+    {"decision": 7, "about": "Which choices may be linked to a mistake from the list?", "now": "None. A wrong choice only keeps the bank's own word for what it does."},
+    {"decision": 8, "about": "When does an answer after help show independent work?", "now": "Never inside an attempt. The example counts as help on the questions named above."},
+    {"decision": 9, "about": "How are Unit 1's prerequisites covered?", "now": "Two foundation questions (D1, D2) are asked around the Unit 1 question."},
+    {"decision": 10, "about": "What counts for boundary cases?", "now": "P11, the one-node list, is proposed for KC10."},
+    {"decision": null, "about": "Does keeping the node to be deleted belong to KC07 or KC09?", "now": "P02 is proposed for KC07 (left open in Phase A)."},
+    {"decision": null, "about": "The numbers: six questions, up to four more, two misses for 'needs practice'", "now": "The brief's proposal. No learner data yet."},
+    {"decision": null, "about": "Does 'Not sure' count like a wrong answer?", "now": "Yes, for what is asked next and for the groups. It stays 'unsure' in every record."},
+    {"decision": null, "about": "Do three misses about walking and stopping end the questions?", "now": "Yes, with Unit 2 as the place to begin. Units 3 to 5 stay not assessed."},
+    {"decision": null, "about": "Where to begin after three misses about walking when the Unit 1 question was not answered right either?", "now": "Unit 1, because it comes first. What is said to be missing stays where to stop in a list."},
+    {"decision": null, "about": "May a learner do it again?", "now": "Only when nothing was answered the first time, so a question is never answered twice."}
+  ]
+}

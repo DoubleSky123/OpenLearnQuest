@@ -65,6 +65,21 @@ same in every group, no model. Its questions are predictions (no marks, "Not sur
 an answer), never lesson questions; "See an example first" and "Skip the warm-up" are
 on its first screen, skip on each question too. Then the lesson's first screen comes
 back and its first question is next.
+
+A placement-first run (TA6.6 phase B, placement_first.py; TUTOR_AGENT_PLACEMENT=first)
+finds a starting point before any unit: plan "placement", a few short questions chosen by
+a versioned route (placement_engine.py), the same in every group, no model. It has no
+focus, no course session and nothing to count: its end screen is `placed`, with why it
+ended. A unit chosen on the map (intent "lesson") then turns this same run into that
+unit's lesson, once, whether the questions are over or not.
+
+The learning map (TA6.6 phase D, learning_path.py; TUTOR_AGENT_MAP=open) opens a lesson in
+any of the five units: course.opening decides it, the lesson keeps that access, and nothing
+else in the course is unlocked. `path` and `placement_profile` (phase C, placement_report.py)
+only read. While any part of TA6.6 is on, opening something over unfinished work asks first
+(`Unfinished`, 409) and closes only the run the student agreed to leave. What the map
+suggested and what the student chose are kept with the lesson (`map` in run_started /
+unit_chosen).
 """
 from __future__ import annotations
 
@@ -73,6 +88,7 @@ import hashlib
 import json
 import random
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 from sqlalchemy import select, update
@@ -84,14 +100,15 @@ from ...models.teaching import (LearnerProfile, LearningEvidence, MasteryAssessm
 from .. import adaptive_controller as lab
 from .. import rand
 from ..adaptive_lessons import TASKS as LAB_TASKS
-from . import (assessment, assign, baseline, catalog, course, decisions, grading, lesson_teacher, memory,
-               placement, projection, questions, runtime, tasks)
+from . import (assessment, assign, baseline, catalog, course, decisions, grading, learning_path, lesson_teacher,
+               memory, placement, placement_first, placement_report, projection, questions, receipts, runtime, tasks)
 from . import turns
 from . import candidates as C
 from . import events as ev
 from . import items as ta_items
-from .contracts import (DEFAULT_SCOPE, INTERRUPTING, ActionRequest, AskRequest, CreateRun, SeenRequest,
-                        ShownRequest)
+from . import placement_engine as engine
+from .contracts import (DEFAULT_SCOPE, INTERRUPTING, LEFT, ActionRequest, AskRequest, CreateRun, ProfileShown,
+                        SeenRequest, ShownRequest)
 from .policies import (POLICIES, SCRIPT as _SCRIPT, Proposal, RulePolicy, entry_of, opening_left,  # noqa: F401
                        purpose_of)
 
@@ -120,6 +137,7 @@ ALLOWED = {
     "help": {"continue", "decline", "pause"},
     "paused": {"resume"},
     "summary": {"finish"},
+    "placed": set(),                 # a starting point was looked for: the next move is a unit on the map
     "ended": set(),
 }
 NEEDS_INSTANCE = {"submit", "help", "accept", "decline", "skip", "reveal", "animate"}
@@ -142,6 +160,7 @@ SAY = {
     "ended": "This plan is finished.",
     "lesson_summary": "That is the end of this lesson.",       # a unit's lesson is not a "plan" to the student
     "lesson_ended": "This lesson is finished.",
+    "starting_closed": "These questions are closed. Your answers are saved.",
 }
 
 HOW = {
@@ -178,6 +197,15 @@ class Raced(Conflict):
     """Opening a plan: another request changed the active plan between our read and our
     write (two tabs, a double click, React's development double mount resending the same
     request). `open_run` reads again once; a second race is a plain 409."""
+
+
+class Unfinished(Conflict):
+    """409 with a question: opening this would close work under way (learning_path.leaving).
+    Nothing was changed; the page asks, and sends the answer."""
+
+    def __init__(self, body: dict):
+        super().__init__(body["detail"])
+        self.body = body
 
 
 class Invalid(Exception):
@@ -228,6 +256,16 @@ def _lesson_item(st: dict, inst: TeachingInstance | None) -> bool:
             and not _member(st, inst))
 
 
+def _placing(run: TeachingRun | None) -> bool:
+    """A placement-first run: finding a starting point, no unit chosen yet."""
+    return run is not None and (run.state or {}).get("plan") == placement_first.PLAN
+
+
+def _placement_question(st: dict, inst: TeachingInstance | None) -> bool:
+    """One of the questions of a placement-first run."""
+    return st.get("plan") == placement_first.PLAN and inst is not None and inst.purpose == "diagnose"
+
+
 def _game_item(st: dict, inst: TeachingInstance | None) -> bool:
     """A lesson's practice or review question: the game's own teaching applies (Group A)."""
     return _lesson_item(st, inst) and inst.purpose in HELP_PURPOSES
@@ -236,6 +274,13 @@ def _game_item(st: dict, inst: TeachingInstance | None) -> bool:
 def actions(state: dict, inst: TeachingInstance | None) -> list[str]:
     screen = state["screen"]
     acts = set(ALLOWED.get(screen, set()))
+    if state.get("plan") == placement_first.PLAN:    # finding a starting point
+        if not placement_first.usable(state.get("attempt")):
+            return []                                # its questions are gone from this server: only a new one opens
+        if screen == "welcome":
+            acts |= {"help", "skip"}                 # see an example first, or choose a unit instead
+        elif screen == "task":
+            acts.add("finish")                       # "End the questions": the answers so far are kept
     if screen == "welcome" and placement.running(state):
         acts |= {"help", "skip"}                     # the warm-up: see an example first, or skip it
     if screen == "task":
@@ -270,7 +315,17 @@ def _planned(state: dict) -> int:
         return len(state.get("script") or [])
     if state.get("plan") == "game":
         return course.MAX_ITEMS                       # a lesson ends after the game's session length
+    if state.get("plan") == placement_first.PLAN:     # at most: it usually ends sooner
+        at = state.get("attempt")
+        return engine.most(placement_first.files(at)[0]) if placement_first.usable(at) else len(at["log"])
     return C.SESSION_LEN
+
+
+def done_count(state: dict) -> int:
+    """Items behind the student in this run: the plan's list, or a placement's questions."""
+    if state.get("plan") == placement_first.PLAN:
+        return len(state["attempt"]["log"])
+    return len(state.get("finished") or [])
 
 
 def _text(state: dict, key: str | None) -> str | None:
@@ -304,7 +359,7 @@ def view(db: Session, run: TeachingRun, state: dict | None = None) -> dict:
         "run_id": run.id, "revision": run.revision, "status": run.status, "screen": screen,
         "actions": actions(state, inst),
         "message": _text(state, state.get("message")),
-        "progress": {"done": len(state.get("finished") or []), "planned": _planned(state)},
+        "progress": {"done": done_count(state), "planned": _planned(state)},
     }
     if inst is not None and screen in ("task", "result", "help"):
         task = tasks.view(inst.public_payload, state.get("progress"))
@@ -373,6 +428,8 @@ def view(db: Session, run: TeachingRun, state: dict | None = None) -> dict:
     if pl and (pl.get("status") == "running" or screen == "welcome"):
         out["placement"] = {"status": pl["status"], "asked": len(pl.get("answers") or {}), "most": placement.MOST,
                             "labels": placement.labels(pl["status"], out["actions"])}
+    if state.get("plan") == placement_first.PLAN:
+        out["placement"] = placement_first.view(state, out["actions"])
     return out
 
 
@@ -444,7 +501,8 @@ def milestones(db: Session, run: TeachingRun) -> list[dict]:
 # ── requests: receipts and digests ─────────────────────────────────────────────
 
 def digest_of(path: str, body: dict) -> str:
-    data = {k: v for k, v in body.items() if k != "request_id"}
+    # these two came with TA6.6 phase D: a request without them keeps the digest it had before
+    data = {k: v for k, v in body.items() if k != "request_id" and not (k in ("leaving", "receipt") and v is None)}
     raw = json.dumps({"path": path, "body": data}, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(raw.encode()).hexdigest()
 
@@ -499,11 +557,14 @@ def _plan_for(db: Session, user_id: str, module_id: str, scope: str, assigned: s
 
 def _end_reason(body: CreateRun, current: TeachingRun, switching: bool) -> str:
     """Why opening a plan ends the active one: an old practice plan moved into the
-    game (migrated), another unit or skill (restart / challenge), start over."""
-    if body.restart or not switching:
+    game (migrated), another unit or skill (restart / challenge), start over. A yes to closing
+    it (`leaving`) comes with `restart`: a check opened that way is still a check."""
+    if not switching or (body.restart and not (body.leaving and body.intent == "challenge")):
         return "restart"
     if body.intent == "lesson":
         return "migrated" if not (current.objective or "").startswith("lesson:") else "restart"
+    if body.intent == "placement":                    # an old practice plan, or questions this server no longer has
+        return "restart" if (current.objective or "").startswith(("lesson:", "challenge:")) else "migrated"
     return "challenge"
 
 
@@ -532,39 +593,63 @@ def _open_run(db: Session, user_id: str, body: CreateRun) -> dict:
         return _replay(db, rec, digest)
     scope = DEFAULT_SCOPE
     current = active_run(db, user_id, body.module_id, scope)
-    objective, script, unit = "singly_basics", None, None
+    if body.leaving is not None and (current is None or learning_path.named(current) != body.leaving):
+        body = body.model_copy(update={"restart": False})       # the work they agreed to leave is over already
+    objective, script, unit, wish, again = "singly_basics", None, None, None, False
+    access = None
+    # a placement-first run whose questions or rules this server no longer has: it can only close
+    gone = _placing(current) and not placement_first.usable(current.state.get("attempt"))
     if body.intent == "challenge":
         if body.goal not in assessment.rubric()["skills"]:
             raise Invalid("Say which skill to check.")
         objective = f"challenge:{body.goal}"
     elif body.intent == "lesson":                   # a unit card of the regular game (TA6.5)
         op = body.focus.operation if body.focus else None
-        unit = course.unit_for(course.gm.get_mastery_map(db, user_id, body.module_id), op)
+        unit, access = course.opening(db, user_id, body.module_id, op, None if body.restart else current)
         if unit is None:
+            if runtime.map_open():                   # every unit is open: this is none of them
+                raise Invalid(learning_path.UNKNOWN_UNIT)
             raise Conflict("This unit is not open yet.")
         objective = f"lesson:{unit.id}"
-    # a lesson whose last question closed (its summary is up) is over: a unit card opens a new one
-    over = current is not None and (current.state or {}).get("plan") == "game" and current.screen == "summary"
-    switching = (body.intent in ("challenge", "lesson")
-                 and (current is None or current.objective != objective or over))
+        _ask_before_leaving(body, current, objective, "unit", unit)
+        if _placing(current) and not gone:           # the unit was chosen: the same run goes on as its lesson
+            return _begin_unit(db, user_id, body, digest, current, unit, access)
+    elif body.intent == "placement":                # a starting point before any unit (TA6.6 B)
+        objective = placement_first.PLAN
+        wish = _wished(body)
+        again = _may_place(db, user_id, body, scope, current)
+    # a lesson whose last question closed (its summary is up) is over: a unit card opens a new one.
+    # Finding a starting point leaves any plan on its summary, and an attempt that may be done again
+    over = again or (current is not None and current.screen == "summary"
+                     and (body.intent == "placement" or (current.state or {}).get("plan") == "game"))
+    switching = (body.intent in ("challenge", "lesson", "placement")
+                 and (current is None or current.objective != objective or over or gone))
     if current is not None and not body.restart and not switching:
         if decisions.orphaned((current.state or {}).get("pending")):
             _recover(db, current, body.request_id, digest)
+        if wish is not None and wish != current.state["attempt"].get("preferred"):
+            _wish(db, current, wish, body.request_id, digest)
         _project(db, ev.Facts(db, current, current.revision, request_id=body.request_id, digest=digest))
         response = view(db, current)
         _store(db, current, user_id, body.request_id, digest, response)
         return _commit(db, user_id, body.request_id, digest, response)
     assigned = assign.resolve(db, user_id, body.module_id, scope)     # before anything the groups do differently
-    plan = "fixed"
+    plan, past, chosen = "fixed", [], None
     if body.intent == "lesson":
         plan = "game"
+        past = placement_first.history(db, user_id, body.module_id, scope)
+        chosen = _chosen(db, user_id, body, scope, current, unit, access, past)     # the map as it stands, before anything closes
+    elif body.intent == "placement":
+        plan = placement_first.PLAN
     elif body.intent == "challenge":
         found = assessment.challenge_plan(db, user_id, body.goal, module_id=body.module_id, scope=scope)
         if not found["items"]:
             raise Conflict(found["say"])
+        _ask_before_leaving(body, current, objective, "check")
         script = [{"item": x["item_key"], "purpose": x["purpose"], "target": x.get("target"),
                    "intra": x.get("intra"), "seed": x.get("seed")} for x in found["items"]]
-    else:
+    else:                                           # an old practice plan: no page of the learner's opens one now
+        _ask_before_leaving(body, current, objective, "practice")
         plan = _plan_for(db, user_id, body.module_id, scope, assigned.policy)
     restart_of = None
     if current is not None:
@@ -578,32 +663,31 @@ def _open_run(db: Session, user_id: str, body: CreateRun) -> dict:
         restart_of = current.id
     state0 = initial_state(script, plan)
     if unit is not None:                            # a lesson opens on its unit, as the path shows it
-        title, text = baseline.lesson_welcome(unit)
-        state0["message"] = None
         warm = placement.due(db, user_id, body.module_id, scope)
         if warm is not None:                        # the first lesson: the warm-up comes first (placement.py)
-            state0["placement"] = warm
-            turns.set_turn(state0, "placement_welcome", 0, text=f"{unit.big_idea} {placement.WARM_UP}", title=title)
+            state0.update(message=None, placement=warm)
+            turns.set_turn(state0, "placement_welcome", 0, text=f"{unit.big_idea} {placement.WARM_UP}",
+                           title=baseline.lesson_welcome(unit)[0])
         else:
-            back = _welcome_back(db, user_id, body.module_id, scope, assigned.policy, state0)
-            turns.set_turn(state0, "lesson_welcome", 0, text=f"{back} {text}" if back else text, title=title)
+            _lesson_welcome(db, user_id, body.module_id, scope, assigned.policy, state0, unit, 0)
+    elif body.intent == "placement":                # the last attempt, when it was cut off, else a new one
+        at = placement_first.opening(placement_first.history(db, user_id, body.module_id, scope), wish,
+                                     placement_first.watched(db, user_id, body.module_id, scope))
+        state0.update(message=None, attempt=at)
+        _placement_welcome(state0, 0)
     run = TeachingRun(id=ev.new_id("tr"), user_id=user_id, module_id=body.module_id, scope=scope,
                       objective=objective, assigned_policy=assigned.policy,
                       policy_version=decisions.POLICY_VERSION, revision=0,
                       screen="welcome", state=state0, status="active", active_slot="1",
                       started_at=ev.now(), updated_at=ev.now())
     if unit is not None:
-        run.focus = {"operation": body.focus.operation, "unit": unit.id}
+        run.focus = course.focus_of(body.focus.operation, unit, access)
         run.course_session_id = course.open_session(db, user_id, body.module_id).id
     db.add(run)
     try:
         db.flush()
-    except IntegrityError:             # another tab opened one first: resume it
-        db.rollback()
-        current = active_run(db, user_id, body.module_id, scope)
-        if current is None:
-            raise Conflict("Could not open a plan. Try again.") from None
-        return view(db, current)
+    except IntegrityError:             # another tab opened one first: open_run starts over and finds it
+        raise Raced("This plan just changed. Reload and try again.") from None
     facts = ev.Facts(db, run, 0, request_id=body.request_id, digest=digest)
     facts.add("run_started", {"policy": policy_for(run).name, "assigned_policy": run.assigned_policy,
                               "assignment": {"id": assigned.id, "source": assigned.source,
@@ -612,7 +696,9 @@ def _open_run(db: Session, user_id: str, body: CreateRun) -> dict:
                               "focus": run.focus, "course_session_id": run.course_session_id,
                               "mode": decisions.mode_for(run), "policy_version": decisions.POLICY_VERSION,
                               "bank_version": tasks.BANK_VERSION, "state_version": STATE_VERSION,
-                              "restart_of": restart_of})
+                              "restart_of": restart_of, **_attempt_started(run.state),
+                              **({"map": chosen} if chosen else {})})
+    _end_cut_off(facts, past)
     if decisions.mode_for(run) == "agent" and not placement.running(run.state):   # the first item, asked ahead
         state = copy.deepcopy(run.state)
         m = Move(db, run, state, None, facts, None)
@@ -622,6 +708,160 @@ def _open_run(db: Session, user_id: str, body: CreateRun) -> dict:
     response = view(db, run)
     _store(db, run, user_id, body.request_id, digest, response)
     return _commit(db, user_id, body.request_id, digest, response)
+
+
+# ── a placement-first run opens, and becomes a lesson (placement_first.py) ─────
+
+def _ask_before_leaving(body: CreateRun, current: TeachingRun | None, objective: str, to: str, unit=None) -> None:
+    """Opening `objective` would close `current`. When work is under way in it the student is
+    asked first: a 409 that changes nothing. Their yes names this run and what it is now
+    (`leaving`); a bare `restart` starts the same thing over and is no yes to anything else.
+    While any part of TA6.6 is on: TA6.5's own page closes the work, as it always did."""
+    if not runtime.ta66() or current is None or current.objective == objective or (body.restart and body.leaving):
+        return
+    way = learning_path.under_way(current)
+    if way is not None:
+        raise Unfinished(learning_path.leaving(way, learning_path.named(current), to, unit, open_map=runtime.map_open()))
+
+
+def _chosen(db: Session, user_id: str, body: CreateRun, scope: str, current: TeachingRun | None, unit, access: str,
+            past: list[dict] | None = None) -> dict | None:
+    """What this lesson's record keeps of the map it is opened from (None: TA6.5's page)."""
+    if not runtime.ta66():
+        return None
+    past = placement_first.history(db, user_id, body.module_id, scope) if past is None else past
+    page = receipts.read(body.receipt, receipts.MAP, user_id=user_id, module_id=body.module_id, scope=scope)
+    if page is not None and not _still_on_record(db, user_id, body.module_id, scope, page, page.says["suggestion"], past):
+        page = None
+    return learning_path.chosen(_here(db, user_id, body.module_id, scope, current, past=past), unit, access, page,
+                                sent=body.receipt is not None)
+
+
+def _still_on_record(db: Session, user_id: str, module_id: str, scope: str, page: receipts.Receipt, about: dict | None,
+                     past: list[dict]) -> bool:
+    """Is a page's receipt about the record this learner has now? Not after a test account was
+    cleared: the facts it was made from, or the attempt it is `about`, are gone."""
+    return (page.as_of_seq <= ev.last_seq(db, user_id, module_id, scope)
+            and (about is None or any(a["id"] == about["attempt"] for a in past)))
+
+
+def _end_cut_off(facts: ev.Facts, past: list[dict]) -> None:
+    """A lesson opens in a run of its own while the questions about a starting point were cut
+    off (another plan, a reassignment). Choosing a unit ends them, as it does while they are on
+    screen: they are never gone on with after a lesson, or answers from before and after the
+    teaching would read as one attempt. Its outcome is written in the lesson's run and names
+    the attempt. One without an answer has nothing to end and can still be begun."""
+    last = past[-1] if past else None
+    if (last is None or last["status"] != placement_first.INTERRUPTED or not placement_first.usable(last)
+            or not any(engine.given(e) for e in last["log"])):
+        return
+    rules, bank = placement_first.files(last)
+    run = facts.run
+    barred = frozenset(ev.withdrawn(facts.db, run.user_id, run.module_id, run.scope).values())
+    out = engine.outcome(rules, bank, last["log"], engine.by_learner(last["log"], unit=True), barred=barred)
+    facts.add("placement_ended", {**placement_first.tags(last), **placement_first.versions(last), **out,
+                                  "examples": list(last["examples"]), "preferred": last["preferred"]})
+
+
+def _wished(body: CreateRun) -> dict | None:
+    """The unit card the student came from: a wish kept with the attempt, open or not."""
+    if body.focus is None:
+        return None
+    wish = placement_first.preferred_of(body.focus.operation)
+    if wish is None:
+        raise Invalid(learning_path.UNKNOWN_UNIT)
+    return wish
+
+
+def _may_place(db: Session, user_id: str, body: CreateRun, scope: str, current: TeachingRun | None) -> bool:
+    """May "Find your starting point" open now? Checked before anything is ended: a refusal
+    (409) writes nothing. One under way goes on, whatever the switch says by now. True: the
+    active run's own attempt is over and may be done again (nothing was answered in it)."""
+    mine = current.state["attempt"] if _placing(current) else None
+    going_on = mine is not None and placement_first.usable(mine) and not body.restart
+    if going_on and mine["status"] == placement_first.RUNNING:
+        return False
+    past = placement_first.history(db, user_id, body.module_id, scope)
+    begin = runtime.placement_first() and placement_first.may_begin(past)
+    if going_on:                                      # its end screen: stay there, unless it may be done again
+        return begin
+    if not begin:
+        raise Conflict(placement_first.DONE if runtime.placement_first() else placement_first.CLOSED)
+    _ask_before_leaving(body, current, placement_first.PLAN, "placement")
+    return False
+
+
+def _attempt_started(state: dict) -> dict:
+    """What a placement-first run says of its attempt when it opens: the versions it keeps,
+    how many answers it goes on from (None: a new attempt), and the examples watched before."""
+    if state.get("plan") != placement_first.PLAN:
+        return {}
+    at = state["attempt"]
+    return {"placement": {**placement_first.versions(at), "attempt": at["id"], "picked_up": at["picked_up"],
+                          "preferred": at["preferred"], "examples": list(at["examples"])}}
+
+
+def _wish(db: Session, run: TeachingRun, wish: dict, request_id: str, digest: str) -> None:
+    """Opened again from another unit card: the wish is the latest card's."""
+    new_rev = run.revision + 1
+    if not _bump(db, run, run.revision, new_rev):
+        raise Raced("This plan just changed. Reload and try again.")
+    state = copy.deepcopy(run.state)
+    state["attempt"]["preferred"] = wish
+    facts = ev.Facts(db, run, new_rev, request_id=request_id, digest=digest)
+    facts.add("navigated", {"action": "wish", "preferred": wish, **placement_first.tags(state["attempt"])})
+    run.state = state
+    db.flush()
+
+
+def _begin_unit(db: Session, user_id: str, body: CreateRun, digest: str, run: TeachingRun, unit, access: str) -> dict:
+    """A unit chosen on the map while a starting point is being found, or once it was: the
+    same run goes on as that unit's lesson, once (a second choice finds a lesson). An
+    attempt still running ends first; its answers stay in this run's facts, where both
+    agent policies may read them. From here it is a lesson like any other: its own course
+    session, the unit's welcome, in Group B the first question asked for ahead."""
+    chosen = _chosen(db, user_id, body, run.scope, run, unit, access)     # the map as it stands, before the questions end
+    new_rev = run.revision + 1
+    if not _bump(db, run, run.revision, new_rev):
+        raise Raced("This plan just changed. Reload and try again.")
+    state = copy.deepcopy(run.state)
+    inst = db.get(TeachingInstance, state["instance"]) if state.get("instance") else None
+    facts = ev.Facts(db, run, new_rev, request_id=body.request_id, digest=digest)
+    m = Move(db, run, state, inst, facts, None)
+    closing = None
+    if state["attempt"]["status"] == placement_first.RUNNING:
+        _placement_over(m, engine.by_learner(state["attempt"]["log"], unit=True))
+        if state["attempt"]["exit"]["reason"] == engine.CHOSE_UNIT:    # said before the unit's welcome
+            closing = placement_first.CLOSED_NOW
+    at = state["attempt"]
+    run.objective = f"lesson:{unit.id}"
+    run.focus = course.focus_of(body.focus.operation, unit, access)
+    run.course_session_id = course.open_session(db, user_id, run.module_id).id
+    facts.add("unit_chosen", {"operation": body.focus.operation, "unit": unit.id, "preferred": at.get("preferred"),
+                              "exit": (at.get("exit") or {}).get("reason"), "course_session_id": run.course_session_id,
+                              "policy_version": decisions.POLICY_VERSION,
+                              **placement_first.tags(at), **({"map": chosen} if chosen else {})})
+    m.inst, m.state = None, initial_state([], "game")
+    m.state["attempt"] = placement_first.reference(at)
+    _sync_state(m)                                    # who decides from here is read from the run's plan
+    _lesson_welcome(db, user_id, run.module_id, run.scope, run.assigned_policy, m.state, unit, new_rev, first=closing)
+    if decisions.mode_for(run) == "agent":
+        _request_between(m, "start")
+    _save(m)
+    _project(db, facts)
+    response = view(db, run, m.state)
+    _store(db, run, user_id, body.request_id, digest, response)
+    return _commit(db, user_id, body.request_id, digest, response)
+
+
+def _lesson_welcome(db: Session, user_id: str, module_id: str, scope: str, policy: str, state: dict, unit,
+                    revision: int, first: str | None = None) -> None:
+    """The unit's own first screen, after `first` (what just closed) and what the memory
+    group hears about its last lesson."""
+    title, text = baseline.lesson_welcome(unit)
+    state["message"] = None
+    back = _welcome_back(db, user_id, module_id, scope, policy, state)
+    turns.set_turn(state, "lesson_welcome", revision, text=" ".join(x for x in (first, back, text) if x), title=title)
 
 
 def _welcome_back(db: Session, user_id: str, module_id: str, scope: str, policy: str, state0: dict) -> str | None:
@@ -738,6 +978,8 @@ def act(db: Session, user_id: str, run_id: str, body: ActionRequest) -> dict:
     if body.revision != run.revision:
         raise Conflict("This page is out of date. Reload to see where you are.")
     state = copy.deepcopy(run.state)
+    if _placing(run) and not placement_first.usable(state.get("attempt")):
+        raise Conflict(placement_first.CHANGED)
     inst = db.get(TeachingInstance, state["instance"]) if state.get("instance") else None
     if body.action not in actions(state, inst):
         raise Invalid(f"'{body.action}' is not available on this screen.")
@@ -760,6 +1002,8 @@ def act(db: Session, user_id: str, run_id: str, body: ActionRequest) -> dict:
         if _placement_item(state, inst):           # a warm-up answer: the example watched before it is help
             evs = placement.example_facts(db, run.user_id, run.module_id, run.scope,
                                           (state.get("placement") or {}).get("examples")) + evs
+        elif _placement_question(state, inst):     # ... on the questions the rules say it helps with
+            evs = _example_before(db, run, state, inst) + evs
         help_before = ev.assistance(evs)           # before this answer, from the facts
     elif body.answer is not None:
         raise Invalid("Only a submission carries an answer.")
@@ -845,7 +1089,7 @@ def _view_ms(m: Move) -> dict:
 
 
 def _start(m: Move) -> None:
-    m.facts.add("navigated", {"action": "start", "from": "welcome", **_view_ms(m)})
+    m.facts.add("navigated", {"action": "start", "from": "welcome", **_attempt_tags(m.state), **_view_ms(m)})
     _advance(m, "start")
 
 
@@ -935,6 +1179,9 @@ def _advance(m: Move, trigger: str) -> None:
     """Put the next item on screen: the one prepared ahead, or a decision now."""
     if placement.running(m.state):                 # the first lesson's warm-up comes first
         _placement_next(m, trigger)
+        return
+    if m.state.get("plan") == placement_first.PLAN:    # finding a starting point: its route decides
+        _placement_go_on(m, trigger)
         return
     st = m.state
     prepared = st.get("prepared") or {}
@@ -1031,6 +1278,139 @@ def _placement_example(m: Move) -> None:
     turns.set_turn(st, "placement_example", m.facts.revision, text=placement.EXAMPLE_LINE)
 
 
+# ── finding a starting point, before a unit (placement_first.py, placement_engine.py) ─
+
+def _attempt_tags(st: dict) -> dict:
+    """What marks a fact as a placement-first attempt's own ({} in any other run)."""
+    return placement_first.tags(st["attempt"]) if st.get("plan") == placement_first.PLAN else {}
+
+
+def _placement_now(m: Move) -> tuple[dict, dict, set[str]]:
+    """The attempt's rules, its questions, and those this student may not be asked (again),
+    after the log is brought up to date: a question found faulty by now is marked, in
+    whichever run that was recorded. Every step of the route and every outcome starts here.
+    This move holds the student's profile lock, so a correction is on record before it, and
+    counts, or comes after it."""
+    at = m.state["attempt"]
+    gone = ev.withdrawn(m.db, m.run.user_id, m.run.module_id, m.run.scope)
+    at["log"] = placement_first.marked(at["log"], gone)
+    return (*placement_first.files(at), set(gone.values()))
+
+
+def _placement_go_on(m: Move, trigger: str) -> None:
+    """The route's next question for the answers so far, or its end. Code decides it from
+    the attempt's own rules, the same in every group: a decision row says which step asked
+    and why, no model is asked."""
+    st = m.state
+    at = st["attempt"]
+    rules, bank, barred = _placement_now(m)
+    move = engine.next_move(rules, bank, at["log"], barred)
+    if isinstance(move, engine.Exit):
+        _placement_over(m, move)
+        return
+    p = placement_first.proposal(move, at, barred)
+    row = decisions.create(m.db, m.run, kind="between", trigger=trigger, status="executed", executor="script",
+                           base_revision=m.facts.revision, as_of_seq=m.facts.profile.last_seq, rule=p, cards=[])
+    _between(m, p, row.id, "script", trigger, now=True)
+    st["why"] = None                               # Mira's line says what it is
+    _placement_line(m)
+
+
+def _placement_welcome(st: dict, revision: int) -> None:
+    title, text = placement_first.welcome(st["attempt"])
+    turns.set_turn(st, "starting_point", revision, text=text, title=title)
+
+
+def _placement_line(m: Move) -> None:
+    turns.set_turn(m.state, "starting_question", m.facts.revision,
+                   text=placement_first.question_text(len(m.state["attempt"]["log"]) + 1))
+
+
+def _example_line(m: Move) -> None:
+    turns.set_turn(m.state, "starting_example", m.facts.revision, text=placement_first.EXAMPLE_LINE)
+
+
+def _example_before(db: Session, run: TeachingRun, st: dict, inst: TeachingInstance) -> list[TeachingEvent]:
+    """The example's facts, when it was watched before this question and the attempt's
+    rules count it as help on it."""
+    at = st["attempt"]
+    if not at["examples"] or not engine.counts_as_help(placement_first.files(at)[0], inst.item_key):
+        return []
+    return placement.example_facts(db, run.user_id, run.module_id, run.scope, at["examples"])
+
+
+def _seen_elsewhere(db: Session, run: TeachingRun, inst: TeachingInstance, attempt: str) -> bool:
+    """Was this question on this student's screen before, outside this attempt? A question
+    that was open when the attempt was cut off, and is asked again, was not."""
+    rows = db.execute(select(TeachingInstance.private_grading)
+                      .join(TeachingRun, TeachingRun.id == TeachingInstance.run_id)
+                      .where(TeachingInstance.user_id == inst.user_id, TeachingInstance.id != inst.id,
+                             TeachingInstance.exposure_key == inst.exposure_key,
+                             TeachingInstance.issued_at.isnot(None), TeachingRun.scope == run.scope)).scalars()
+    return any(((p or {}).get("placement") or {}).get("attempt") != attempt for p in rows)
+
+
+def _placement_tags(m: Move) -> dict:
+    """What marks an answer as a placement's own: the warm-up's version, or for a starting
+    point the attempt, the step of its route, and how the answer was given."""
+    st, inst = m.state, m.inst
+    if _placement_item(st, inst):
+        return {"placement": st["placement"]["version"]}
+    if not _placement_question(st, inst):
+        return {}
+    mine = inst.private_grading["placement"]
+    return {**_attempt_tags(st), "route_step": mine["step"], "item_version": mine["item_version"],
+            "assisted": bool(_example_before(m.db, m.run, st, inst)),
+            "seen_before": _seen_elsewhere(m.db, m.run, inst, st["attempt"]["id"])}
+
+
+def _placement_logged(m: Move, own: dict, outcome: str, trigger: str) -> None:
+    """One question of the attempt is behind the student (answered, or skipped): into its
+    log, then what comes next."""
+    m.state["attempt"]["log"].append(placement_first.entry(
+        own["route_step"], m.inst.item_key, outcome, instance=m.inst.id, assisted=own["assisted"],
+        seen_before=own["seen_before"]))
+    _placement_go_on(m, trigger)
+
+
+def _placement_over(m: Move, ended: engine.Exit) -> None:
+    """The attempt ends, once: a question still on screen is left unanswered, and the whole
+    outcome is recorded. What is on screen next is why it ended, never how the answers
+    went; nothing is prepared or asked for until a unit is chosen."""
+    st = m.state
+    at = st["attempt"]
+    left = None
+    if m.inst is not None and m.inst.status in ("issued", "shown"):
+        left = m.inst.item_key
+        _close(m, "chose_unit" if ended.reason == engine.CHOSE_UNIT else "stopped")
+    rules, bank, barred = _placement_now(m)
+    out = engine.outcome(rules, bank, at["log"], ended, left_open=left, barred=barred)
+    at.update(status=placement_first.ENDED, exit=placement_first.public_exit(out))
+    m.facts.add("placement_ended", {**placement_first.tags(at), **placement_first.versions(at), **out,
+                                    "examples": list(at["examples"]), "preferred": at.get("preferred")})
+    st.update(screen="placed", instance=None, result=None, offer=None, help=None, why=None, message=None, prepared=None,
+              turn=None)
+    m.inst = None
+    line = placement_first.end_line(at["exit"])
+    if line is not None:
+        turns.set_turn(st, "starting_end", m.facts.revision, title=line[0], text=line[1])
+
+
+def _starting_example(m: Move) -> None:
+    """"See an example" before the first question: help, on the questions the rules name."""
+    st = m.state
+    at = st["attempt"]
+    rules = placement_first.files(at)[0]
+    hid = ev.new_id("th")
+    m.facts.add("help_requested", {"target": None, "item_key": None, **_attempt_tags(st), **_view_ms(m)})
+    m.facts.add("help_delivered", {"help_id": hid, "help_kind": "demo", "ref": rules["example"]["ref"], "target": None,
+                                   "item_key": None, "by": "teacher", "covers": None, **_attempt_tags(st)})
+    at["examples"].append(hid)
+    st.update(screen="help", help={"help_id": hid, "kind": "demo", "teach": False, "back": "welcome",
+                                   "demo": placement_first.example_view(rules)})
+    _example_line(m)
+
+
 def _prepare_next(m: Move) -> None:
     """Decide the next item while the student reads this result, and build it.
     A prepared item is not exposure: only issuing puts it on screen."""
@@ -1104,13 +1484,17 @@ def _prepare(m: Move, p: Proposal, *, member: bool = False, decision_id: str | N
     form = p.seed if p.seed is not None else seed % 1000
     with rand.seeded(seed):                         # one seed = one board (board_seed rebuilds it)
         built = tasks.build(p.item_key, intra=p.intra or INTRA, seed=form, target_misconception=p.target,
-                            rng=random.Random(seed))
+                            rng=random.Random(seed), bank=((p.basis or {}).get("placement") or {}).get("bank"))
     private = dict(built.private, target_keys=built.target_keys, targets=built.targets)
+    if m.state.get("plan") == placement_first.PLAN:  # which attempt asks, and which step of its route
+        own = p.basis["placement"]
+        private["placement"] = {**{k: own[k] for k in ("attempt", "step", "bank", "rules")},
+                                "item_version": built.private.get("item_version") or built.bank_version}
     if (p.basis or {}).get("course"):               # a lesson's question: what the course records
         private.update(course=p.basis["course"], intra=p.intra or INTRA, emotion=p.basis.get("emotion"))
     inst = TeachingInstance(
         id=tasks.new_instance_id(), run_id=m.run.id, user_id=m.run.user_id, item_key=built.item_key,
-        family_id=None, exposure_key=built.exposure_key, bank_version=tasks.BANK_VERSION, board_seed=str(seed),
+        family_id=None, exposure_key=built.exposure_key, bank_version=built.bank_version, board_seed=str(seed),
         board_json=built.board, public_payload=built.public, private_grading=private, purpose=p.purpose,
         skill_map_version=None, status="prepared", created_at=ev.now())
     m.db.add(inst)
@@ -1119,7 +1503,7 @@ def _prepare(m: Move, p: Proposal, *, member: bool = False, decision_id: str | N
         m.state["episode"].setdefault("members", []).append(inst.id)
         m.facts.episode = m.state["episode"]
     m.facts.add("candidate_prepared", {"item_key": built.item_key, "purpose": p.purpose,
-                                       "exposure_key": built.exposure_key, "bank_version": tasks.BANK_VERSION,
+                                       "exposure_key": built.exposure_key, "bank_version": built.bank_version,
                                        "targets": built.targets, "target_misconception": p.target},
                 instance_id=inst.id, decision_id=decision_id)
     if not member:
@@ -1178,6 +1562,7 @@ def _submit(m: Move) -> None:
     target_key = (private.get("target_keys") or {}).get(g.target)
     if g.outcome == "wrong" and inst.purpose not in NO_EPISODE:
         _open_episode(m, inst)
+    own = _placement_tags(m)
     m.facts.add(_answer_kind(inst), {
         "item_key": inst.item_key, "bank_version": inst.bank_version, "purpose": inst.purpose,
         "interaction": g.interaction, "target": g.target, "exposure_key": target_key,
@@ -1186,8 +1571,7 @@ def _submit(m: Move) -> None:
         "prior_exposures": _prior_exposures(m.db, m.run, inst, target_key) if target_key else 0,
         "misconception_candidates": g.misconception_candidates,
         "misconceptions_available": grading.available(private, g.target),
-        "step": grading.step_of(private, g.target), "detail": g.detail, **_view_ms(m),
-        **({"placement": st["placement"]["version"]} if _placement_item(st, inst) else {}),
+        "step": grading.step_of(private, g.target), "detail": g.detail, **_view_ms(m), **own,
     }, instance_id=inst.id)
     if g.outcome == "correct":
         prog["solved"][g.target] = g.solved
@@ -1222,6 +1606,10 @@ def _submit(m: Move) -> None:
         _close(m, "answered")
         st["placement"]["answers"][private["task"]] = g.outcome
         _placement_next(m, "placement_answer")
+        return
+    if complete and _placement_question(st, inst):    # a starting point's question: no marks, the next one at once
+        _close(m, "answered")
+        _placement_logged(m, own, g.outcome, "placement_answer")
         return
     if complete:
         if inst.purpose in NO_FEEDBACK:
@@ -1306,20 +1694,22 @@ def _open_episode(m: Move, inst: TeachingInstance) -> None:
 def _close(m: Move, reason: str) -> str:
     inst, st = m.inst, m.state
     how = _how(m.db, m.run, inst, st["progress"], reason)
+    ours = course.counts_for_course(m.run, inst)
+    counted = ours and course.cut_off_counts(m.run, reason, st["progress"])
     inst.status = "closed"
     inst.closed_at = ev.now()
     m.facts.add("item_closed", {"reason": reason, "how": how,
                                 "attempts": dict(st["progress"]["attempts"]),
-                                "helps": list(st["progress"]["helps"])}, instance_id=inst.id)
+                                "helps": list(st["progress"]["helps"]),
+                                **({"in_course": False} if ours and not counted else {})}, instance_id=inst.id)
     if (st.get("episode") or {}).get("instance") == inst.id:
         st["episode"] = None                      # the item closed, and its episode with it
         m.facts.episode = None
     st["teach"] = None
-    if _placement_item(st, inst):                  # a warm-up question: not in the lesson's list, no record
-        return how
+    if _placement_item(st, inst) or _placement_question(st, inst):
+        return how                                 # a warm-up or placement question: not in a lesson's list, no record
     credit = (course.record(m.db, m.run, inst, st["progress"], how,
-                            scaffold_level=(st.get("game") or {}).get("max_level"))
-              if course.counts_for_course(m.run, inst) else None)
+                            scaffold_level=(st.get("game") or {}).get("max_level")) if counted else None)
     entry = {"instance": inst.id, "item_key": inst.item_key, "purpose": inst.purpose,
              "title": inst.public_payload.get("title"), "how": how, "how_text": HOW.get(how),
              "attempts": sum(st["progress"]["attempts"].values()), "helps": len(st["progress"]["helps"]),
@@ -1358,7 +1748,7 @@ def _close_member(m: Move, reason: str) -> None:
 def _how(db: Session, run: TeachingRun, inst: TeachingInstance, prog: dict, reason: str) -> str:
     """How this item went, from what happened on it (the summary's words; TA2's
     evidence rules decide what it counts for)."""
-    if reason == "skipped" or reason in INTERRUPTING:
+    if reason == "skipped" or reason in LEFT or reason in INTERRUPTING:
         return "skipped"
     if inst.purpose == "assessment":
         return "saved"
@@ -1400,6 +1790,16 @@ def _situation(m: Move, trigger: str, **extra) -> C.ItemSituation:
         member_wrong=teach.get("member_wrong", 0), last_demo=extra.get("last_demo"))
 
 
+def _pick_tags(m: Move) -> list[str]:
+    """The misconceptions execution tagged on the last wrong pick of the student's own item,
+    as a decision may start from them: none once that item was found faulty."""
+    tags = list((m.state.get("teach") or {}).get("tags") or [])
+    on = _parent_inst(m)
+    if tags and on is not None and on.id in ev.withdrawn(m.db, m.run.user_id, m.run.module_id, m.run.scope):
+        return []
+    return tags
+
+
 def _unresolved(m: Move) -> tuple:
     ms = m.facts.profile.misconception_states or {}
     return tuple(sorted(k for k, v in ms.items() if (v or {}).get("status") in ("active", "suspected")))
@@ -1432,7 +1832,7 @@ def _decide_in_item(m: Move, trigger: str, **extra) -> None:
             check = (_parent_inst(m).purpose in SINGLE_ATTEMPT)
             unresolved = (_unresolved(m) if decisions.memory_mode(m.run) == "structured"
                           else decisions.run_tags(m.db, m.run))
-            inp = decisions.input_in_item(m.db, m.run, s, resources, tags=list(_teach(st).get("tags") or []),
+            inp = decisions.input_in_item(m.db, m.run, s, resources, tags=_pick_tags(m),
                                           unresolved=unresolved, used=decisions.used(m.db, m.run.id), check=check)
     current = st.get("instance")
     if mode == "agent" and not limited:
@@ -1836,7 +2236,7 @@ def _lesson_input(m: Move, trigger: str, cls: str | None = None) -> dict:
         hint=_help_content(inst, st, target) if target is not None else None,
         final_ok=_final_ok(game, sum(prog["wrong"].values()), trigger), declined=_declined_here(st, target),
         profile=ctx["context"], trace=ctx["trace"],
-        hypotheses=C.hypotheses(list((st.get("teach") or {}).get("tags") or []), unresolved),
+        hypotheses=C.hypotheses(_pick_tags(m), unresolved),
         used=decisions.used(m.db, m.run.id), decisions_max=decisions.MAX_DECISIONS,
         helps=ev.assistance(ev.of_instance(m.db, inst.id)), question_class=cls)
 
@@ -2119,8 +2519,11 @@ def _help(m: Move, *, shadow: bool = True) -> None:
     or the item's step hint. It lifts "I'll fix it myself". On a lesson question in
     Group B the planner decides how to help (contract v2); in shadow mode Group A's hint
     runs and the planner's choice is only logged (`shadow`=False: the caller logs it)."""
-    if m.state["screen"] == "welcome":             # the warm-up's "See an example first"
-        _placement_example(m)
+    if m.state["screen"] == "welcome":             # "See an example first", before the first question
+        if m.state.get("plan") == placement_first.PLAN:
+            _starting_example(m)
+        else:
+            _placement_example(m)
         return
     inst, st = m.inst, m.state
     target = grading.open_target(inst.private_grading, st["progress"])
@@ -2299,13 +2702,15 @@ def _continue(m: Move) -> None:
     st = m.state
     hp = st.get("help") or {}
     m.facts.add("navigated", {"action": "continue", "from": "help", "help_id": hp.get("help_id"),
-                              **_view_ms(m)}, instance_id=st.get("instance"))
+                              **_attempt_tags(st), **_view_ms(m)}, instance_id=st.get("instance"))
     if hp.get("kind") == "compare":               # the explain-back's comparison: back to the result
         _restore_parent(m)
         _say(m, None)
         return
-    if hp.get("back") == "welcome":               # back from the warm-up's example; Mira's line stays
+    if hp.get("back") == "welcome":               # back from the example; on the warm-up Mira's line stays
         st.update(screen="welcome", help=None)
+        if st.get("plan") == placement_first.PLAN:
+            _placement_welcome(st, m.facts.revision)
         return
     st.update(screen="task", help=None)
     _say(m, None)
@@ -2328,17 +2733,25 @@ def _next(m: Move) -> None:
 
 def _skip(m: Move) -> None:
     st = m.state
+    if st.get("plan") == placement_first.PLAN and st["screen"] == "welcome":    # "Choose a unit" before it began
+        m.facts.add("navigated", {"action": "skip", "from": "welcome", **_attempt_tags(st), **_view_ms(m)})
+        _placement_over(m, engine.by_learner(st["attempt"]["log"]))
+        return
     if st["screen"] == "welcome":                  # "Skip the warm-up" before it began
         m.facts.add("navigated", {"action": "skip", "from": "welcome", "placement": st["placement"]["version"],
                                   **_view_ms(m)})
         _placement_end(m, stopped=True)
         return
     target = grading.open_target(m.inst.private_grading, st["progress"])
+    own = _placement_tags(m) if _placement_question(st, m.inst) else {}
     m.facts.add("skipped", {"target": target, "item_key": m.inst.item_key, "purpose": m.inst.purpose,
                             "step": grading.step_of(m.inst.private_grading, target),
                             "exposure_key": (m.inst.private_grading.get("target_keys") or {}).get(target),
-                            "attempts": dict(st["progress"]["attempts"]), **_view_ms(m)}, instance_id=m.inst.id)
+                            "attempts": dict(st["progress"]["attempts"]), **_view_ms(m), **own}, instance_id=m.inst.id)
     _close(m, "skipped")
+    if own:                                        # this question only: the next one comes
+        _placement_logged(m, own, "skipped", "skipped")
+        return
     if _placement_item(st, m.inst):               # "Skip the warm-up" on one of its questions: it ends here
         _placement_end(m, stopped=True)
         return
@@ -2365,9 +2778,18 @@ def _resume(m: Move) -> None:
         return
     st["screen"] = back
     _say(m, None)
+    if _placement_question(st, m.inst):            # which question it is, as before the break
+        _placement_line(m)
+    elif st.get("plan") == placement_first.PLAN and back == "help":
+        _example_line(m)
 
 
 def _finish(m: Move) -> None:
+    if m.state.get("plan") == placement_first.PLAN:    # "End the questions": the run stays, for a unit
+        m.facts.add("navigated", {"action": "finish", "from": m.state["screen"], **_attempt_tags(m.state), **_view_ms(m)},
+                    instance_id=m.state.get("instance"))
+        _placement_over(m, engine.by_learner(m.state["attempt"]["log"]))
+        return
     _end(m.db, m.facts, m.run, m.state, reason="finished")
 
 
@@ -2399,8 +2821,12 @@ def _end(db: Session, facts: ev.Facts, run: TeachingRun, state: dict, *, reason:
             p.closed_at = ev.now()
     decisions.discard(db, prepared.get("decision"), "superseded")
     decisions.discard(db, (state.get("pending") or {}).get("decision"))
-    facts.add("run_ended", {"reason": reason, "finished": len(state.get("finished") or [])})
-    said = "lesson_ended" if state.get("plan") == "game" else "ended"
+    placing = state.get("plan") == placement_first.PLAN
+    if placing and state["attempt"]["status"] == placement_first.RUNNING:
+        state["attempt"]["status"] = placement_first.INTERRUPTED      # cut off, not over: the next one goes on
+    facts.add("run_ended", {"reason": reason, "finished": len(state.get("finished") or []),
+                            **({**_attempt_tags(state), "attempt_status": state["attempt"]["status"]} if placing else {})})
+    said = "lesson_ended" if state.get("plan") == "game" else "starting_closed" if placing else "ended"
     state.update(screen="ended", instance=None, prepared=None, offer=None, help=None, message=said, pending=None,
                  parent=None, turn={"key": said, "rev": facts.revision})
     run.state = state
@@ -2572,7 +2998,8 @@ def ask(db: Session, user_id: str, run_id: str, body: AskRequest) -> dict:
     mode = decisions.mode_for(run) if lesson_question else "rule"
     if mode == "agent":
         return _ask_lesson(db, run, user_id, body, digest, state, inst, cls, asked)
-    helping = cls == "content_help" and "help" in actions(state, inst)
+    # a first screen's "See an example" is a button of its own: a typed question there gets a reply
+    helping = cls == "content_help" and inst is not None and "help" in actions(state, inst)
     if helping:
         new_rev = run.revision + 1
         if not _bump(db, run, body.revision, new_rev):
@@ -2594,11 +3021,15 @@ def ask(db: Session, user_id: str, run_id: str, body: AskRequest) -> dict:
         facts = ev.Facts(db, run, run.revision, request_id=body.request_id, digest=digest)
         facts.add("question_asked", dict(asked, answered="reply"), instance_id=state.get("instance"))
         current = view(db, run, state)
-        if cls == "how_to":
+        if state.get("plan") == placement_first.PLAN:
+            text = _placement_reply(state, cls, current)
+        elif cls == "how_to":
             text = questions.how_to(current.get("task"))
         elif cls == "why_task" and _lesson_item(state, inst):
             kind = (inst.private_grading.get("course") or {}).get("purpose")
             text = baseline.BANNER.get(kind) or questions.REPLIES["why_lesson"]
+        elif cls == "content_help" and inst is None and "help" in current["actions"]:
+            text = questions.REPLIES["example_first"]
         elif cls == "why_task":
             text = (turns.WHY.get(state.get("why") or "") or questions.REPLIES["why_fallback"])
         elif cls == "content_help":
@@ -2620,17 +3051,176 @@ def ask(db: Session, user_id: str, run_id: str, body: AskRequest) -> dict:
     return _commit(db, user_id, body.request_id, digest, response)
 
 
+def _placement_reply(state: dict, cls: str, current: dict) -> str:
+    """A question typed while a starting point is being found: how the screen works, why the
+    questions are asked, or that no help is given on them. Never what an answer would show."""
+    if state["screen"] == "placed":
+        return placement_first.resume_hint(state)
+    if cls == "how_to":
+        return questions.how_to(current["task"]) if current.get("task") else questions.REPLIES["placement_how"]
+    if cls == "content_help" and "help" in current["actions"]:
+        return questions.REPLIES["example_first"]
+    return questions.REPLIES["placement_no_help" if current.get("task") and cls != "why_task" else "why_placement"]
+
+
+# ── the learning map and the profile (TA6.6 C and D): reading them writes nothing ──
+
+def _practised_since(db: Session, user_id: str, module_id: str, scope: str, seq: int | None,
+                     gone: dict[str, str]) -> frozenset[str]:
+    """The units in which the student finished a practice question after this fact. One that
+    was skipped or cut off is not finished, one found faulty since (`gone`: events.withdrawn)
+    says nothing, and a review of an earlier unit is not practice in it."""
+    if seq is None:
+        return frozenset()
+    rows = db.execute(select(TeachingInstance.id, TeachingInstance.item_key, TeachingEvent.payload)
+                      .join(TeachingEvent, TeachingEvent.instance_id == TeachingInstance.id)
+                      .where(TeachingEvent.user_id == user_id, TeachingEvent.module_id == module_id,
+                             TeachingEvent.scope == scope, TeachingEvent.kind == "item_closed", TeachingEvent.seq > seq,
+                             TeachingInstance.purpose == "practice")).all()
+    return frozenset(course.curriculum.unit_of(key.split(":")[1]).id for iid, key, p in rows
+                     if key.startswith("op:") and (p or {}).get("how") != "skipped" and iid not in gone)
+
+
+def _here(db: Session, user_id: str, module_id: str, scope: str, current: TeachingRun | None, *,
+          tz_offset_min: int = 0, judged: bool = False, past: list[dict] | None = None) -> learning_path.Here:
+    """Where the student stands on the path, read once: the course's record, the placement's
+    answers that still count, the work under way and, when `judged`, what is verified now.
+    `past`: their attempts, when the caller has read them already."""
+    past = placement_first.history(db, user_id, module_id, scope) if past is None else past
+    gone = ev.withdrawn(db, user_id, module_id, scope)
+    about = placement_report.about(past)
+    last = past[-1] if past else None
+    mmap = course.gm.get_mastery_map(db, user_id, module_id)
+    access = course.OPEN if runtime.map_open() else course.ORDERED
+    mmap.open_units = access == course.OPEN
+    asked = (len(last["log"]) if last is not None and last["status"] != placement_first.ENDED
+             and placement_first.usable(last) and any(engine.given(e) for e in last["log"]) else 0)
+    offer = None
+    if asked and (_placing(current) or runtime.placement_first()):
+        offer = learning_path.GO_ON
+    elif runtime.placement_first() and placement_first.may_begin(past):
+        offer = learning_path.AGAIN if last is not None and last["status"] == placement_first.ENDED else learning_path.NEW
+    if judged:
+        now = assessment.current(db, user_id, module_id=module_id, scope=scope)
+        seq = now["as_of_seq"]
+        verified = frozenset(s[len("op:"):] for s, j in now["judgements"].items()
+                             if s.startswith("op:") and j["result"] == "verified")
+    else:
+        seq, verified = 0, frozenset()
+    return learning_path.Here(
+        access=access, mastery=mmap, titles={op: x["title"] for op, x in course.gm.OP_META.items()},
+        found=placement_report.found(past, gone.values()),
+        profile={"attempt": about["id"], "on": assessment._day(about["ended_at"], tz_offset_min)} if about else None,
+        offer=offer, asked=asked, way=learning_path.under_way(current), lesson=learning_path.open_lesson(current),
+        verified=verified, as_of_seq=seq,
+        practised=_practised_since(db, user_id, module_id, scope, about["ended_seq"], gone) if about else frozenset())
+
+
+def path(db: Session, user_id: str, *, tz_offset_min: int = 0) -> dict:
+    """The learning map (GET /me/path): the same for every group. Its receipt says what it
+    suggested, for the unit that is opened from it (_chosen)."""
+    seq = ev.last_seq(db, user_id, "singly", DEFAULT_SCOPE)      # before the rest: never later than what the page says
+    page = learning_path.page(_here(db, user_id, "singly", DEFAULT_SCOPE, active_run(db, user_id),
+                                    tz_offset_min=tz_offset_min, judged=True))
+    return {**page, "receipt": _seal(receipts.MAP, learning_path.issued(page), user_id, seq)}
+
+
+def _seal(kind: str, says: dict, user_id: str, seq: int) -> str:
+    return receipts.seal(kind, says, user_id=user_id, module_id="singly", scope=DEFAULT_SCOPE, as_of_seq=seq,
+                         at=ev.now().isoformat())
+
+
+def placement_profile(db: Session, user_id: str, *, tz_offset_min: int = 0) -> dict:
+    """"Your learning profile" (GET /me/placement), made fresh from the answers that count now.
+    The place it suggests is the map's own, so the two pages never disagree. While a check is
+    open it does not say what really happens in the questions that were missed. Its receipt holds
+    what this very page explains and suggests, for when it says it is on screen (profile_shown)."""
+    seq = ev.last_seq(db, user_id, "singly", DEFAULT_SCOPE)      # before the rest: never later than what the page says
+    current = active_run(db, user_id)
+    here = _here(db, user_id, "singly", DEFAULT_SCOPE, current, tz_offset_min=tz_offset_min)
+    if isinstance(here.found, str):
+        return placement_report.nothing(here.found)
+    s, explain = learning_path.suggestion(here), not learning_path.checking(current)
+    page = placement_report.page(here.found, here.profile["on"], suggestion=s, open_units=here.open_units, explain=explain)
+    told = placement_report.explained(here.found) if explain else []
+    says = {**placement_first.tags(here.found.at), "report": page["version"], "path": learning_path.VERSION,
+            "explained": [e["item"] for e in told], "skills": sorted({e["skill"] for e in told}),
+            "suggestion": s["ref"] if s else learning_path.NOTHING}
+    return {**page, "receipt": _seal(receipts.PROFILE, says, user_id, seq)}
+
+
+PROFILE_AGAIN = timedelta(hours=1)      # the same profile, opened again: on record again after this long
+
+
+def profile_shown(db: Session, user_id: str, body: ProfileShown) -> dict:
+    """The page confirms that the profile is on screen (POST /me/placement/shown). What it
+    explains is teaching, so it goes on record: which missed questions it told the end of, and
+    the place it suggested. All of it is read from the receipt of that very page (receipts.py),
+    never worked out again: since then a check may have opened or closed, a question may have
+    been withdrawn, a lesson done. `why` nothing was recorded:
+      unverified  no page this server made for this learner: nothing is known, so nothing is said
+      gone        the attempt is not on record any more (a test account that was cleared)
+      again       this page is on record already, or the last one read before it said the same
+                  less than an hour earlier (a refresh, the other tab). When a page that said
+                  something else was read in between, it is on record again
+    However late it comes, `as_of_seq` and `issued_at` say when the page was read: the fact's own
+    number is only when it was confirmed. An answer after `as_of_seq` may have come after the
+    explanation; one up to it did not. No answer, no help on a question and nothing a planner reads; what the record is for is
+    the evidence that comes later (an answer given after reading how it works is not one
+    without). The page says it once each time it is opened and does not ask again when that
+    fails: no record is no proof that the profile was not read."""
+    page = receipts.read(body.receipt, receipts.PROFILE, user_id=user_id, module_id="singly", scope=DEFAULT_SCOPE)
+    if page is None:
+        return {"recorded": False, "why": "unverified"}
+    past = placement_first.history(db, user_id, "singly", DEFAULT_SCOPE)
+    at = next((a for a in past if a["id"] == page.says["attempt"]), None)
+    if at is None:
+        return {"recorded": False, "why": "gone"}
+    run = db.get(TeachingRun, at["runs"][-1])
+    facts = ev.Facts(db, run, run.revision, request_id=body.request_id)       # takes the profile lock: one tab at a time
+    before = db.execute(select(TeachingEvent.payload).where(
+        TeachingEvent.user_id == user_id, TeachingEvent.module_id == run.module_id, TeachingEvent.scope == run.scope,
+        TeachingEvent.kind == "profile_shown").order_by(TeachingEvent.seq)).scalars().all()
+    if _shown_before(page, before):
+        db.rollback()
+        return {"recorded": False, "why": "again"}
+    facts.add("profile_shown", {**page.says, "receipt": page.id, "as_of_seq": page.as_of_seq, "issued_at": page.at})
+    _project(db, facts)
+    db.commit()
+    return {"recorded": True}
+
+
+def _shown_before(page: receipts.Receipt, before: list[dict]) -> bool:
+    """Is this page on record, or one that says the same as of the same hour? Compared with the
+    last one read no later than it, in the order the pages were read and not in the order they
+    were confirmed: a page read before an answer is not covered by one read after it."""
+    before = [p for p in before if p.get("receipt")]              # one from before the receipts vouches for nothing
+    if any(p["receipt"] == page.id for p in before):
+        return True
+    last = max((p for p in before if p["as_of_seq"] <= page.as_of_seq), default=None,
+               key=lambda p: (p["as_of_seq"], p["issued_at"]))
+    return (last is not None and all(last.get(k) == v for k, v in page.says.items())
+            and abs(datetime.fromisoformat(page.at) - datetime.fromisoformat(last["issued_at"])) < PROFILE_AGAIN)
+
+
 def status(db: Session, user_id: str) -> dict:
     run = active_run(db, user_id)
+    # the entry's "Find your starting point": only where it can be opened (nothing changes elsewhere)
+    entry = ({"placement": placement_first.status(placement_first.history(db, user_id, "singly", DEFAULT_SCOPE))}
+             if runtime.placement_first() else {})
+    if runtime.ta66():                                # which learning map the page draws (none: TA6.5's)
+        entry["map"] = course.OPEN if runtime.map_open() else course.ORDERED
     if run is None:
-        return {"active_run": None}
+        return {"active_run": None, **entry}
     st = run.state or {}
     iid = (st.get("parent") or {}).get("instance") or st.get("instance")
     inst = db.get(TeachingInstance, iid) if iid else None
     title = (inst.public_payload or {}).get("title") if inst is not None else None
     out = {"run_id": run.id, "screen": run.screen, "revision": run.revision,
            "resume": {"text": turns.resume_hint(st, title), "title": title,
-                      "done": len(st.get("finished") or []), "planned": _planned(st)}}
+                      "done": done_count(st), "planned": _planned(st)}}
     if st.get("plan") == "game" and run.focus and run.screen != "summary":   # a lesson under way: its card says Continue
         out["lesson"] = {"unit": run.focus.get("unit"), "operation": run.focus.get("operation")}
-    return {"active_run": out}
+    if _placing(run):
+        out["placement"] = {"status": st["attempt"]["status"], "preferred": st["attempt"].get("preferred")}
+    return {"active_run": out, **entry}

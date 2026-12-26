@@ -17,6 +17,19 @@ export function actionBody(view, action, answer) {
   return body;
 }
 
+/** A signal for one request: it ends with `signal`, or after `ms`, whichever comes first.
+ * (AbortSignal.any is missing in Safari before 17.4 and Chrome before 116.) */
+export function endsBy(signal, ms) {
+  const late = AbortSignal.timeout(ms);
+  if (AbortSignal.any) return AbortSignal.any([signal, late]);
+  const both = new AbortController();
+  for (const one of [signal, late]) {
+    if (one.aborted) both.abort(one.reason);
+    else one.addEventListener('abort', () => both.abort(one.reason), { once: true });
+  }
+  return both.signal;
+}
+
 // Keep the original body for retries. A replay can be older than the live run.
 // A 202 (the teacher is still deciding) comes back like a 200, with `pending`.
 export async function sendMove(runId, body, signal) {
@@ -29,17 +42,38 @@ export async function sendMove(runId, body, signal) {
 }
 
 export const teachingStatus = signal => request('GET', root + '/status', undefined, signal);
-// The page's own offset from UTC (minutes, as Date gives it): the progress view's days are the student's.
-export const progressPath = (offset = new Date().getTimezoneOffset()) =>
-  `${root}/me/progress?tz=${Number.isFinite(offset) ? Math.round(offset) : 0}`;
+// The page's own offset from UTC (minutes, as Date gives it): the days these views name are the student's.
+const mine = (view, offset) => `${root}/me/${view}?tz=${Number.isFinite(offset) ? Math.round(offset) : 0}`;
+export const progressPath = (offset = new Date().getTimezoneOffset()) => mine('progress', offset);
+// The learning map and the learning profile (TA6.6 C, D). Read-only: both are made again on
+// every read, and a read opens, issues and records nothing.
+export const mapPath = (offset = new Date().getTimezoneOffset()) => mine('path', offset);
+export const profilePath = (offset = new Date().getTimezoneOffset()) => mine('placement', offset);
+export const readMap = signal => request('GET', mapPath(), undefined, signal);
+export const readProfile = signal => request('GET', profilePath(), undefined, signal);
+// The profile is on screen: what it explains about a missed question is help the learner had,
+// and is recorded like any other. `receipt`: the one that came with that very page, which is how
+// the server knows what it said. Nobody waits for the answer, and nothing is said without one.
+export const noteProfileShown = receipt =>
+  request('POST', root + '/me/placement/shown', { request_id: requestId(), receipt }).catch(() => null);
 export const readProgress = signal => request('GET', progressPath(), undefined, signal);
 export const readRun = (id, signal) => request('GET', path(id), undefined, signal);
 export const openBody = () => ({ request_id: requestId(), module_id: 'singly', restart: false });
 // Check one skill now: the server ends the current plan and plans the check.
 export const challengeBody = goal => ({ ...openBody(), intent: 'challenge', goal });
 // A unit card of the regular game (TA6.5): the lesson for the unit this operation belongs to
-// (the same unit's lesson resumes; another unit's ends the active one).
-export const lessonBody = operation => ({ ...openBody(), intent: 'lesson', focus: { operation } });
+// (the same unit's lesson resumes; another unit's ends the active one). `receipt`: only from the
+// learning map, the one that came with the page on screen. It holds what was suggested there: the
+// record of the lesson says whether the learner took it.
+export const lessonBody = (operation, receipt = null) =>
+  ({ ...openBody(), intent: 'lesson', focus: { operation }, ...(receipt ? { receipt } : {}) });
+// Find a starting point before any unit (TA6.6): the same run becomes the lesson chosen later.
+// `operation`: the unit the learner was about to open, a wish the server keeps.
+export const placementBody = (operation = null) =>
+  ({ ...openBody(), intent: 'placement', ...(operation ? { focus: { operation } } : {}) });
+// The learner's yes when opening something would close the work under way (a 409, code
+// `unfinished`): the same request with what the server says to send, as a new one.
+export const agreedBody = (body, send) => ({ ...body, ...send, request_id: requestId() });
 export const shownBody = id => ({ request_id: requestId(), shown_id: id });
 export const confirmShown = (id, body, signal) => request('POST', path(id) + '/shown', body, signal);
 

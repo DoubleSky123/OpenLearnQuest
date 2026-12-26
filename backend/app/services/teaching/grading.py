@@ -3,7 +3,8 @@
 The client says only WHICH slot / option / line / node / blocks it picked; this
 module maps those opaque ids back through the instance's private grading and
 judges them. A judgement is never taken from the client and never made by a
-model: lab tasks are judged by adaptive_lessons.Task.score, game items by their
+model: lab tasks are judged by adaptive_lessons.Task.score, placement questions by
+the answer key their instance keeps, game items by their
 own answers (fill_blank, find_bug) or by the valid orders the item harness
 computed by running every permutation (ordering). Misconception candidates come
 from execution tags (misconception_model.item_tags / misconceptions.classify_*),
@@ -23,6 +24,7 @@ from ..adaptive_lessons import TASKS as LAB_TASKS
 from ..item_quality import symbolic
 
 OUTCOMES = ("correct", "wrong", "unsure")
+ONE_ANSWER = ("lab", "ta", "pb")       # sources whose items have one answer, `pick`
 
 
 class GradingError(ValueError):
@@ -44,7 +46,7 @@ class Graded:
 def open_target(private: dict, progress: dict | None) -> str | None:
     """The target the next submission must answer, or None when the instance is done."""
     solved = (progress or {}).get("solved") or {}
-    if private["source"] in ("lab", "ta"):
+    if private["source"] in ONE_ANSWER:
         if private.get("phase") == "demo":
             return None
         return None if "pick" in solved else "pick"
@@ -61,7 +63,7 @@ def covered(private: dict, progress: dict | None, target: str | None) -> list[st
     item still open (they build on it; doc 4.3). Finding the bug line covers its fix."""
     if target is None:
         return list(private.get("targets") or [])
-    if private["source"] in ("lab", "ta") or private["qtype"] == "ordering":
+    if private["source"] in ONE_ANSWER or private["qtype"] == "ordering":
         return [target]
     if private["qtype"] == "find_bug":
         return ["line", "fix"] if target == "line" else [target]
@@ -77,7 +79,7 @@ def available(private: dict, target: str | None) -> list[str]:
     bug line offers none: a wrong line says nothing about a belief."""
     tags = private.get("tags") or {}
     out: set[str] = set()
-    if private["source"] in ("lab", "ta"):
+    if private["source"] in ONE_ANSWER:
         for mids in tags.values():
             out.update(mids)
         return sorted(out)
@@ -98,7 +100,7 @@ def available(private: dict, target: str | None) -> list[str]:
 
 def step_of(private: dict, target: str | None) -> int | None:
     """The template line a target is about (the blank's line, the bug's line)."""
-    if private["source"] in ("lab", "ta"):
+    if private["source"] in ONE_ANSWER:
         return None
     if private["qtype"] == "fill_blank" and target in (private.get("slots") or {}):
         return private["slots"][target]["line"]
@@ -115,6 +117,8 @@ def grade(private: dict, public: dict, progress: dict | None, answer) -> Graded:
         return _grade_lab(private, public, answer)
     if private["source"] == "ta":
         return _grade_ta(private, public, answer)
+    if private["source"] == "pb":
+        return _grade_pb(private, public, answer)
     qtype = private["qtype"]
     if qtype == "fill_blank":
         return _grade_blank(private, target, answer)
@@ -185,6 +189,26 @@ def _grade_ta(private: dict, public: dict, answer) -> Graded:
     text = labels.get(answer.option_id, "")
     return Graded("pick", outcome, answer.option_id, text, "option", cands,
                   solved={"choice": answer.option_id, "text": text} if right else None, detail={"lab_choice": own})
+
+
+def _grade_pb(private: dict, public: dict, answer) -> Graded:
+    """A placement question (placement_bank.py): one choice, judged by the answer key the
+    instance keeps. "Not sure" is an answer of its own. What a wrong choice does is the
+    bank's own word, not reviewed: a detail of the record, never a misconception."""
+    if getattr(answer, "kind", None) != "choice":
+        raise GradingError("Choose one of the answers.")
+    labels = {c["id"]: c["label"] for c in public.get("choices") or []}
+    if answer.option_id not in labels:
+        raise GradingError("Choose one of the answers.")
+    own = (private.get("ids") or {}).get(answer.option_id, answer.option_id)
+    right = own == private["answer"]
+    outcome = "unsure" if own == "unsure" else ("correct" if right else "wrong")
+    detail = {"lab_choice": own}
+    if outcome == "wrong":
+        detail.update(error=(private.get("errors") or {}).get(own), error_review="unreviewed")
+    text = labels[answer.option_id]
+    return Graded("pick", outcome, answer.option_id, text, public.get("pick") or "option", [],
+                  solved={"choice": answer.option_id, "text": text} if right else None, detail=detail)
 
 
 def _lab_value(task) -> int | None:

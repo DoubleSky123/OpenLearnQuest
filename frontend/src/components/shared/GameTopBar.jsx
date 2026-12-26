@@ -16,6 +16,7 @@ export default function GameTopBar({
   timerRef,
   showTimer = true,
   extra = null,   // optional control at the right (the game with Mira: her small avatar)
+  guides = true,     // false: without the guide to the games and the slides (finding a starting point)
 }) {
   const [showHelp, setShowHelp] = React.useState(false);
   const timerRunning = showModal !== undefined ? !showModal : true;
@@ -32,15 +33,17 @@ export default function GameTopBar({
           >
             ← Back
           </button>
-          <button
-            onClick={() => setShowHelp(true)}
-            className="w-8 h-8 rounded-full border border-gray-300 text-gray-500 font-bold text-base hover:bg-gray-50 transition-colors flex items-center justify-center"
-            title="Game Guide"
-          >
-            ?
-          </button>
+          {guides && (
+            <button
+              onClick={() => setShowHelp(true)}
+              className="w-8 h-8 rounded-full border border-gray-300 text-gray-500 font-bold text-base hover:bg-gray-50 transition-colors flex items-center justify-center"
+              title="Game Guide"
+            >
+              ?
+            </button>
+          )}
           {/* Intro slides stay reachable for the whole session, not just on signup */}
-          <ConceptSlidesMenu />
+          {guides && <ConceptSlidesMenu />}
         </div>
 
         {/* Center */}

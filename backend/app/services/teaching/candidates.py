@@ -25,7 +25,7 @@ from .. import curriculum
 from ..adaptive_lessons import TASKS as LAB_TASKS
 from ..concept_graph import OP_CONCEPTS
 from ..static_questions import TEMPLATES
-from . import assessment, catalog, tasks
+from . import assessment, catalog, placement_bank, tasks
 from .actions import HYPOTHESIS_EXTRA
 
 VERSION = "cand1"
@@ -47,7 +47,7 @@ class Snapshot:
     this student closed in this scope (oldest first), what this run finished,
     skills whose retention check is due, misconceptions still unresolved."""
     exposures: dict = field(default_factory=dict)
-    closed: list = field(default_factory=list)          # {item_key, op, qtype, purpose, perfect, how, at}
+    closed: list = field(default_factory=list)          # {item_key, op, qtype, purpose, perfect, how, at, withdrawn}
     run_items: list = field(default_factory=list)
     retention_due: tuple = ()
     unresolved: tuple = ()
@@ -91,6 +91,9 @@ def title_of(item_key: str | None) -> str | None:
     if parts[0] == "ta" and len(parts) == 2:
         from .items import ITEMS
         return (ITEMS.get(parts[1]) or {}).get("title") or item_key
+    if placement_bank.is_own(item_key):
+        return next((placement_bank.items(v)[item_key]["task"]["title"] for v in placement_bank.FILES
+                     if item_key in placement_bank.items(v)), item_key)
     if parts[0] == "op" and len(parts) == 3 and parts[1] in TEMPLATES:
         return f"{TEMPLATES[parts[1]]['title']}: {TYPE_NAME.get(parts[2], parts[2])}"
     return item_key

@@ -1,0 +1,346 @@
+{
+  "version": "pb1",
+  "status": "draft",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "note": "TA6.6 Phase B. The questions a learner may get while finding a starting point. lab:* are the starting-point lab's own tasks: their content stays in adaptive_lessons.py and their skill is the one the server already uses (item_skills.v1.json); only facts for routing are kept here. pb:* are new questions P01-P12, first described in bank_notes.v1.json (Phase A). Their skill is a PROPOSAL: mapping 'proposed', review 'unreviewed'. No other file maps them, so an answer never becomes a sample of a skill, never clears or records a mistake from the misconception list, and never counts for the course. `error` names what a choice does on the board, in this file's own words. It is not a misconception id. Change a question, a choice or a skill only in a new file with a new version: an attempt keeps the version it began with.",
+  "assistance_policy": "No hint, animation or solution is offered on these questions, and no answer is marked while the attempt is open. An example watched first counts as help on the questions the rules name (placement_rules).",
+  "words": {
+    "area": "'foundations', or the unit (curriculum.UNITS) whose idea the question samples",
+    "related": "where a learner first meets this in the course",
+    "mapping": "item_skills.v1 = the skill the server already counts for this task; proposed = suggested here, used only inside a placement outcome",
+    "prerequisites": "without these skills a wrong answer says nothing about the question's own skill",
+    "means": "what a choice claims about the board; the check runs the code and compares",
+    "follow_ups": "questions that may be asked next: same_skill = the same behaviour asked another way; skill_below = a skill this one needs; other_step = the same skill, another behaviour; same_operation = another skill on the same operation"
+  },
+  "items": {
+    "lab:D1": {
+      "version": 1, "use": "placement", "area": "foundations",
+      "related": {"unit": "front", "operation": "removeAtHead"},
+      "family": "trace.pointer_step", "skill": "KC02", "action": "predict_move", "context": ["KC01"],
+      "prerequisites": ["KC01"], "format": "predict_pointer", "mapping": "item_skills.v1", "review": "draft",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "lab:D1a", "relation": "skill_below"}]
+    },
+    "lab:D1a": {
+      "version": 1, "use": "placement", "area": "foundations",
+      "related": {"unit": "front", "operation": "removeAtHead"},
+      "family": "read.arrow", "skill": "KC01", "action": "read_arrow", "context": [],
+      "prerequisites": [], "format": "read_arrow", "mapping": "item_skills.v1", "review": "draft",
+      "assistance": "none_offered",
+      "follow_ups": []
+    },
+    "lab:D2": {
+      "version": 1, "use": "placement", "area": "foundations",
+      "related": {"unit": "front", "operation": "insertAtHead"},
+      "family": "predict.assign_not_link", "skill": "KC03", "action": "write_link", "context": ["KC02"],
+      "prerequisites": ["KC02"], "format": "predict_arrow", "mapping": "item_skills.v1", "review": "draft",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "lab:D2a", "relation": "same_skill"}, {"item": "pb:P12", "relation": "same_skill"}]
+    },
+    "lab:D2a": {
+      "version": 1, "use": "placement", "area": "foundations",
+      "related": {"unit": "front", "operation": "insertAtHead"},
+      "family": "predict.assign_null_not_link", "skill": "KC03", "action": "write_link", "context": ["KC02"],
+      "prerequisites": ["KC02"], "format": "predict_arrow", "mapping": "item_skills.v1", "review": "draft",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "lab:D2", "relation": "same_skill"}, {"item": "pb:P12", "relation": "same_skill"}]
+    },
+    "lab:D3": {
+      "version": 1, "use": "placement", "area": "foundations",
+      "related": {"unit": "walk", "operation": "insertAtTail"},
+      "family": "trace.walk_to_end", "skill": "KC05", "action": "trace", "context": ["KC02"],
+      "prerequisites": ["KC02"], "format": "predict_pointer", "mapping": "item_skills.v1", "review": "draft",
+      "assistance": "none_offered",
+      "follow_ups": []
+    },
+    "lab:D3a": {
+      "version": 1, "use": "placement", "area": "foundations",
+      "related": {"unit": "walk", "operation": "insertAtTail"},
+      "family": "trace.loop_condition", "skill": "KC06", "action": "choose_stop", "context": ["KC05"],
+      "prerequisites": ["KC02"], "format": "predict_condition", "mapping": "item_skills.v1", "review": "draft",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P03", "relation": "same_skill"}, {"item": "pb:P04", "relation": "same_skill"}, {"item": "lab:D3", "relation": "skill_below"}]
+    },
+    "lab:D4": {
+      "version": 1, "use": "placement", "area": "foundations",
+      "related": {"unit": "front", "operation": "insertAtHead"},
+      "family": "predict.order_overwrite", "skill": "KC07", "action": "link_before_move", "context": ["KC03"],
+      "prerequisites": ["KC02"], "format": "predict_arrow", "mapping": "item_skills.v1", "review": "draft",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P01", "relation": "same_skill"}, {"item": "pb:P02", "relation": "other_step"}]
+    },
+
+    "pb:P01": {
+      "version": 1, "use": "placement", "area": "front",
+      "related": {"unit": "front", "operation": "insertAtHead"},
+      "family": "predict.reach_after_head_moves", "skill": "KC07", "action": "link_before_move", "context": ["KC04"],
+      "prerequisites": ["KC02"], "format": "predict_reach", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "lab:D4", "relation": "same_skill"}, {"item": "pb:P02", "relation": "other_step"}],
+      "task": {
+        "title": "One line runs",
+        "prompt": "newNode points to 5. After this line runs, which nodes can you reach if you start at head and follow the arrows?",
+        "caption": "Before the line runs",
+        "board": {"lists": [["head", [12, 20]]], "run": ["newNode = createNode(5);"]},
+        "code": ["head = newNode;"], "active_line": 0, "pick": "option"
+      },
+      "options": [
+        {"id": "new_only", "label": "Only 5", "means": [5], "right": true},
+        {"id": "all", "label": "5, 12 and 20", "means": [5, 12, 20], "error": "moving_head_also_links", "says": "Counts the old nodes as linked after the new one, though no line drew that arrow."},
+        {"id": "old_only", "label": "12 and 20", "means": [12, 20], "error": "head_did_not_move", "says": "Walks the old list, as if head had stayed where it was."}
+      ],
+      "oracle": {"kind": "reach", "from": "head", "run": ["head = newNode;"]},
+      "note": "Asks what a walk can reach. The warm-up's D4 asks for one arrow after both lines ran in the wrong order."
+    },
+    "pb:P02": {
+      "version": 1, "use": "placement", "area": "front",
+      "related": {"unit": "front", "operation": "removeAtHead"},
+      "family": "predict.lost_when_head_moves_on", "skill": "KC07", "action": "save_first", "context": ["KC02", "KC09"],
+      "prerequisites": ["KC02"], "format": "predict_reach", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P05", "relation": "same_skill"}],
+      "task": {
+        "title": "What head can reach",
+        "prompt": "After this line runs, which node can you no longer reach if you start at head and follow the arrows?",
+        "caption": "Before the line runs",
+        "board": {"lists": [["head", [7, 3, 9]]], "run": []},
+        "code": ["head = head.next;"], "active_line": 0, "pick": "option"
+      },
+      "options": [
+        {"id": "old_first", "label": "7", "means": [7], "right": true},
+        {"id": "new_first", "label": "3", "means": [3], "error": "loses_the_next_node", "says": "Takes the node head moves to for the one that is lost."},
+        {"id": "none", "label": "None: you can still reach all three", "means": [], "error": "nothing_is_lost", "says": "Expects the old first node to stay reachable after head has moved on."}
+      ],
+      "oracle": {"kind": "lost", "from": "head", "run": ["head = head.next;"]},
+      "note": "The node that is lost is the one to save before it can be deleted. A question that says what free(temp) deletes would name it. Phase A left open whether keeping the node to be freed belongs to KC07 or KC09 (bank_notes `unclear`)."
+    },
+    "pb:P03": {
+      "version": 1, "use": "placement", "area": "walk",
+      "related": {"unit": "walk", "operation": "insertAtTail"},
+      "family": "choose.stop_to_append", "skill": "KC06", "action": "choose_stop", "context": ["KC05"],
+      "prerequisites": ["KC02"], "format": "choose_node", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P04", "relation": "same_skill"}, {"item": "lab:D3", "relation": "skill_below"}],
+      "task": {
+        "title": "Where to stop to add a node",
+        "prompt": "We want to add 5 at the end and keep all the other nodes. curr starts at head and follows the arrows. On which node must curr stop before this line runs?",
+        "caption": "Before the line runs",
+        "board": {"lists": [["head", [8, 3, 7]]], "run": ["newNode = createNode(5);"]},
+        "code": ["curr.next = newNode;"], "active_line": 0, "pick": "node"
+      },
+      "options": [
+        {"node": 7, "right": true},
+        {"node": 3, "error": "stops_one_too_early", "says": "Stops on the node before the last one. 7 would be cut off."},
+        {"node": 8, "error": "stays_at_the_start", "says": "Stays on the first node. The rest of the list would be cut off."},
+        {"node": 5, "error": "stops_on_the_new_node", "says": "Stops on the new node, which is not in the list yet."},
+        {"node": null, "error": "walks_past_the_end", "says": "Walks past the last node. There is no node to link from."}
+      ],
+      "oracle": {"kind": "works", "set": "curr", "run": ["curr.next = newNode;"], "operation": "insertAtTail", "value": 5},
+      "note": "The easier of the two questions about where to stop: the answer is the last node."
+    },
+    "pb:P04": {
+      "version": 1, "use": "placement", "area": "walk",
+      "related": {"unit": "walk", "operation": "removeAtTail"},
+      "family": "choose.stop_before_the_removed", "skill": "KC06", "action": "choose_stop", "context": ["KC05"],
+      "prerequisites": ["KC02"], "format": "choose_node", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P03", "relation": "same_skill"}, {"item": "lab:D3", "relation": "skill_below"}],
+      "task": {
+        "title": "Where to stop to remove the last node",
+        "prompt": "We want to remove the last node, 4, and keep all the other nodes. curr starts at head and follows the arrows. On which node must curr stop before this line runs?",
+        "caption": "Before the line runs",
+        "board": {"lists": [["head", [6, 1, 9, 4]]], "run": []},
+        "code": ["curr.next = NULL;"], "active_line": 0, "pick": "node"
+      },
+      "options": [
+        {"node": 9, "right": true},
+        {"node": 4, "error": "stops_on_the_target", "says": "Stops on the node that is to be removed. Nothing changes: the arrow that must be cut starts one node earlier."},
+        {"node": 1, "error": "stops_one_too_early", "says": "Stops two nodes before the end. 9 would be deleted, and 4 lost."},
+        {"node": 6, "error": "stays_at_the_start", "says": "Stays on the first node. Most of the list would be lost."},
+        {"node": null, "error": "walks_past_the_end", "says": "Walks past the last node. There is no arrow to change there."}
+      ],
+      "oracle": {"kind": "works", "set": "curr", "run": ["temp = curr.next;", "curr.next = NULL;", "free(temp);"], "operation": "removeAtTail"},
+      "note": "The unit's idea: to change an arrow, stand on the node before it. A learner who always stops on the last node gets P03 right and this one wrong. Only the line that cuts is shown. The check runs the whole removal."
+    },
+    "pb:P05": {
+      "version": 1, "use": "placement", "area": "sweep",
+      "related": {"unit": "sweep", "operation": "deleteEntireList"},
+      "family": "choose.save_before_free", "skill": "KC07", "action": "save_first", "context": ["KC05", "KC09"],
+      "prerequisites": ["KC02"], "format": "choose_node", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P02", "relation": "same_skill"}],
+      "task": {
+        "title": "Before the node is deleted",
+        "prompt": "We are deleting the whole list, one node at a time, and curr is at 5. free(curr) deletes the node curr points to. Which node must temp point to before these two lines run, so that curr can go on with the rest of the list?",
+        "caption": "Before the two lines run",
+        "board": {"lists": [["head", [5, 8, 2]]], "run": ["curr = head;"]},
+        "code": ["free(curr);", "curr = temp;"], "active_line": null, "pick": "node"
+      },
+      "options": [
+        {"node": 8, "right": true},
+        {"node": 5, "error": "keeps_the_deleted_node", "says": "Keeps the node that is being deleted. curr would then stand on a deleted node."},
+        {"node": 2, "error": "keeps_one_too_far", "says": "Keeps the node after the next one. 8 would never be deleted."},
+        {"node": null, "error": "keeps_nothing", "says": "Keeps nothing. The walk would stop here, with 8 and 2 left behind."}
+      ],
+      "oracle": {"kind": "works", "set": "temp", "run": ["free(curr);", "curr = temp;", "while (curr != NULL) { temp = curr.next; free(curr); curr = temp; }", "head = NULL;"], "operation": "deleteEntireList"},
+      "note": "The check runs the rest of the deletion after the two lines, so only one choice empties the list without losing a node."
+    },
+    "pb:P06": {
+      "version": 1, "use": "placement", "area": "sweep",
+      "related": {"unit": "sweep", "operation": "reverseList"},
+      "family": "trace.one_reversal_turn", "skill": "KC11", "action": "update_pointers", "context": ["KC03", "KC07"],
+      "prerequisites": ["KC02", "KC03"], "format": "predict_state", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P07", "relation": "same_skill"}, {"item": "pb:P08", "relation": "same_skill"}],
+      "task": {
+        "title": "One more turn of the loop",
+        "prompt": "This loop reverses a list, and one turn is done. These lines run once more. Where does the arrow out of 2 lead then, and where is curr?",
+        "caption": "After the first turn",
+        "board": {"lists": [["head", [6, 2, 9]]], "run": ["prev = NULL;", "curr = head;", "temp = curr.next; curr.next = prev; prev = curr; curr = temp;"]},
+        "code": ["temp = curr.next;", "curr.next = prev;", "prev = curr;", "curr = temp;"], "active_line": null, "pick": "option"
+      },
+      "options": [
+        {"id": "turned", "label": "The arrow leads to 6, and curr is at 9", "means": [6, 9], "right": true},
+        {"id": "turned_back", "label": "The arrow leads to 6, and curr is at 6", "means": [6, 6], "error": "follows_the_changed_arrow", "says": "Moves curr along the arrow that has just been changed."},
+        {"id": "only_moved", "label": "The arrow leads to 9, and curr is at 9", "means": [9, 9], "error": "arrow_did_not_change", "says": "Moves the pointers and leaves the arrow as it was."}
+      ],
+      "oracle": {"kind": "state", "read": [{"arrow": 2}, {"pointer": "curr"}], "run": ["temp = curr.next;", "curr.next = prev;", "prev = curr;", "curr = temp;"]},
+      "note": "Counts for Unit 4's skill (KC11), as the loop of reverseList does today. A question about saving next in a reversal would need its own KC07 mapping."
+    },
+    "pb:P07": {
+      "version": 1, "use": "placement", "area": "two_pointers",
+      "related": {"unit": "two_pointers", "operation": "detectCycle"},
+      "family": "trace.slow_and_fast_step", "skill": "KC11", "action": "update_pointers", "context": ["KC02"],
+      "prerequisites": ["KC02", "KC05"], "format": "predict_state", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P08", "relation": "same_skill"}, {"item": "pb:P06", "relation": "same_skill"}],
+      "task": {
+        "title": "Two pointers move",
+        "prompt": "slow and fast are both at 3. Where are they after these two lines run?",
+        "caption": "Before the two lines run",
+        "board": {"lists": [["head", [3, 8, 6, 1]]], "cycle_to": 1, "run": ["slow = head; fast = head;"]},
+        "code": ["slow = slow.next;", "fast = fast.next.next;"], "active_line": null, "pick": "option"
+      },
+      "options": [
+        {"id": "one_and_two", "label": "slow is at 8, fast is at 6", "means": [8, 6], "right": true},
+        {"id": "one_and_one", "label": "slow is at 8, fast is at 8", "means": [8, 8], "error": "both_move_one", "says": "Moves both pointers by one node."},
+        {"id": "one_and_three", "label": "slow is at 8, fast is at 1", "means": [8, 1], "error": "passes_over_two", "says": "Reads .next.next as passing over two nodes, so fast lands three nodes on."}
+      ],
+      "oracle": {"kind": "state", "read": [{"pointer": "slow"}, {"pointer": "fast"}], "run": ["slow = slow.next;", "fast = fast.next.next;"]},
+      "note": "The list loops, as in detectCycle, but neither pointer crosses the arrow that leads back: the question is about how the two move. In two of the choices fast goes further than slow, so the names alone do not give the answer."
+    },
+    "pb:P08": {
+      "version": 1, "use": "placement", "area": "two_pointers",
+      "related": {"unit": "two_pointers", "operation": "mergeSortedLists"},
+      "family": "choose.input_that_moves_on", "skill": "KC11", "action": "update_pointers", "context": ["KC02"],
+      "prerequisites": ["KC02"], "format": "predict_state", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P07", "relation": "same_skill"}, {"item": "pb:P09", "relation": "same_operation"}],
+      "task": {
+        "title": "Which list moves on",
+        "prompt": "Two sorted lists are being merged into one sorted list. head shows what is merged so far, and l1 and l2 point to the nodes compared next. Now one of these nodes joins the merged list. Which of l1 and l2 move to their next node?",
+        "caption": "Before the next node joins",
+        "board": {"lists": [["head", [2]], ["l1", [5, 9]], ["l2", [4, 7]]], "run": ["curr = head;"]},
+        "code": [], "active_line": null, "pick": "option"
+      },
+      "options": [
+        {"id": "second", "label": "Only l2", "means": ["l2"], "right": true},
+        {"id": "first", "label": "Only l1", "means": ["l1"], "error": "takes_the_larger", "says": "Takes the larger of the two nodes, or always the first list."},
+        {"id": "both", "label": "Both l1 and l2", "means": ["l1", "l2"], "error": "both_move_on", "says": "Moves on in both lists after one node joined."}
+      ],
+      "oracle": {"kind": "moved", "pointers": ["l1", "l2"], "run": ["if (l1.value <= l2.value) { curr.next = l1; l1 = l1.next; } else { curr.next = l2; l2 = l2.next; } curr = curr.next;"]},
+      "note": "The diagram draws the merged list from head. l1 and l2 are drawn below it, because their nodes are not in the merged list yet."
+    },
+    "pb:P09": {
+      "version": 1, "use": "placement", "area": "two_pointers",
+      "related": {"unit": "two_pointers", "operation": "mergeSortedLists"},
+      "family": "predict.rest_of_the_chain", "skill": "KC12", "action": "check_whole", "context": ["KC03"],
+      "prerequisites": ["KC02", "KC03"], "format": "predict_reach", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P10", "relation": "same_skill"}],
+      "task": {
+        "title": "When one list runs out",
+        "prompt": "Two sorted lists are being merged, and l1 has no nodes left. After this line runs, which nodes can you reach if you start at head and follow the arrows?",
+        "caption": "Before the line runs",
+        "board": {"lists": [["head", [2, 4, 5]], ["l1", []], ["l2", [7, 9]]], "run": ["curr = head.next.next;"]},
+        "code": ["curr.next = l2;"], "active_line": 0, "pick": "option"
+      },
+      "options": [
+        {"id": "whole_rest", "label": "2, 4, 5, 7 and 9", "means": [2, 4, 5, 7, 9], "right": true},
+        {"id": "one_node", "label": "2, 4, 5 and 7", "means": [2, 4, 5, 7], "error": "only_one_node_joins", "says": "Links one node and forgets that the rest of its chain comes with it."},
+        {"id": "nothing", "label": "2, 4 and 5", "means": [2, 4, 5], "error": "nothing_joins", "says": "Reads the line as moving a pointer, not as drawing an arrow."}
+      ],
+      "oracle": {"kind": "reach", "from": "head", "run": ["curr.next = l2;"], "same_as": {"operation": "mergeSortedLists", "line": 2}},
+      "note": "The operation's own line is curr.next = (l1 != NULL) ? l1 : l2. The check runs both and compares."
+    },
+    "pb:P10": {
+      "version": 1, "use": "placement", "area": "compose",
+      "related": {"unit": "compose", "operation": "sortList"},
+      "family": "choose.arrow_to_cut", "skill": "KC12", "action": "check_whole", "context": ["KC03", "KC11"],
+      "prerequisites": ["KC02", "KC03"], "format": "choose_node", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P09", "relation": "same_skill"}, {"item": "pb:P11", "relation": "same_operation"}],
+      "task": {
+        "title": "Cut the list in two",
+        "prompt": "To sort this list we first split it in two. The second list starts at mid, and every node must end up in exactly one of the two lists. Which arrow must be changed to NULL?",
+        "caption": "The middle is found, nothing is cut yet",
+        "board": {"lists": [["head", [4, 9, 2, 7]]], "run": ["slow = head.next;", "mid = slow.next;"]},
+        "code": [], "active_line": null, "pick": "option"
+      },
+      "options": [
+        {"id": "from_slow", "label": "The arrow out of 9", "node": 9, "right": true},
+        {"id": "from_mid", "label": "The arrow out of 2", "node": 2, "error": "cuts_after_the_middle", "says": "Cuts one node too late. The first list would still lead into the second."},
+        {"id": "from_head", "label": "The arrow out of 4", "node": 4, "error": "cuts_too_early", "says": "Cuts after the first node. 9 would be lost from the first list."},
+        {"id": "from_last", "label": "The arrow out of 7", "node": 7, "error": "cuts_the_end", "says": "Picks an arrow that leads to NULL already. Nothing would change."}
+      ],
+      "oracle": {"kind": "works", "set": "cut", "run": ["cut.next = NULL;"], "want": {"head": [4, 9], "mid": [2, 7]}, "same_as": {"operation": "sortList", "lines": [1, 2, 3]}},
+      "note": "The brief counts it for KC12. Cutting a link is also KC03's own example (open decision 4)."
+    },
+    "pb:P11": {
+      "version": 1, "use": "placement", "area": "compose",
+      "related": {"unit": "compose", "operation": "sortList"},
+      "family": "predict.one_node_case", "skill": "KC10", "action": "boundary_pair", "context": ["KC02"],
+      "prerequisites": ["KC02"], "format": "predict_outcome", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [{"item": "pb:P10", "relation": "same_operation"}],
+      "task": {
+        "title": "A list with one node",
+        "prompt": "A sorting function starts with this line. What happens when the list has only the node 6?",
+        "caption": "The list it is called with",
+        "board": {"lists": [["head", [6]]], "run": []},
+        "code": ["if (head == NULL || head.next == NULL) return head;"], "active_line": 0, "pick": "option"
+      },
+      "options": [
+        {"id": "returns", "label": "The second condition is true, so it returns the list", "means": ["returned", [6]], "right": true},
+        {"id": "goes_on", "label": "Both conditions are false, so it goes on", "means": ["goes_on", null], "error": "misses_the_small_case", "says": "Overlooks that head.next is NULL here, so the function ends at this line."},
+        {"id": "stops_with_error", "label": "There is no second node, so it stops with an error", "means": ["error", null], "error": "expects_an_error", "says": "Takes reading head.next for an error. Its value is NULL, and that is allowed."}
+      ],
+      "oracle": {"kind": "first_line", "operation": "sortList"},
+      "note": "One case of several. What else counts as a boundary case is open (decision 10)."
+    },
+    "pb:P12": {
+      "version": 1, "use": "reserved", "area": "front",
+      "related": {"unit": "front", "operation": "insertAtHead"},
+      "family": "predict.head_moves_no_link", "skill": "KC03", "action": "write_link", "context": ["KC02", "KC04"],
+      "prerequisites": ["KC02"], "format": "predict_arrow", "mapping": "proposed", "review": "unreviewed",
+      "assistance": "none_offered",
+      "follow_ups": [],
+      "task": {
+        "title": "What this line changes",
+        "prompt": "newNode points to 11. After this line runs, where does the next arrow out of 11 lead?",
+        "caption": "Before the line runs",
+        "board": {"lists": [["head", [15, 40]]], "run": ["newNode = createNode(11);"]},
+        "code": ["head = newNode;"], "active_line": 0, "pick": "node"
+      },
+      "options": [
+        {"node": null, "right": true},
+        {"node": 15, "error": "moving_head_also_links", "says": "Draws an arrow to the old first node, though the line only moved head."},
+        {"node": 11, "error": "links_to_itself", "says": "Draws an arrow from the node to itself."},
+        {"node": 40, "error": "another_node", "says": "Picks a node this line has nothing to do with."}
+      ],
+      "oracle": {"kind": "state", "read": [{"arrow": 11}], "run": ["head = newNode;"]},
+      "note": "Never asked while finding a starting point: the brief keeps it as a first activity after a mixed KC03, so it must be new to the learner then."
+    }
+  }
+}

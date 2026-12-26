@@ -11,6 +11,8 @@
 //   answers a resend with the stored response: never a second move);
 // - the unsent selection belongs to one item and screen: a new one starts empty.
 
+import { SIGNED_OUT } from './learningPath';
+
 // While the teacher is still deciding (a 202, `pending`), the page re-reads the run.
 // The server gives the planner 6 s; after that, opening the run again lets the rule
 // decide in its place. Mira writing her own line on a lesson question gets longer
@@ -99,7 +101,7 @@ export function runReducer(state, event) {
       return { ...state, sending: null, problem: { message: MESSAGES.failed, retryBody: event.body ?? null } };
 
     case 'blocked':                                 // 401 / 403 / 404: nothing more to do here
-      return { ...state, sending: null, problem: { blocked: true, message: MESSAGES.blocked } };
+      return { ...state, sending: null, problem: { blocked: true, status: event.status, message: event.status === 401 ? SIGNED_OUT : MESSAGES.blocked } };
 
     case 'polled':                                  // a re-read while the teacher was deciding
       if (!sameRun(state, event.view)) return state;

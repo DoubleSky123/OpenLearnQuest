@@ -88,7 +88,9 @@ lines    every line the Tutor Agent can show a student (Mira's lines, hints, the
          the code's own tables. With --sheet, a sheet for the teacher's check before
          students use it (doc TA6 item 4): the high-risk lines first (shown while a step
          is open, about the student's own progress, an outside video), and columns to
-         mark OK / Change / Remove. No database needed.
+         mark OK / Change / Remove. The decisions about the starting point, the learning
+         profile and the map that still wait for a teacher are on a sheet of their own.
+         No database needed.
 
 assign   which teaching policy a student is taught by (TA6.5): stored the first time
          they open a plan, from TUTOR_AGENT_POLICY; nothing a browser sends changes it.
@@ -118,7 +120,8 @@ from app.services.teaching import candidates as C
 from app.services.teaching import events as ev
 from app.services.teaching import projection as proj
 
-ID = re.compile(r"^(te|tr|ti|th|td|ep)_[0-9a-f]{24}$")
+ID = re.compile(r"^(te|tr|ti|th|td|ep|pa|ma|rc)_[0-9a-f]{24}$")
+SESSION = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")      # a course session's id, in a lesson's facts
 
 
 def _user(db, email: str) -> User:
@@ -162,6 +165,16 @@ def status(db) -> None:
     rp = assessment.rubric_check()
     print(f"rubric {assessment.RUBRIC_VERSION}: {'holds together' if not rp else '; '.join(rp[:5])}; "
           + (f"reviewed by {rb['reviewed_by']}" if rb.get("reviewed_by") else "DRAFT, not reviewed by a teacher"))
+    print("finding a starting point and the learning profile:")
+    for name, data in _placement_files():
+        who = f"reviewed by {data['reviewed_by']}" if data.get("reviewed_by") else "DRAFT, not reviewed by a teacher"
+        waits = len(data.get("waits_for_the_teacher") or ())
+        print(f"  {name} {data['version']}: {who}" + (f"; {waits} decisions open" if waits else ""))
+
+
+def _placement_files() -> list[tuple[str, dict]]:
+    from app.services.teaching import placement_bank, placement_engine, placement_report
+    return [("questions", placement_bank.load()), ("rules", placement_engine.load()), ("words", placement_report.words())]
 
 
 def check(db, email: str | None) -> int:
@@ -222,8 +235,10 @@ def _rename(value, aliases: dict):
         return {k: _rename(v, aliases) for k, v in value.items()}
     if isinstance(value, list):
         return [_rename(v, aliases) for v in value]
-    if isinstance(value, str) and ID.match(value):
-        prefix = value[:2]
+    if isinstance(value, str) and ":" in value and ID.match(value.partition(":")[0]):      # a suggestion names its attempt
+        return ":".join(_rename(part, aliases) for part in value.split(":"))
+    if isinstance(value, str) and (ID.match(value) or SESSION.match(value)):
+        prefix = "gs" if SESSION.match(value) else value[:2]
         if value not in aliases:
             aliases[value] = f"{prefix}_{sum(1 for a in aliases.values() if a.startswith(prefix)) + 1:04d}"
         return aliases[value]
@@ -752,6 +767,7 @@ RISK = {
 _WORKING_INTENTS = frozenset({"feedback", "offer", "ask", "demonstrate", "explain"})
 _WORKING_ALSO = frozenset({"declined", "back", "slip", "repaired"})
 _AFTER = frozenset({"check_wrong", "explain_offer", "explain_ask", "explain_right", "explain_wrong"})
+_MAP_CLAIMS = ("map:", "map_progress", "map_checked", "map_so_far:")     # the map's lines about what the student did or needs
 _MISSING = [("need_families", {"need": 3, "have": 1}), ("need_facets", {}), ("need_transfer", {}),
             ("need_after_failure", {"need": 2, "have": 1}), ("need_cross_context", {}),
             ("need_targeted_counterevidence", {}), ("recheck_due", {"window_days": 30}),
@@ -857,6 +873,19 @@ def student_lines() -> list[dict]:
     for table, when in ((placement.LABELS, "during"), (placement.AFTER, "after")):
         for action, label in table.items():
             add(f"The first lesson's warm-up: a button ({when} it)", f"placement:button:{when}:{action}", label)
+    # finding a starting point before any unit (placement_first.py, TA6.6 phase B), and the
+    # new questions it may ask (placement_bank.py): the same in every group, no model
+    from app.services.teaching import placement_bank, placement_first
+    for where, key, text in placement_first.texts():
+        add(where, f"starting_point:{key}", text)
+    for item, part, text in placement_bank.texts():
+        add(f"Find your starting point: question {item}, its {part.split(':')[0]}", f"{item}:{part}", text)
+    # the profile after it and the learning map (TA6.6 phases C and D): the same in every group, no model
+    from app.services.teaching import learning_path, placement_report
+    for where, key, text in placement_report.texts():
+        add(where, key, text, "claim")
+    for where, key, text in learning_path.texts():
+        add(where, key, text, "claim" if key.startswith(_MAP_CLAIMS) and not key.endswith(":title") else None)
     # Group B on a lesson question: the model writes Mira's words (checked by delivery.py,
     # never listed here); these are the fixed words around them
     from app.services.teaching import lesson_teacher
@@ -876,6 +905,17 @@ def student_lines() -> list[dict]:
     return out
 
 
+def open_decisions() -> list[dict]:
+    """What a teacher still has to decide about finding a starting point, the learning profile and
+    the map (TA6.6): the question, and what the code does until then. A learner sees none of this."""
+    from app.services.teaching import placement_engine, placement_report
+    out = [{"part": "Finding a starting point: the questions and the rules", "about": d["about"], "now": d["now"],
+            "key": f"placement_rules: decision {d['decision']} of the Phase A list" if d.get("decision") else "placement_rules"}
+           for d in placement_engine.load()["waits_for_the_teacher"]]
+    return out + [{"part": "The learning profile and the suggested unit", "about": about, "now": now, "key": "placement_report"}
+                  for about, now in placement_report.decisions()]
+
+
 def misconception_texts() -> list[dict]:
     """The catalog's wording of each wrong idea and its correction: the teacher view
     names a guess by its belief, Quinn's cards use both, and the study's tutor reads the
@@ -893,6 +933,8 @@ def lines_cmd(sheet: Path | None) -> int:
     for why, n in by.most_common():
         print(f"  {n:4}  {why}")
     print(f"{len(ms)} misconception texts (belief + correction).")
+    todo = open_decisions()
+    print(f"{len(todo)} decisions about the starting point, the profile and the map wait for a teacher.")
     if sheet is None:
         print("Write the sheet for the teacher with --sheet lines.xlsx")
         return 0
@@ -907,9 +949,14 @@ def lines_cmd(sheet: Path | None) -> int:
     for line in (
             "Before students use the Tutor Agent: the lines it can show them, for a teacher's check.",
             "",
-            "Sheet 'Lines': one row per sentence a student can see (Mira's lines, hints, the progress page, "
-            "exercise texts, videos). Rows marked 'high' come first: read those; the rest are there to look up.",
+            "Sheet 'Lines': one row per sentence the program has ready for a student (Mira's lines, hints, the "
+            "progress page, exercise texts, videos). Rows marked 'high' come first: read those; the rest are "
+            "there to look up.",
+            "Not on that sheet: the fixed words of the pages themselves (for example the line above the units "
+            "on the map that says what Started, Done and Checked mean) and what the model writes live in Group B.",
             "Sheet 'Misconceptions': how each wrong idea and its correction are worded.",
+            "Sheet 'Decisions': what is still open about finding a starting point, the learning profile and the "
+            "learning map, and what the program does until you decide.",
             "",
             "Fill in only the yellow columns:",
             "  Your check: OK (keep it), Change (write the new wording next to it), or Remove.",
@@ -970,6 +1017,10 @@ def lines_cmd(sheet: Path | None) -> int:
           [[i, m["id"], m["unit"], m["operations"], m["belief"], m["correction"], "", "", ""]
            for i, m in enumerate(ms, 1)],
           (5, 24, 10, 30, 55, 55, 12, 45, 30), ["G", "H", "I"], "OK,Change belief,Change correction,Both")
+    wd = wb.create_sheet("Decisions")
+    table(wd, ["#", "Part", "What is open", "What happens now", "Key (developer)", "Your check", "Your decision", "Note"],
+          [[i, d["part"], d["about"], d["now"], d["key"], "", "", ""] for i, d in enumerate(todo, 1)],
+          (5, 30, 55, 60, 26, 12, 45, 30), ["F", "G", "H"], "OK,Change")
     sheet.parent.mkdir(parents=True, exist_ok=True)
     wb.save(sheet)
     print(f"sheet: {sheet}")

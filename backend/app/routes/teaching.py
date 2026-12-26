@@ -14,7 +14,12 @@ misconception_id, ...) is refused with 422 before anything is read.
 
   GET  /status                  is the entry open, and is there a plan to resume (with a resume line)
   POST /runs                    resume the active plan, or start one (restart: a new one;
-                                intent "challenge" + goal: check one skill now)
+                                intent "challenge" + goal: check one skill now;
+                                intent "placement": find a starting point before any unit, only
+                                while TUTOR_AGENT_PLACEMENT=first; intent "lesson" then turns that
+                                run into the chosen unit's lesson). While a part of the TA6.6 path is
+                                on, a lesson, a placement or a check over unfinished work answers 409
+                                with `code: "unfinished"` and the two choices; nothing has changed
   GET  /runs/{run_id}           the current screen, read-only (no new decision, no new item)
   POST /runs/{run_id}/actions   one move; a resend of the same request_id gets the same answer.
                                 202 = saved, the teacher is still deciding (`pending`): re-read
@@ -23,6 +28,12 @@ misconception_id, ...) is refused with 422 before anything is read.
   POST /runs/{run_id}/questions a question typed to the teacher (classified, never stored)
   POST /runs/{run_id}/milestones/{event_id}/seen   the page showed a milestone card
   GET  /me/progress             the student's own checked skills and operations (read-only, TA4)
+  GET  /me/path                 the learning map: the five units, Mira's message, the one suggestion
+                                (read-only; only while TUTOR_AGENT_MAP=open or
+                                TUTOR_AGENT_PLACEMENT=first)
+  GET  /me/placement            "Your learning profile" of the last placement (read-only, same switches)
+  POST /me/placement/shown      the page confirms that profile is on screen: what it explained goes on
+                                record, at most once an hour while it says the same (same switches)
 
 Admin only (also closed during the study or the lab pilot):
   GET  /admin/students/{user_id}/runs              a student's plans
@@ -54,10 +65,10 @@ from ..database import get_db
 from ..dependencies import get_current_user
 from ..models import User
 from ..models.teaching import TeachingRun
-from ..services.teaching import assessment, decisions, memory, sandbox, teacher
+from ..services.teaching import assessment, decisions, memory, runtime, sandbox, teacher
 from ..services.teaching import orchestrator as orch
-from ..services.teaching.contracts import (ActionRequest, AskRequest, CreateRun, PreviewRequest, SeenRequest,
-                                           ShownRequest, closed_reason)
+from ..services.teaching.contracts import (ActionRequest, AskRequest, CreateRun, PreviewRequest, ProfileShown,
+                                           SeenRequest, ShownRequest, closed_reason)
 from .admin import require_admin
 
 router = APIRouter(prefix="/api/teaching", tags=["teaching"])
@@ -74,6 +85,8 @@ def _call(fn, *args):
         return fn(*args)
     except orch.NotFound:
         raise HTTPException(404, "No such plan.") from None
+    except orch.Unfinished:
+        raise
     except orch.Conflict as e:
         raise HTTPException(409, str(e)) from None
     except orch.Invalid as e:
@@ -107,7 +120,10 @@ def status(db: Session = Depends(get_db), current_user: User = Depends(get_curre
 def open_run(body: CreateRun, background: BackgroundTasks, db: Session = Depends(get_db),
              current_user: User = Depends(get_current_user)):
     _open()
-    out = _call(orch.open_run, db, current_user.id, body)
+    try:
+        out = _call(orch.open_run, db, current_user.id, body)
+    except orch.Unfinished as e:                      # a question for the student: `detail` and the two choices
+        return JSONResponse(e.body, status_code=409)
     _schedule(background, db, out.get("run_id"))
     return out
 
@@ -172,6 +188,38 @@ def my_progress(tz: int = Query(0, ge=-840, le=840), db: Session = Depends(get_d
     return assessment.progress(db, current_user.id, tz_offset_min=tz)
 
 
+def _path_open() -> None:
+    """The learning map and the profile belong to TA6.6: with both of its switches off the
+    page is TA6.5's, and these two are closed."""
+    _open()
+    if not runtime.ta66():
+        raise HTTPException(403, "The learning map is not open.")
+
+
+@router.get("/me/path")
+def my_path(tz: int = Query(0, ge=-840, le=840), db: Session = Depends(get_db),
+            current_user: User = Depends(get_current_user)):
+    """The learning map, for the caller only. Read-only: no plan, no exercise, no fact."""
+    _path_open()
+    return orch.path(db, current_user.id, tz_offset_min=tz)
+
+
+@router.get("/me/placement")
+def my_placement(tz: int = Query(0, ge=-840, le=840), db: Session = Depends(get_db),
+                 current_user: User = Depends(get_current_user)):
+    """The caller's own learning profile, or why there is none. Read-only."""
+    _path_open()
+    return orch.placement_profile(db, current_user.id, tz_offset_min=tz)
+
+
+@router.post("/me/placement/shown")
+def my_placement_shown(body: ProfileShown, db: Session = Depends(get_db),
+                       current_user: User = Depends(get_current_user)):
+    """The profile is on the caller's screen. It explains missed questions, so that is on record."""
+    _path_open()
+    return _call(orch.profile_shown, db, current_user.id, body)
+
+
 # ── the teacher's view (admin only) ────────────────────────────────────────────
 
 def _admin_open(records: bool = False) -> None:
@@ -200,7 +248,7 @@ def admin_runs(user_id: str, db: Session = Depends(get_db), _admin: User = Depen
                       .order_by(TeachingRun.started_at.desc()).limit(50)).scalars()
     return [{"run_id": r.id, "status": r.status, "screen": r.screen, "revision": r.revision,
              "policy": r.assigned_policy, "objective": r.objective, "plan": (r.state or {}).get("plan"),
-             "done": len((r.state or {}).get("finished") or []),
+             "done": orch.done_count(r.state or {}),
              "started_at": r.started_at.isoformat() if r.started_at else None,
              "ended_at": r.ended_at.isoformat() if r.ended_at else None} for r in rows]
 

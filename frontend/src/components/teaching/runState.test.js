@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES, initRun, newerView, phase, placeOf, runReducer, selection } from './runState';
+import { SIGNED_OUT } from './learningPath';
 import { actionBody } from '../../services/teachingApi';
 
 const task = { instance_id: 'ti_a', kind: 'fill_blank', purpose: 'practice', slots: [] };
@@ -76,6 +77,12 @@ describe('the run reducer', () => {
     const s = run({ type: 'send', body: actionBody(base, 'pause') }, { type: 'blocked' });
     expect(phase(s)).toBe('blocked');
     expect(runReducer(s, { type: 'send', body: actionBody(base, 'help') })).toBe(s);
+  });
+
+  it('tells an ended sign-in from a lesson that is closed', () => {
+    const says = status => run({ type: 'send', body: actionBody(base, 'pause') }, { type: 'blocked', status }).problem;
+    expect(says(401)).toMatchObject({ blocked: true, status: 401, message: SIGNED_OUT });
+    for (const status of [403, 404]) expect(says(status)).toMatchObject({ blocked: true, status, message: MESSAGES.blocked });
   });
 
   it('applies a re-read while waiting only once the decision is in', () => {

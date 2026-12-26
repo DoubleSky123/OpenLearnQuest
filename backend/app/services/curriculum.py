@@ -147,15 +147,20 @@ def unit_mastered(unit: Unit, mastery_map: dict) -> bool:
 
 
 class MasteryMap(dict):
-    """{operation: mastery info}, plus `unlock_all` for test accounts
-    (config UNLOCK_ALL_UNITS_FOR): every unit open, progress untouched."""
+    """{operation: mastery info}, plus the two reasons every unit is open whatever was
+    done, progress untouched: `unlock_all` for test accounts (config UNLOCK_ALL_UNITS_FOR),
+    and `open_units` for a Tutor Agent lesson on the open map (teaching/course.py puts it
+    on its own copy; the game never has it, so its locks stay)."""
     unlock_all: bool = False
+    open_units: bool = False
 
 
 def unit_unlocked(index: int, mastery_map: dict) -> bool:
-    if getattr(mastery_map, "unlock_all", False):
+    """A unit opens once every unit before it is done. In the course's order that is the one just
+    before it. On the open map a later unit can be done first: it opens nothing anywhere else."""
+    if getattr(mastery_map, "unlock_all", False) or getattr(mastery_map, "open_units", False):
         return True
-    return index == 0 or unit_mastered(UNITS[index - 1], mastery_map)
+    return all(unit_mastered(u, mastery_map) for u in UNITS[:index])
 
 
 def all_mastered(mastery_map: dict) -> bool:

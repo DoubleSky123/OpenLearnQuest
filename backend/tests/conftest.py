@@ -32,6 +32,7 @@ def _tutor_agent_defaults(monkeypatch):
     for name, value in (
         ("tutor_agent_mode", "off"), ("tutor_agent_policy", "rule"), ("tutor_agent_model", "on"),
         ("tutor_agent_episodes", True), ("tutor_agent_memory_summary", "off"), ("tutor_agent_placement", "off"),
+        ("tutor_agent_map", "ordered"),
     ):
         monkeypatch.setattr(settings, name, value)
 

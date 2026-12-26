@@ -3,8 +3,8 @@ decision, with what the policy was given, what it proposed, whether the guards l
 it run, and what ran.
 
 Who decides (`mode_for`):
-  rule     the rule (or a challenge's fixed list) decides inside the request; the
-           row is written already executed.
+  rule     the rule (or a challenge's fixed list, or a placement-first run's route)
+           decides inside the request; the row is written already executed.
   agent    TUTOR_AGENT_MODE=on and the run's policy is agent / agent_memory. The model
            is never called inside a request or a database transaction:
              inside an item  the move commits with `pending` and a row `requested`;
@@ -31,6 +31,9 @@ The memory the planner gets: agent = this run only (memory mode none), agent_mem
 and the permitted pool alone (TA6.5 section 5): the last item, the hypotheses and the
 shortlist read `planner_view`, never another run; eligibility (what may be served,
 what was seen) still reads the whole record, so no safety exclusion is weakened.
+A question found faulty (`events.withdrawn`) says nothing to either group's planner, in
+whichever run that was recorded: no state, hypothesis, last result or placement group.
+A decision asked before the correction keeps the input it had.
 
 Before a decision is asked of the model (TA6.5 section 7): the plan's budget
 (MAX_DECISIONS, shadow decisions included) and the student's rate (RATE_PER_MIN
@@ -65,7 +68,9 @@ from . import events as ev
 from . import guards, lesson_teacher, memory, planner, runtime
 from .policies import POLICY_VERSION, Proposal
 
-VERSION = "d5"                  # d5 (TA6.5 C): lesson questions under contract v2, Mira's words checked, the
+VERSION = "d6"                  # d6 (TA6.6 B): a question found faulty says nothing to a planner, whichever run
+                                # holds the correction; its last result reads `withdrawn`.
+                                # d5 (TA6.5 C): lesson questions under contract v2, Mira's words checked, the
                                 # question text held in memory only; d4: budget + rate checked before asking,
                                 # shadow counted, agent = this run only; d3: TUTOR_AGENT_MODEL=off (model_off)
 RETRY_AFTER_MS = 600            # how often the page re-reads while a decision is pending
@@ -113,15 +118,22 @@ def make_client():
     return None
 
 
-def versions() -> dict:
+def versions(inp: dict | None = None) -> dict:
+    """What a decision was made under. `context` is the version of the context it read (a
+    record with a placement reads a newer one, memory.CONTEXT_PLACED)."""
+    read = ((inp or {}).get("trace") or {}).get("context_version")
     return {"policy": POLICY_VERSION, "candidates": C.VERSION, "prompt": planner.PROMPT_VERSION,
-            "guards": guards.VERSION, "decisions": VERSION, "context": memory.CONTEXT_VERSION}
+            "guards": guards.VERSION, "decisions": VERSION, "context": read or memory.CONTEXT_VERSION}
+
+
+# Plans no model ever decides: a challenge's fixed list, a placement-first run's route.
+CODE_PLANS = ("fixed", "placement")
 
 
 def mode_for(run: TeachingRun) -> str:
     """rule | agent | shadow (see the module docstring). With the model switched off
     (TUTOR_AGENT_MODEL=off) every plan is decided by the rule, whatever it was given."""
-    if (run.state or {}).get("plan") == "fixed":
+    if (run.state or {}).get("plan") in CODE_PLANS:
         return "rule"
     if run.assigned_policy not in ("agent", "agent_memory"):
         return "rule"
@@ -133,7 +145,7 @@ def mode_for(run: TeachingRun) -> str:
 def switched_off(run: TeachingRun) -> bool:
     """The model would decide for this plan, but it is switched off: the rule's
     decision is a fallback (reason model_off), so the record says why."""
-    return ((run.state or {}).get("plan") != "fixed" and run.assigned_policy in ("agent", "agent_memory")
+    return ((run.state or {}).get("plan") not in CODE_PLANS and run.assigned_policy in ("agent", "agent_memory")
             and runtime.mode() == "on" and not runtime.model_on())
 
 
@@ -151,7 +163,8 @@ def digest(inp: dict) -> str:
 def snapshot(db: Session, run, state: dict) -> C.Snapshot:
     """The record the candidate filters and the rule read, from the facts: every
     target this student was shown (any run, this scope), the plan items they closed
-    (oldest first), skills whose retention check is due, unresolved misconceptions."""
+    (oldest first), skills whose retention check is due, unresolved misconceptions. An
+    item found faulty since is still one they closed, and says so (`withdrawn`)."""
     scope = (TeachingEvent.user_id == run.user_id, TeachingEvent.module_id == run.module_id,
              TeachingEvent.scope == run.scope)
     exposures: dict[str, dict] = {}
@@ -160,12 +173,13 @@ def snapshot(db: Session, run, state: dict) -> C.Snapshot:
         for key in ((payload or {}).get("target_keys") or {}).values():
             exposures.setdefault(key, {"issued": 0})["issued"] += 1
     closed = []
+    gone = ev.withdrawn(db, run.user_id, run.module_id, run.scope)
     rows = db.execute(select(TeachingEvent.payload, TeachingEvent.occurred_at, TeachingInstance.item_key,
-                             TeachingInstance.purpose, TeachingEvent.run_id)
+                             TeachingInstance.purpose, TeachingEvent.run_id, TeachingEvent.instance_id)
                       .join(TeachingInstance, TeachingInstance.id == TeachingEvent.instance_id)
                       .where(*scope, TeachingEvent.kind == "item_closed")
                       .order_by(TeachingEvent.seq)).all()
-    for payload, at, item_key, purpose, run_id in rows:
+    for payload, at, item_key, purpose, run_id, instance_id in rows:
         if purpose not in PLAN_PURPOSES:
             continue
         p = payload or {}
@@ -176,7 +190,7 @@ def snapshot(db: Session, run, state: dict) -> C.Snapshot:
         closed.append({"item_key": item_key, "op": parts[1] if parts[0] == "op" else None,
                        "qtype": parts[2] if parts[0] == "op" else None, "purpose": purpose,
                        "how": p.get("how"), "perfect": perfect, "at": at.isoformat() if at else None,
-                       "run_id": run_id})
+                       "run_id": run_id, "withdrawn": instance_id in gone})
     profile = db.execute(select(LearnerProfile).where(LearnerProfile.user_id == run.user_id,
                                                       LearnerProfile.module_id == run.module_id,
                                                       LearnerProfile.scope == run.scope)).scalar_one_or_none()
@@ -191,14 +205,16 @@ def snapshot(db: Session, run, state: dict) -> C.Snapshot:
 
 def run_tags(db: Session, run) -> tuple:
     """The misconceptions execution tagged on this run's own wrong picks (oldest
-    first): the only hypotheses an `agent` decision may start from."""
+    first), without the questions found faulty since, whichever run holds the correction:
+    the only hypotheses an `agent` decision may start from."""
     out: dict[str, None] = {}
-    for payload in db.execute(select(TeachingEvent.payload)
-                              .where(TeachingEvent.run_id == run.id,
-                                     TeachingEvent.kind.in_(("answer_graded", "probe_answered")))
-                              .order_by(TeachingEvent.seq)).scalars():
+    gone = ev.withdrawn(db, run.user_id, run.module_id, run.scope)
+    for payload, instance_id in db.execute(select(TeachingEvent.payload, TeachingEvent.instance_id)
+                                           .where(TeachingEvent.run_id == run.id,
+                                                  TeachingEvent.kind.in_(("answer_graded", "probe_answered")))
+                                           .order_by(TeachingEvent.seq)):
         p = payload or {}
-        if p.get("outcome") == "wrong":
+        if p.get("outcome") == "wrong" and instance_id not in gone:
             for m in p.get("misconception_candidates") or ():
                 out.setdefault(m)
     return tuple(out)
@@ -250,10 +266,11 @@ def input_between(db: Session, run: TeachingRun, state: dict, trigger: str, snap
     done = len(state.get("finished") or [])
     ctx = _profile_context(db, run, shown)
     last = view.closed[-1] if view.closed else None
+    if last:                             # how it went is an answer's result: a withdrawn question has none
+        last = {"item": last["item_key"], "how": "withdrawn" if last.get("withdrawn") else last["how"]}
     return {
         "kind": "between", "trigger": trigger,
-        "situation": {"items_done_this_plan": done, "last_item": ({"item": last["item_key"], "how": last["how"]}
-                                                                  if last else None)},
+        "situation": {"items_done_this_plan": done, "last_item": last},
         "allowed_actions": list(A.allowed_between(items_done=done, session_max=_session_max(state))),
         "candidates": shown,
         "hypotheses": C.hypotheses((), view.unresolved),
@@ -331,7 +348,7 @@ def create(db: Session, run: TeachingRun, *, kind: str, trigger: str, status: st
         policy=run.assigned_policy, executor=executor, status=status, base_revision=base_revision,
         as_of_seq=as_of_seq, candidates=list(cards if cards is not None else (inp or {}).get("candidates") or []),
         input=_shown(inp) if inp else None, trace=(inp or {}).get("trace"), rule_proposal=rule.as_dict(),
-        versions=versions(), created_at=ev.now())
+        versions=versions(inp), created_at=ev.now())
     if inp is not None:
         row.input = dict(row.input, _server={k: inp[k] for k in SERVER_KEYS if k in inp})
     if status == "executed":

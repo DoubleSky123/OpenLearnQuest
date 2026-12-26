@@ -1,0 +1,4 @@
+# Made-up database addresses in backend/tests/test_ta66_demo.py. They check that
+# the demo refuses any database but its own. No such account or password exists.
+postgresql://me:pw@localhost:5432
+postgresql://me:pw@db.example.com

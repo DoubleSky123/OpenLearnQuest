@@ -27,6 +27,7 @@ words are never `str.format`ted.
 from __future__ import annotations
 
 from .. import adaptive_controller as lab
+from . import placement_first
 
 L = lab.SAY
 
@@ -107,6 +108,12 @@ LINES: dict[str, tuple[str, str, tuple[tuple[str, str], ...]]] = {
     "placement_intro": ("intro", "", ()),
     "placement_example": ("demonstrate", "", ()),
     "placement_done": ("greet", "", ()),
+    # finding a starting point before a unit (placement_first.py says the words)
+    "starting_point": ("greet", "", ()),
+    "starting_question": ("intro", "", ()),
+    "starting_example": ("demonstrate", "", ()),
+    "starting_end": ("greet", "", ()),
+    "starting_closed": ("listen", "These questions are closed. Your answers are saved.", ()),
 }
 
 # A resource the teacher offers -> the line that offers it.
@@ -240,6 +247,8 @@ def resume_hint(state: dict, title: str | None) -> str | None:
     """One line for the entry card: where the student left off (UI doc 6.2). A lesson
     (TA6.5) says lesson and questions, as the lesson's own screens do."""
     screen = state.get("screen")
+    if state.get("plan") == placement_first.PLAN and screen != "ended":
+        return placement_first.resume_hint(state)
     lesson = state.get("plan") == "game"
     plan, noun = ("lesson", "question") if lesson else ("plan", "exercise")
     done = len(state.get("finished") or [])

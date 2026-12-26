@@ -4,21 +4,24 @@ import NodeClassComment from '../shared/NodeClassComment';
 import ConceptMasteryPanel from '../ConceptMasteryPanel';
 import FinalHintCard from '../FinalHintCard';
 import LinkedListHintAnimation from '../LinkedListHintAnimation';
-import LabBoard from '../LabBoard';
 import { LinkedListVisualiser } from '../GoalPattern';
 import { getCurrentPattern } from '../../utils/helpers';
 import GameMira, { MiraTopbarButton } from './GameMira';
+import { OpenRunDialog, SignInAgain } from './ConfirmDialog';
+import { ExampleCard, MoveButton } from './DiagramCards';
 import { LessonFillBlank, LessonFindBug, LessonOrdering } from './LessonBoards';
-import { Code, LabExercise } from './TeachingBoard';
+import { LabExercise } from './TeachingBoard';
 import SkillReview from './SkillReview';
 import {
   BANNER_ICON, BANNER_STYLE, askedAbove, boardQuestion, canAskLesson, exampleOf, focusLost, instructionOf, labReady,
   lessonShownIds, lessonTurn, pendingLine, praiseId, praisedBefore, rememberPraise, resultMoves, thinkingLine,
   warmUpOf, welcomeMoves,
 } from './lesson';
+import { SIGNED_OUT, screenOf } from './learningPath';
 import { milestonesToShow, recapGroups, recapKind } from './presentation';
+import { useOpenRun } from './useOpenRun';
 import { useConfirmShown, useMilestoneSeen, useTeachingRun } from './useTeachingRun';
-import { lessonBody } from '../../services/teachingApi';
+import { endsBy, lessonBody } from '../../services/teachingApi';
 import { useTransport } from './transport';
 import './gameMira.css';
 import './teaching.css';
@@ -129,16 +132,6 @@ function MilestoneCard({ run, milestone }) {
   );
 }
 
-function MoveButton({ move, act, busy }) {
-  return (
-    <button type="button" data-primary-move={move.primary || undefined} disabled={busy} onClick={() => act(move.action)}
-      className={`text-xs font-bold px-4 py-1.5 rounded-full transition-opacity disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
-        move.primary ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-90' : 'bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50'}`}>
-      {move.label}
-    </button>
-  );
-}
-
 // The welcome, a pause, the recap: one card where the question and the board go.
 function PageCard({ view, act, busy, onBack, headingRef }) {
   const { screen } = view;
@@ -213,29 +206,6 @@ function WarmUpCard({ view, warm, act, busy, answer, setAnswer, headingRef, card
             {warm.skip}
           </button>
         )}
-      </div>
-    </div>
-  );
-}
-
-// The warm-up's example (before it begins): the lab's demo, run one line at a time.
-function ExampleCard({ example, act, busy, headingRef, cardRef }) {
-  const [after, setAfter] = useState(false);
-  const { demo } = example;
-  return (
-    <div ref={cardRef} className="ta-lab bg-white rounded-xl border border-gray-200 p-5 flex flex-col gap-2 min-w-0">
-      <p className="text-xs font-semibold text-indigo-600 uppercase tracking-wide">Warm-up · an example</p>
-      <h1 ref={headingRef} tabIndex={-1} className="text-xl font-bold text-gray-900 outline-none">{demo.title}</h1>
-      <p className="text-xs text-gray-500" aria-live="polite">{after ? 'After the line runs' : 'Before the line runs'}</p>
-      <LabBoard board={after ? demo.board : demo.before} />
-      <Code lines={demo.code} active={demo.active_line} />
-      {after && <p className="text-sm text-indigo-900 bg-indigo-50 rounded-lg px-3 py-2">{demo.prompt}</p>}
-      <div className="flex flex-wrap items-center gap-2 mt-1">
-        <button type="button" data-primary-move onClick={() => setAfter(a => !a)}
-          className="text-xs font-bold px-4 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
-          {after ? 'Reset this line' : 'Run this line'}
-        </button>
-        {example.back && <MoveButton move={{ action: 'continue', label: example.back }} act={act} busy={busy} />}
       </div>
     </div>
   );
@@ -317,7 +287,8 @@ function LessonRun({ initialView, onBack, xp }) {
           <div role="alert" className="mb-4 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-sm text-red-700 flex items-center gap-3">
             <span className="flex-1">{problem.message}</span>
             {problem.retry && <button type="button" onClick={problem.retry} className="font-semibold underline">Retry</button>}
-            {problem.blocked && <button type="button" onClick={onBack} className="font-semibold underline">Back to the learning path</button>}
+            {problem.blocked && (problem.status === 401 ? <SignInAgain look="font-semibold underline" />
+              : <button type="button" onClick={onBack} className="font-semibold underline">Back to the learning path</button>)}
           </div>
         )}
         {view.pending && (
@@ -385,8 +356,8 @@ function LessonRun({ initialView, onBack, xp }) {
                 <WarmUpCard key={task.instance_id} view={view} warm={warm} act={act} busy={busy} answer={answer}
                   setAnswer={setAnswer} headingRef={headingRef} cardRef={boardRef} />
               ) : example ? (
-                <ExampleCard key={example.helpId} example={example} act={act} busy={busy} headingRef={headingRef}
-                  cardRef={exampleRef} />
+                <ExampleCard key={example.helpId} example={example} eyebrow="Warm-up · an example" act={act} busy={busy}
+                  headingRef={headingRef} cardRef={exampleRef} />
               ) : (
                 <PageCard view={view} act={act} busy={busy} onBack={leave} headingRef={headingRef} />
               )}
@@ -438,27 +409,37 @@ function LessonRun({ initialView, onBack, xp }) {
  * The lesson for a unit card: opens (or resumes) the run of the unit `operation`
  * belongs to, then shows it. A retry resends the same request (the server answers a
  * resend with what it answered the first time).
+ *
+ * From the learning map (TA6.6) the lesson comes here open: `opened`, its view. After a
+ * refresh `run` names it: it is read, nothing is opened. Should the server ask before it
+ * closes other work under way, the question is asked here too; `onOpened(view)` takes an
+ * answer that is not a lesson (back to finding a starting point).
  */
-export default function LessonSession({ operation, onBack, xp }) {
-  const { sendMove } = useTransport();
-  const [view, setView] = useState(null);
+export default function LessonSession({ operation, opened = null, run = null, onBack, onOpened, xp }) {
+  const { sendMove, readRun } = useTransport();
+  const [view, setView] = useState(opened);
   const [failure, setFailure] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const body = useRef(null);
+  const opening = useOpenRun(next => (onOpened && screenOf(next) !== 'lesson' ? onOpened(next) : setView(next)));
+  const { refused } = opening;
 
   useEffect(() => {
+    if (opened) return undefined;
     const controller = new AbortController();
-    body.current ??= lessonBody(operation);
-    sendMove(null, body.current, AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]))
-      .then(opened => { if (!controller.signal.aborted) setView(opened); })
+    const signal = endsBy(controller.signal, 20000);
+    if (!run) body.current ??= lessonBody(operation);
+    (run ? readRun(run, signal) : sendMove(null, body.current, signal))
+      .then(open => { if (!controller.signal.aborted) setView(open); })
       .catch(err => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || (!run && refused(body.current, err))) return;
         setFailure(err.status === 409 && err.message ? err.message
-          : [401, 403].includes(err.status) ? 'Lessons with Mira aren’t open right now.'
+          : err.status === 401 ? SIGNED_OUT
+          : err.status === 403 ? 'Lessons with Mira aren’t open right now.'
           : 'Couldn’t open this lesson. Please try again.');
       });
     return () => controller.abort();
-  }, [operation, sendMove, attempt]);
+  }, [operation, opened, run, sendMove, readRun, refused, attempt]);
 
   if (view) return <LessonRun key={view.run_id} initialView={view} onBack={onBack} xp={xp} />;
   return (
@@ -468,14 +449,16 @@ export default function LessonSession({ operation, onBack, xp }) {
         {failure ? (
           <div role="alert" className="text-center">
             <p className="text-red-600 font-semibold mb-4">{failure}</p>
-            <button type="button" onClick={() => { setFailure(null); setAttempt(a => a + 1); }}
-              className="px-5 py-2 bg-indigo-600 text-white rounded-xl font-semibold mr-2">Try again</button>
+            {failure === SIGNED_OUT ? <SignInAgain look="px-5 py-2 bg-indigo-600 text-white rounded-xl font-semibold mr-2" />
+              : <button type="button" onClick={() => { setFailure(null); setAttempt(a => a + 1); }}
+                className="px-5 py-2 bg-indigo-600 text-white rounded-xl font-semibold mr-2">Try again</button>}
             <button type="button" onClick={onBack} className="px-5 py-2 border border-gray-300 rounded-xl font-semibold text-gray-700">← Back</button>
           </div>
-        ) : (
+        ) : !(opening.asks || opening.says) && (
           <p role="status" className="text-gray-500 font-semibold">Opening your lesson…</p>
         )}
       </div>
+      <OpenRunDialog opening={opening} onClose={onBack} />
     </div>
   );
 }

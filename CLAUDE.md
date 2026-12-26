@@ -5,7 +5,7 @@ A linked-list learning game and research project. Learners fill blanks, find bug
 ## Start here
 
 - Read the latest relevant entry at the top of [CHANGELOG.md](CHANGELOG.md) and check the working tree. Preserve in-progress edits, including untracked files. Use [TODOS.md](TODOS.md) for earlier review follow-ups only.
-- TA6.5 Phases A–E are implemented. Offline checks, real-model evaluation, instructor review and classroom readiness are distinct. TA6.6 Phase A, the question bank audit, is done and waits for instructor review (`docs/tutor-agent/TA6.6-bank-audit.md`). Phases B–H are not started. TA7 remains paused. Use the requested scope and the latest handoff for status.
+- TA6.5 Phases A–E are implemented. Offline checks, real-model evaluation, instructor review and classroom readiness are distinct. TA6.6 Phase A, the question bank audit, is done and waits for instructor review (`docs/tutor-agent/TA6.6-bank-audit.md`). Phases B, C and D are done and off by default: the questions that find a starting point, the learning profile and the open learning map. Their questions, rules and words are unreviewed drafts, so do not open them to students. Phases E–H are not started. TA7 remains paused. Use the requested scope and the latest handoff for status.
 - Milestone briefs are in `docs/tutor-agent/`. Git tracks `TA*.md` and `engineering/teaching-reference-en.md`. The rest of `docs/` is local. Start with `TA6.6.md` section 8 for phase exits or `TA6.5.md` for the baseline. Look up individual contracts in `engineering/teaching-reference-en.md`, results in `engineering/ta6.5-implementation-log.md` and `engineering/ta6.6-implementation-log.md`, and recovery in `engineering/tutor-agent-runbook-zh.md`. Read only the relevant sections. If a local file is absent, report it instead of assuming it shipped with the repo.
 
 ## Workflows
@@ -27,7 +27,7 @@ Handle routine edits directly. For multi-part work, the main session owns scope,
 ## Boundaries that apply across the project
 
 - Stress-Free singly linked lists use `/api/teaching` when enabled. One server assignment, one controller and one Mira per lesson. The comparison has two groups. Group A uses `rule` with no teaching model. Group B uses `agent_memory`. `agent` is the memory ablation. Competitive mode, the classroom study and a switched-off Tutor Agent use the legacy tutor. Shared code owns facts, grading, disclosure and verified mastery. Never let chat or the browser set those facts.
-- Check `backend/app/config.py`, the authenticated teaching status and stored assignment when diagnosing behavior. `TUTOR_AGENT_MODE` controls entry and shadow, `TUTOR_AGENT_MODEL` controls calls and `TUTOR_AGENT_POLICY` supplies the initial assignment. `TUTOR_AGENT_PLACEMENT` controls the warm-up. A visible bubble does not establish that a model ran.
+- Check `backend/app/config.py`, the authenticated teaching status and stored assignment when diagnosing behavior. `TUTOR_AGENT_MODE` controls entry and shadow, `TUTOR_AGENT_MODEL` controls calls and `TUTOR_AGENT_POLICY` supplies the initial assignment. `TUTOR_AGENT_PLACEMENT` chooses the warm-up, placement first or neither. `TUTOR_AGENT_MAP` chooses the ordered or the open learning map. A visible bubble does not establish that a model ran.
 - Use synthetic data for development. Keep secrets and raw learner messages private. Do not run billable model batches, change study assignments, reset progress or deploy without authorization for that operation.
 
 ## Development and handoff

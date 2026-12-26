@@ -26,7 +26,7 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ...models.teaching import LearnerProfile, TeachingEvent, TeachingRun
+from ...models.teaching import LearnerProfile, TeachingEvent, TeachingInstance, TeachingRun
 from .contracts import EVENT_KINDS
 
 PAYLOAD_VERSION = 1
@@ -119,6 +119,13 @@ class Facts:
 
 # ── reading ────────────────────────────────────────────────────────────────────
 
+def last_seq(db: Session, user_id: str, module_id: str, scope: str) -> int:
+    """The number of this learner's last fact, 0 without one."""
+    return db.execute(select(func.max(TeachingEvent.seq)).where(
+        TeachingEvent.user_id == user_id, TeachingEvent.module_id == module_id,
+        TeachingEvent.scope == scope)).scalar() or 0
+
+
 def of_run(db: Session, run_id: str) -> list[TeachingEvent]:
     return list(db.execute(select(TeachingEvent).where(TeachingEvent.run_id == run_id)
                            .order_by(TeachingEvent.seq)).scalars())
@@ -127,6 +134,22 @@ def of_run(db: Session, run_id: str) -> list[TeachingEvent]:
 def of_instance(db: Session, instance_id: str) -> list[TeachingEvent]:
     return list(db.execute(select(TeachingEvent).where(TeachingEvent.instance_id == instance_id)
                            .order_by(TeachingEvent.seq)).scalars())
+
+
+def withdrawn(db: Session, user_id: str, module_id: str, scope: str) -> dict[str, str]:
+    """The student's questions that were found faulty (assessment.invalidate) so far:
+    instance id -> item key. A correction is one fact in one run and may name questions of
+    several, so whoever reads one run's answers asks here, never that run's facts alone. It
+    says nothing about the student: it only takes answers away."""
+    ids: set[str] = set()
+    for payload in db.execute(select(TeachingEvent.payload).where(
+            TeachingEvent.user_id == user_id, TeachingEvent.module_id == module_id, TeachingEvent.scope == scope,
+            TeachingEvent.kind == "evidence_invalidated")).scalars():
+        ids.update((payload or {}).get("instance_ids") or [])
+    if not ids:
+        return {}
+    return {i: key for i, key in db.execute(select(TeachingInstance.id, TeachingInstance.item_key)
+                                            .where(TeachingInstance.id.in_(ids)))}
 
 
 HELP_KINDS = ("help_requested", "help_delivered", "help_shown", "help_declined")

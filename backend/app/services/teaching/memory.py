@@ -37,6 +37,15 @@ TUTOR_AGENT_MEMORY_SUMMARY=model (then a checked retelling, beside the record).
    episode). The context carries aliases (E1.., EP1..) and no ids; the trace maps them
    back, says what was left out and why, and is what a decision is checked against
    (`verify_refs`). Nothing is cached: every call reads the facts as they are.
+   When a placement-first attempt with answers is among the facts it may read, the
+   context also holds its groups (`placement`, TA6.6 B: placement_first.observed), said
+   to be first observations no teacher has reviewed. They have no alias, so a decision
+   cannot cite them, and they change no state, gap or goal. Such a context is `ctx2`;
+   every other one is `ctx1`, as it was.
+   A correction (`evidence_invalidated`) recorded by then counts for every answer the
+   context may read, also when another run holds it: one correction can name questions of
+   several runs and is one fact in one of them. Nothing else of that other run is read.
+   (Until decisions d6 mode 'none' missed a correction that another run held.)
 """
 from __future__ import annotations
 
@@ -52,13 +61,14 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ...models.teaching import LearnerProfile, LearningEpisode, LearningEvidence, TeachingEvent, TeachingRun
-from . import catalog, projection
+from . import catalog, placement_first, projection
 from .contracts import DEFAULT_SCOPE, INTERRUPTING
 
 log = logging.getLogger(__name__)
 
 VERSION = "mem3"             # mem3 (TA6): a correction folds the episodes again; a withdrawn item suggests no guess
 CONTEXT_VERSION = "ctx1"
+CONTEXT_PLACED = "ctx2"      # ctx1 and the groups of a placement-first attempt (TA6.6 B)
 SUMMARY_VERSION = "sum1"
 FOLLOWUP_MAX = 3
 FOLLOWUP_DAYS = 14
@@ -618,7 +628,11 @@ def assemble(events: list[dict], *, as_of_seq: int, since_seq: int = 0, run: dic
             filtered["episode_outside"] += 1
         folded.append(dict(e, seq=i + 1))           # the folds count 1..n
     by_id = {e["id"]: e for e in visible}
-    state, rows = projection.fold(folded)
+    # A correction is the server's word about a question, not evidence about the student: it
+    # counts for every answer that may be read here, whichever run holds it (one correction can
+    # name questions of several) and on whichever side of an epoch's start. Never one made later.
+    gone = projection.invalidated([e for e in events if e["seq"] <= as_of_seq])
+    state, rows = projection.fold(folded, state={**projection.empty(), "invalid": sorted(gone)})
     with_episodes = mode == "structured" and episodes_enabled
     store = merge({}, fold(folded, group_rows(rows))[1]) if with_episodes else {}
     kcs, kc_cat = state["kcs"], catalog.kcs()
@@ -722,7 +736,9 @@ def assemble(events: list[dict], *, as_of_seq: int, since_seq: int = 0, run: dic
         gaps.append("independent_transfer")
     gaps += [f"disconfirm:{m}" for m in unresolved_m]
 
-    ctx = {"context_version": CONTEXT_VERSION, "memory": mode, "as_of_seq": as_of_seq, "goal_kc": goal,
+    placed = placement_first.observed(visible, gone)
+    context_version = CONTEXT_PLACED if placed else CONTEXT_VERSION
+    ctx = {"context_version": context_version, "memory": mode, "as_of_seq": as_of_seq, "goal_kc": goal,
            "current": current,
            "sources": {"facts": "all_runs" if mode == "structured" else "this_run",
                        "episodes": "included" if with_episodes else ("off" if mode == "structured" else "not_included"),
@@ -732,6 +748,9 @@ def assemble(events: list[dict], *, as_of_seq: int, since_seq: int = 0, run: dic
            "facts": facts, "episodes": episodes, "misconceptions": ms, "gaps": gaps,
            "preferences": {"auto_help": "declined" if (run or {}).get("declined") else "allowed"},
            "allowed_actions": sorted(allowed_actions), "candidates": list(candidates)[:LIMITS["candidates"]]}
+    if placed:
+        ctx["placement"] = placed
+        key = dict(key, context_version=context_version) if key else key
     if mode == "chat":
         ctx["chat_memory"] = [dict(c, untrusted=True) for c in list(chat)[:LIMITS["chat"]]]
 
@@ -777,7 +796,7 @@ def assemble(events: list[dict], *, as_of_seq: int, since_seq: int = 0, run: dic
         truncated = True
     kept = {f["id"] for f in ctx["facts"]} | {ep["id"] for ep in ctx["episodes"]}
     aliases = {a: ref for a, ref in aliases.items() if a in kept}
-    trace = {"context_version": CONTEXT_VERSION, "memory_version": version(), "as_of_seq": as_of_seq,
+    trace = {"context_version": context_version, "memory_version": version(), "as_of_seq": as_of_seq,
              "since_seq": since_seq, "mode": mode, "included_ids": list(aliases.values()), "aliases": aliases,
              "excluded_reasons": excluded, "filtered": dict(sorted(filtered.items())), "truncated": truncated,
              "tokens": _tokens(ctx), "budget": budget, "fallback": over(), "digest": digest(ctx), "key": key or {}}

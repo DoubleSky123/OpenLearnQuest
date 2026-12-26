@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
-import { actionBody, askBody, openBody, seenBody, shownBody } from '../../services/teachingApi';
+import { actionBody, askBody, endsBy, openBody, seenBody, shownBody } from '../../services/teachingApi';
 import { shownId } from './presentation';
 import { RECOVER_AFTER_MS, STOP_AFTER_MS, initRun, newerView, phase, recoverAfterMs, runReducer, selection } from './runState';
 import { useTransport } from './transport';
@@ -25,7 +25,7 @@ function useConfirmVisible(run, id, element, how) {
       if (!inView || document.hidden || sending || records.get(id) === true) return;
       sending = true;
       try {
-        await how.send(run, id, body, AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]));
+        await how.send(run, id, body, endsBy(controller.signal, 10000));
         records.set(id, true);
       } catch (err) {
         if (!controller.signal.aborted && (!err.status || err.status >= 500)) {
@@ -111,7 +111,7 @@ export function useTeachingRun(initialView) {
       const waited = Date.now() - started;
       if (waited > STOP_AFTER_MS) return;
       try {
-        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
+        const signal = endsBy(controller.signal, 10000);
         const updated = waited > recoverMs ? await sendMove(null, openBody(), signal) : await readRun(run, signal);
         if (controller.signal.aborted) return;
         if (updated.run_id === run && (updated.revision > waiting || !updated.pending)) {
@@ -136,7 +136,7 @@ export function useTeachingRun(initialView) {
     inFlight.current = controller;
     send({ type: 'send', body });
     try {
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]);
+      const signal = endsBy(controller.signal, 25000);
       try {
         const updated = body ? await sendMove(run, body, signal) : await readRun(run, signal);
         if (!controller.signal.aborted) send({ type: 'received', body, view: updated });
@@ -145,14 +145,14 @@ export function useTeachingRun(initialView) {
         if ([409, 422].includes(err.status)) {
           send({ type: 'rejected', status: err.status, view: await readRun(run, signal) });
         } else if ([401, 403, 404].includes(err.status)) {
-          send({ type: 'blocked' });
+          send({ type: 'blocked', status: err.status });
         } else {
           send({ type: 'failed', body });
         }
       }
     } catch (err) {                                 // the re-read after a 409 / 422 failed too
       if (controller.signal.aborted) return;
-      send([401, 403, 404].includes(err.status) ? { type: 'blocked' } : { type: 'failed', body });
+      send([401, 403, 404].includes(err.status) ? { type: 'blocked', status: err.status } : { type: 'failed', body });
     } finally {
       inFlight.current = null;
     }
@@ -173,7 +173,7 @@ export function useTeachingRun(initialView) {
     inFlight.current = controller;
     send({ type: 'send', kind: 'ask' });
     try {
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+      const signal = endsBy(controller.signal, 15000);
       const out = await askTeacher(run, askBody(view, text), signal);
       if (controller.signal.aborted) return null;
       send({ type: 'asked', view: out.view });
@@ -191,7 +191,7 @@ export function useTeachingRun(initialView) {
         return { class: 'stale', text: 'This step changed in the meantime. Here is where you are now: ask again if you like.' };
       }
       if ([401, 403, 404].includes(err.status)) {
-        send({ type: 'blocked' });
+        send({ type: 'blocked', status: err.status });
         return null;
       }
       send({ type: 'settled' });
@@ -202,7 +202,7 @@ export function useTeachingRun(initialView) {
   }
 
   const shown = problem && {
-    message: problem.message, blocked: problem.blocked,
+    message: problem.message, blocked: problem.blocked, status: problem.status,
     retry: problem.retryBody !== undefined ? () => dispatch(problem.retryBody) : undefined,
   };
   return { view, answer, setAnswer, act, ask, busy, problem: shown, phase: phase(state) };

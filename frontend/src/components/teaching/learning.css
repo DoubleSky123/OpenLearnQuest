@@ -1,0 +1,309 @@
+/* The new learning path (TA6.6 C, D): the map (lm-), the placement pages and the learning
+   profile. The path page's colours (UnitPath's C) and the lesson page's cards and buttons.
+   Nothing here touches the path page or the lesson page without the map. */
+
+.lm-map,.lm-page,.lm-dialog {
+  --lm-ink:#1e1b4b; --lm-text:#374151; --lm-quiet:#5b6473; --lm-line:#e5e7eb;
+  --lm-violet:#7c3aed; --lm-indigo:#4f46e5; --lm-violet-ink:#5b21b6;
+}
+
+/* ── buttons: 44px high everywhere here ─────────────────────────────────────────────── */
+.lm-btn {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:9px 20px;
+  border-radius:999px; border:1.5px solid #c7d2fe; background:white; color:#4338ca;
+  font-size:14.5px; font-weight:700; line-height:1.25; text-align:center; cursor:pointer;
+}
+.lm-btn:hover { background:#eef2ff }
+.lm-btn.is-primary { border-color:transparent; color:white; background:linear-gradient(90deg,#7c3aed,#4f46e5) padding-box; background-origin:border-box }
+.lm-btn.is-primary:hover { background:linear-gradient(90deg,#6d28d9,#4338ca) padding-box; background-origin:border-box }
+.lm-btn:disabled,.lm-btn[aria-disabled=true] { opacity:.55; cursor:default }
+.lm-btn.is-waiting { opacity:.85 }
+:is(.lm-btn,.lm-link,.lm-page .ta-options button):disabled { transition:opacity .2s ease .2s }   /* a quick answer dims nothing */
+.lm-link {
+  display:inline-flex; align-items:center; gap:5px; min-height:44px; padding:8px 10px; border-radius:10px;
+  color:#4338ca; font-size:14px; font-weight:650; text-align:left; cursor:pointer;
+}
+.lm-link:hover { text-decoration:underline; text-underline-offset:3px }
+.lm-link:disabled,.lm-link[aria-disabled=true] { opacity:.55; cursor:default; text-decoration:none }
+:is(.lm-map,.lm-page,.lm-dialog) :is(button,summary,a):focus-visible { outline:3px solid #8056ed; outline-offset:3px }
+
+.lm-tag {
+  display:inline-flex; align-items:center; gap:5px; padding:2px 10px; border-radius:999px; white-space:nowrap;
+  font-size:12px; font-weight:700; line-height:1.6; color:var(--lm-violet-ink); background:#ede9fe;
+}
+.lm-tag.is-open { color:#3730a3; background:#e0e7ff }
+.lm-problem { font-size:14px; line-height:1.5; color:#1f2937 }
+
+/* ── the map ────────────────────────────────────────────────────────────────────────── */
+.lm-map { color:var(--lm-text) }
+.lm-map:focus { outline:none }
+.lm-map > .lm-notice { margin-bottom:18px }
+.lm-entry.ta-entry { align-items:stretch; gap:18px; margin-bottom:0; font:inherit; color:inherit }
+.lm-entry.ta-entry .mira-teacher { max-width:none }
+.lm-entry .mira-bubble { padding:17px 22px 19px; border-radius:26px }
+.lm-entry .mira-bubble strong { font-size:18px }
+.lm-entry .mira-bubble p { margin-top:5px; font-size:15.5px; line-height:1.55 }
+.lm-entry .mira-bubble p:empty { display:none }   /* all of it is on the card under her */
+
+.lm-next { padding:20px 22px 18px; border-radius:18px; background:white; border:1px solid var(--lm-line); box-shadow:0 4px 18px #1e1b4b0f }
+.lm-next h3 { font-size:19px; font-weight:800; line-height:1.3; color:var(--lm-ink) }
+.lm-moves { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+.lm-next .lm-moves { margin-top:16px }
+.lm-title { outline:none; text-wrap:balance }
+.lm-title + p { text-wrap:balance }
+.lm-modes button { min-height:42px }
+
+.lm-report {
+  display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; margin-top:14px; padding:5px 10px 5px 18px;
+  border-radius:14px; border:1px solid var(--lm-line); background:#ffffffa8; font-size:14px;
+}
+.lm-report > span { flex:1; min-width:190px }
+
+.lm-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 20px; margin:34px 0 14px }
+.lm-head h3 { font-size:18px; font-weight:800; color:var(--lm-ink); scroll-margin-top:92px; outline:none }
+.lm-legend { display:flex; flex-wrap:wrap; gap:2px 16px; font-size:12.5px; line-height:20px; color:var(--lm-quiet); text-wrap:balance }
+.lm-legend span { display:inline-flex; align-items:flex-start; gap:5px }
+.lm-legend svg { height:20px }   /* one line high: beside the first line when the words need two */
+.lm-legend i { font-style:normal; color:#1d4ed8 }
+.lm-legend b { font-weight:700; color:var(--lm-text) }
+
+.lm-units { display:flex; flex-direction:column; gap:16px; margin:0; padding:0; list-style:none }
+.lm-unit { position:relative; display:grid; grid-template-columns:44px minmax(0,1fr); gap:16px }
+.lm-unit:not(:last-child)::before { content:""; position:absolute; left:21px; top:48px; bottom:-12px; width:2px; background:var(--lm-line) }
+.lm-mark {
+  position:relative; display:flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:50%;
+  font-size:18px; font-weight:800; color:#4b5563; background:white; border:2.5px solid #d1d5db;
+}
+.lm-card { min-width:0; padding:17px 20px 12px; border-radius:16px; background:white; border:2px solid var(--lm-line); box-shadow:0 2px 8px #0000000d }
+.lm-card header { display:flex; flex-wrap:wrap; align-items:center; gap:5px 10px }
+.lm-card h4 { font-size:18px; font-weight:800; line-height:1.3; color:var(--lm-ink) }
+.lm-progress { margin-left:auto; font-size:13px; font-weight:700; color:var(--lm-quiet); white-space:nowrap }
+.lm-idea { margin-top:7px; font-size:14.5px; line-height:1.5 }
+.lm-ops { display:flex; flex-direction:column; gap:7px; margin-top:12px }
+.lm-ops > div { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:12.5px; font-weight:600; color:var(--lm-quiet) }
+.lm-op { display:inline-flex; align-items:center; gap:6px; padding:3px 11px; border-radius:999px; font-size:12.5px; font-weight:600; line-height:1.6; color:#4b5563; background:white; border:1px solid #d1d5db }
+.lm-op.is-started { color:#1d4ed8; background:#eff6ff; border-color:#bfdbfe }
+.lm-op.is-done { color:#065f46; background:#d1fae5; border-color:#a7f3d0 }
+.lm-op svg,.lm-legend svg,.lm-checked svg { flex:none }
+.lm-seal { color:#6d28d9 }
+.lm-checked { display:flex; align-items:center; gap:6px; margin-top:11px; font-size:13px; font-weight:600; color:var(--lm-violet-ink) }
+.lm-card footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; margin-top:8px }
+.lm-card footer .lm-btn { margin-left:auto }
+.lm-more { display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:0 8px 0 0; font-size:13px; font-weight:700; color:var(--lm-quiet); cursor:pointer }
+.lm-more svg { transition:transform .15s ease }
+.lm-more[aria-expanded=true] svg { transform:rotate(90deg) }
+.lm-watch { margin:0 0 8px; padding-left:19px; list-style:disc; font-size:13.5px; line-height:1.6; color:#4b5563 }
+.lm-watch li + li { margin-top:3px }
+.lm-locked { margin-left:auto; font-size:13.5px; color:#4b5563 }
+@media (min-width:640px) {
+  .lm-card footer:has(> .lm-btn:only-child) { margin-top:-36px }   /* no hints in it: the button stands beside the procedures */
+}
+
+.lm-unit.is-suggested .lm-card { border-color:#a78bfa; box-shadow:0 6px 22px #7c3aed1f }
+.lm-unit.is-suggested .lm-mark { color:var(--lm-violet); border-color:var(--lm-violet) }
+.lm-unit.is-under .lm-mark { color:#4338ca; border-color:#818cf8 }
+.lm-unit.is-done .lm-mark { color:white; background:#059669; border-color:#059669 }
+.lm-unit.is-locked .lm-mark { color:#6b7280; background:#f3f4f6; border-color:var(--lm-line) }
+.lm-unit.is-locked .lm-card { background:#f9fafb; box-shadow:none }
+.lm-unit.is-locked :is(h4,.lm-idea,.lm-progress) { color:#5b6473 }
+.lm-unit.is-locked .lm-op { background:transparent }
+
+/* the path page's row of extras, under the map */
+.lm-extras { flex-wrap:wrap }
+.lm-extras button { flex:1 1 140px !important; min-height:48px }
+
+/* while it loads: the shapes of what comes, in the same places, and a word for it */
+.lm-ghost { display:flex; flex-direction:column; gap:16px; min-height:70vh }
+.lm-ghost p { font-size:14.5px; font-weight:600; text-align:center; color:var(--lm-quiet) }
+.lm-ghost i { display:block; border-radius:16px; background:white; border:2px solid var(--lm-line) }
+@media (prefers-reduced-motion:no-preference) {
+  .lm-ghost i { animation:lm-breathe 1.8s ease-in-out infinite }
+}
+@keyframes lm-breathe { 50% { opacity:.55 } }
+
+/* ── finding a starting point, and the learning profile ─────────────────────────────── */
+.lm-page { min-height:100vh; background:#f9fafb; color:var(--lm-text) }
+.lm-page h1 { font-size:23px; font-weight:800; line-height:1.3; color:var(--lm-ink); outline:none }
+.lm-sheet { min-width:0; padding:24px 26px 20px; border-radius:18px; background:white; border:1px solid var(--lm-line); box-shadow:0 3px 14px #1e1b4b0a }
+.lm-notice { display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; padding:11px 16px; border-radius:14px; background:#eef2ff; font-size:14.5px; line-height:1.5; color:#312e81 }
+.lm-notice p { flex:1 1 170px }
+.lm-notice .lm-link { margin:-6px -10px; white-space:nowrap }
+.lm-loading { padding:80px 0; text-align:center; font-weight:600; color:var(--lm-quiet) }
+
+/* the questions: one card, Mira beside it (under 840px: around it) */
+.lm-columns { display:flex; flex-direction:column; gap:16px; max-width:1024px; margin:0 auto; padding:18px 16px 40px }
+.lm-main { display:flex; flex-direction:column; gap:14px; min-width:0 }
+.lm-count { display:flex; align-items:center; justify-content:space-between; min-height:44px; margin:-12px 0 4px; font-size:14px; font-weight:700; color:#4338ca }
+.lm-count .lm-link { margin-right:-10px }
+.lm-prompt { margin-top:7px; font-size:17px; line-height:1.55; color:#1f2937 }
+/* the shared example card, with this page's card and count */
+.lm-main > .ta-lab:not(.lm-sheet) { gap:0; padding:24px 26px 22px; border-radius:18px; box-shadow:0 3px 14px #1e1b4b0a }
+.lm-main > .ta-lab:not(.lm-sheet) > p:first-child { margin-bottom:7px; font-size:14px; font-weight:700; letter-spacing:0; text-transform:none; color:#4338ca }
+.lm-main > .ta-lab:not(.lm-sheet) > p:not([aria-live],:first-child) { padding:11px 15px; border-radius:12px; font-size:15px }
+.lm-main > .ta-lab:not(.lm-sheet) > div:last-child { gap:10px; margin-top:18px }
+.lm-foot { display:flex; align-items:center; justify-content:space-between; gap:4px 18px; margin-top:20px; padding-top:9px; border-top:1px solid #f0f1f4 }
+.lm-foot p { font-size:13px; line-height:1.5; color:var(--lm-quiet) }
+.lm-foot .lm-link { flex:none; margin-right:-10px; color:#4b5563 }
+.lm-page .ta-lab .ta-caption { margin:16px 0 7px; font-size:14px; color:#4b5563 }
+.lm-page .ta-caption:empty { display:none }
+.lm-page .ta-caption:empty + div { margin-top:16px }
+.lm-page .ta-exercise > p { margin-top:12px; font-size:14.5px }
+.lm-page .ta-options { flex-direction:column; align-items:stretch; gap:8px; margin-top:14px }
+.lm-page .ta-options button { padding:11px 16px; border-color:#d1d5db; color:#1f2937; font:600 15px/1.4 "Segoe UI",system-ui,sans-serif }
+.lm-page .ta-options:has(> button:only-child) { align-items:flex-start }   /* the answer is on the diagram */
+.lm-page .ta-options button:enabled:not([aria-pressed=true]) { background:white }
+.lm-page .ta-options button[aria-pressed=true] { border-color:#6e55c9; color:#49389d }
+.lm-page .ta-options button[aria-pressed=true]:enabled { background:#f1ecff }   /* the shared hover is green: here it would say "right" */
+@media (hover:hover) {      /* on a touch screen the colour would stay after a tap, like a choice */
+  .lm-page .ta-options button:enabled:not([aria-pressed=true]):hover { background:#f8f7ff; border-color:#a5b4fc }
+}
+.lm-page .ta-lab button.border-dashed { height:44px; margin-bottom:0; padding:0 11px; color:#475569 }
+/* a list too long for the board scrolls inside it: a shadow at the edge says there is more. It
+   starts below the row's top: the part that covers it can lie one pixel lower than the row does */
+.lm-page .ta-lab .overflow-x-auto {
+  background:
+    linear-gradient(90deg,#f8fafc 40%,#f8fafc00) 0 0/36px 100% no-repeat local,
+    linear-gradient(-90deg,#f8fafc 40%,#f8fafc00) 100% 0/36px 100% no-repeat local,
+    linear-gradient(90deg,#64748b3d,#64748b00) 0 3px/13px calc(100% - 9px) no-repeat scroll,
+    linear-gradient(-90deg,#64748b3d,#64748b00) 100% 3px/13px calc(100% - 9px) no-repeat scroll;
+}
+.lm-page .ta-lab .rounded-full:is(.text-xs) { min-height:44px; padding:9px 20px; font-size:14.5px }
+.lm-page .ta-lab > p[aria-live] { margin:16px 0 7px; font-size:14px; font-weight:620; color:#4b5563 }
+
+/* the profile */
+.lm-sheets { max-width:1040px; margin:0 auto; padding:30px 24px 56px }
+.lm-sheets > h1 { font-size:27px; font-weight:900 }
+.lm-about { margin-top:5px; font-size:15px; color:var(--lm-quiet) }
+.lm-sheets > :is(.lm-sheet,.lm-ghost) { max-width:680px; margin-top:20px }
+.lm-saw.ta-entry { margin:16px 0 24px }
+.lm-sheets.is-welcome { max-width:868px }
+.lm-sheets.is-welcome > .lm-notice { margin-bottom:18px }
+.lm-profile { display:flex; flex-direction:column; gap:14px }
+.lm-aside { display:contents }
+.lm-groups { display:flex; flex-direction:column; gap:14px }
+.lm-coverage { order:1 }
+.lm-go { order:2 }
+.lm-page h2 { font-size:17px; font-weight:800; line-height:1.35; color:var(--lm-ink) }
+.lm-start > p { margin-top:9px; font-size:14.5px; line-height:1.55 }
+.lm-start h2 { margin-top:8px }
+.lm-start .lm-practises { margin-top:2px; font-size:14px; font-weight:600; color:#4b5563 }
+.lm-start .lm-preferred { padding-top:9px; border-top:1px solid #f0f1f4 }
+.lm-go .lm-btn { width:100% }
+.lm-coverage li { display:flex; justify-content:space-between; gap:14px; padding:8px 0; border-top:1px solid #f0f1f4; font-size:13.5px; line-height:1.45 }
+.lm-coverage h2 { font-size:15.5px }
+.lm-coverage ul { margin-top:9px }
+.lm-coverage li span:last-child { flex:none; max-width:45%; text-align:right; color:#4b5563 }
+.lm-coverage li.is-none span:last-child { color:#6b7280; font-style:italic }
+
+.lm-group { padding:18px 22px 10px }
+.lm-group header { display:flex; align-items:flex-start; gap:13px; padding-bottom:9px }
+.lm-group header p { margin-top:1px; font-size:13.5px; line-height:1.5; color:var(--lm-quiet) }
+.lm-group-icon { flex:none; display:flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:12px; color:#4b5563; background:#f0f1f4 }
+.is-demonstrated .lm-group-icon { color:#0f766e; background:#e3f3f0 }
+.is-needs_practice .lm-group-icon { color:#6d28d9; background:#ede9fe }
+.is-worth_checking .lm-group-icon { color:#0369a1; background:#e0f0fb }
+.lm-group > ul > li { padding:11px 0; border-top:1px solid #f0f1f4 }
+.lm-item { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:3px 18px; font-size:14px; line-height:1.5 }
+.lm-item b { font-size:14.5px; font-weight:650; color:#1f2937 }
+.lm-item span { color:#4b5563 }
+.lm-happened { margin-top:8px; padding:9px 14px 10px; border-radius:11px; background:#f5f6fa; font-size:14px; line-height:1.5; color:#1f2937 }
+.lm-happened b { display:block; font-size:12.5px; font-weight:700; color:var(--lm-quiet) }
+.lm-none { padding:10px 0 12px; border-top:1px solid #f0f1f4; font-size:14px; color:var(--lm-quiet) }
+.lm-unknown > div { padding:11px 0 13px; border-top:1px solid #f0f1f4 }
+.lm-unknown p { font-size:14px; color:#4b5563 }
+.lm-unknown ul { display:flex; flex-wrap:wrap; gap:7px; margin-top:8px }
+.lm-unknown li { padding:4px 12px; border-radius:999px; border:1px solid var(--lm-line); background:#f9fafb; font-size:13px; font-weight:600; color:#4b5563 }
+
+@media (min-width:840px) {
+  .lm-columns { display:grid; grid-template-columns:minmax(0,1fr) 264px; align-items:start; gap:24px; padding:28px 24px 56px }
+  .lm-side { position:sticky; top:86px }
+}
+@media (min-width:900px) {
+  .lm-profile { display:grid; grid-template-columns:minmax(0,1fr) 316px; align-items:start; gap:18px }
+  .lm-aside { grid-area:1/2; position:sticky; top:86px; display:flex; flex-direction:column; gap:14px }
+  .lm-groups { grid-area:1/1 }
+  .lm-coverage,.lm-go { order:0 }
+}
+
+/* ── the dialog ─────────────────────────────────────────────────────────────────────── */
+.lm-dialog { width:min(480px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); margin:auto; padding:0; border:0; border-radius:22px; background:white; box-shadow:0 24px 70px #1e1b4b4d; overflow-y:auto }
+.lm-dialog::backdrop { background:#1e1b4b80 }
+.lm-dialog-in { position:relative; padding:26px 26px 22px }
+.lm-dialog-x { position:absolute; top:12px; right:12px; display:flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:50%; color:#6b7280 }
+.lm-dialog-x:hover { background:#f3f4f6 }
+.lm-dialog-x[aria-disabled=true] { opacity:.4; background:none; cursor:default }
+.lm-dialog h2 { text-wrap:balance }
+.lm-dialog .lm-moves { margin-top:20px }
+
+@media (max-width:839px) {
+  .lm-entry .mira-bubble { padding:14px 16px 16px }
+  .lm-entry .mira-bubble strong { font-size:17px }
+  .lm-entry .mira-bubble p { font-size:15px }
+  /* Mira is a slim strip over the card: her line is short, and it is read before the question.
+     When it has faded, her name and the way to see it again stand in its place. */
+  .lm-side { order:-1 }
+  .lm-side .gm-wrap { padding-bottom:0 }
+  .lm-side .mira-teacher.is-game { grid-template-columns:56px minmax(0,1fr); align-items:center; gap:18px; min-height:78px; padding:0 2px }
+  .lm-side .mira-teacher:not(.is-idle) :is(.mira-name,.mira-cue) { display:none }
+  .lm-side .mira-teacher.is-idle .mira-actor {
+    grid-area:1/1/2/3; justify-self:start; transform:none; transition:none; display:grid; grid-template-columns:56px auto; gap:1px 13px; text-align:left;
+  }
+  .lm-side .mira-teacher.is-idle .mira { grid-row:1/3 }
+  .lm-side .mira-teacher.is-idle .mira-name { align-self:end }
+  .lm-side .mira-teacher.is-idle .mira-cue { align-self:start }
+  .lm-side .mira-name span { display:inline }
+  .lm-side .mira-name span::before { content:"· " }
+}
+@media (max-width:899px) {
+  /* the way on stays in reach under a long profile */
+  .lm-go { position:sticky; bottom:0; z-index:1; margin:0 -24px; padding:12px 24px calc(12px + env(safe-area-inset-bottom)); background:#f9fafb; border-top:1px solid var(--lm-line) }
+  .lm-go .lm-btn { display:flex; max-width:440px; margin:auto }
+  .lm-sheets { padding-bottom:0 }
+}
+@media (max-width:560px) {
+  .lm-page > .sticky { padding:8px 14px }
+  .lm-page > .sticky > div:first-child > div:nth-child(n+2) { display:none }   /* the page has its own title */
+  .lm-page > .sticky button { min-height:40px; white-space:nowrap }
+  .lm-page > .sticky button.rounded-full { width:40px }
+  .lm-columns { gap:12px; padding:12px 14px 28px }
+  .lm-sheet,.lm-main > .ta-lab:not(.lm-sheet) { padding:18px 18px 15px }
+  .lm-page h1 { font-size:21px }
+  /* the shared board (LabBoard) a little tighter: NULL is often an answer, and has to be in view */
+  .lm-page .ta-lab .bg-slate-50:has(> .overflow-x-auto) { padding-inline:9px }
+  .lm-page .ta-lab .overflow-x-auto,.lm-page .ta-lab .overflow-x-auto > span { gap:2px }
+  .lm-page .ta-lab .overflow-x-auto span:has(+ button) { max-width:50px; height:auto; min-height:16px; line-height:14px; white-space:normal; text-align:center }
+  .lm-page .ta-lab .overflow-x-auto [aria-hidden] { font-size:14px }
+  .lm-page .ta-lab button.border-dashed { padding:0 6px }
+  .lm-sheets { padding:20px 14px 0 }
+  .lm-sheets > h1 { font-size:24px }
+  .lm-saw.ta-entry { margin:14px 0 16px }
+  .lm-go { margin:0 -14px; padding-inline:14px }
+  .lm-foot { flex-direction:column; align-items:flex-start; gap:2px; padding-top:12px }
+  .lm-foot .lm-link { margin:0 0 -6px -10px }
+  .lm-group { padding:16px 18px 8px }
+  .lm-item { grid-template-columns:minmax(0,1fr) }
+  .lm-next { padding:17px 17px 15px }
+  .lm-report { display:grid; grid-template-columns:18px minmax(0,1fr); gap:0 11px; padding:12px 16px 3px }
+  .lm-report .lm-link { grid-column:2; justify-self:start; margin-left:-10px }
+  .lm-moves .lm-btn { flex:1 1 auto }
+  .lm-moves .lm-btn.is-primary { flex-basis:100% }
+  .lm-unit { display:block }
+  .lm-unit:not(:last-child)::before { display:none }
+  .lm-mark { position:absolute; top:16px; left:15px; width:32px; height:32px; font-size:15px; border-width:2px }
+  .lm-card { padding:15px 16px 9px }
+  .lm-card header { min-height:34px; padding-left:43px }
+  .lm-card h4 { flex-basis:100%; font-size:17px }
+  .lm-progress { margin-left:0 }
+  .lm-dialog-in { padding:22px 20px 18px }
+  .lm-dialog .lm-btn { flex:1 1 100% }
+  /* the path page's top bar, only while the map is on it */
+  .lm-top > div:first-child { padding:9px 14px !important }
+  .lm-top > div:first-child > div:last-child { display:none }
+  .lm-top > div:first-child > div:nth-child(2) { flex:none !important; text-align:right !important }
+  .lm-top > div:first-child span { font-size:17px !important }
+  .lm-top button:first-child { padding:7px 14px !important; font-size:16px !important; min-height:40px; white-space:nowrap }
+  .lm-top button:nth-child(2) { width:40px !important; height:40px !important }
+}
+@media (max-width:389px) {
+  .lm-page .ta-lab .overflow-x-auto span > button { height:40px; min-width:40px; padding-inline:6px }
+}

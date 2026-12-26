@@ -1,10 +1,11 @@
 """What one session of the Tutor Agent runs under: the clock, the board seeds, the
-ids, the policy a new plan gets, the mode (on / shadow) and whether the model may be
-called at all, and whether a first lesson opens with the warm-up.
+ids, the policy a new plan gets, the mode (on / shadow), whether the model may be
+called at all, how a starting point is found (the first lesson's warm-up, placement
+first, or neither), and which units a lesson may be opened in (the course's order, or any).
 
 By default: the real clock, a fresh secret seed per instance, random ids, and the
 server's settings (TUTOR_AGENT_POLICY, TUTOR_AGENT_MODE, TUTOR_AGENT_MODEL,
-TUTOR_AGENT_PLACEMENT). A sandbox replays a
+TUTOR_AGENT_PLACEMENT, TUTOR_AGENT_MAP). A sandbox replays a
 session exactly: the same moves give the same seeds, the same ids (the page keeps
 following one run) and the same times. The teacher's demo sandbox
 (sandbox.py) and the load test set their own with `use(...)`: a ContextVar, so a
@@ -31,7 +32,8 @@ class Overrides:
     policy: str | None = None                       # rule / agent / agent_memory for a new plan
     mode: str | None = None                         # on / shadow
     model: str | None = None                        # on / off: may the planner be asked at all
-    placement: str | None = None                    # on / off: the first lesson's warm-up
+    placement: str | None = None                    # on (the first lesson's warm-up) / first / off
+    map: str | None = None                          # ordered (a unit opens after the one before) / open
 
 
 _current: ContextVar[Overrides | None] = ContextVar("teaching_runtime", default=None)
@@ -75,10 +77,30 @@ def mode() -> str:
     return o.mode if o is not None and o.mode else settings.tutor_agent_mode
 
 
-def placement_on() -> bool:
-    """TUTOR_AGENT_PLACEMENT: does a student's first lesson open with the warm-up."""
+def _placement() -> str:
     o = _current.get()
-    return (o.placement if o is not None and o.placement else settings.tutor_agent_placement) == "on"
+    return o.placement if o is not None and o.placement else settings.tutor_agent_placement
+
+
+def placement_on() -> bool:
+    """TUTOR_AGENT_PLACEMENT=on: a student's first lesson opens with the warm-up."""
+    return _placement() == "on"
+
+
+def placement_first() -> bool:
+    """TUTOR_AGENT_PLACEMENT=first: "Find your starting point" may be opened before a unit."""
+    return _placement() == "first"
+
+
+def map_open() -> bool:
+    """TUTOR_AGENT_MAP=open: a lesson may be opened in any unit."""
+    o = _current.get()
+    return (o.map if o is not None and o.map else settings.tutor_agent_map) == "open"
+
+
+def ta66() -> bool:
+    """Is any part of the TA6.6 path on (its map, or finding a starting point before a unit)?"""
+    return map_open() or placement_first()
 
 
 def model_on() -> bool:

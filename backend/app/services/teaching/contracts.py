@@ -31,13 +31,19 @@ EVENT_KINDS = (
     "assessment_recorded", "evidence_invalidated", "invalid_item",
     "question_asked", "milestone_seen",          # TA5: a typed question (class and length only), a card shown
     "level_chosen",                              # TA6.5: the student's choice when a question type opened
-    "placement_ended",                           # TA6.5 D: the first lesson's warm-up ended (placement.py)
+    "placement_ended",                           # TA6.5 D: the first lesson's warm-up ended (placement.py);
+                                                 # TA6.6 B: an attempt at finding a starting point (placement_first.py)
+    "unit_chosen",                               # TA6.6 B: a placement-first run goes on as this unit's lesson
+    "profile_shown",                             # TA6.6 C: the learning profile was on screen, and what it explained
 )
 
 # Why a plan ended when nothing the student did ended it: an item still on screen
 # counts as skipped and its episode as interrupted. TA6.5 adds a tool's reassignment
 # and the move of an old practice plan into the game.
 INTERRUPTING = ("ended", "restart", "challenge", "reassigned", "migrated")
+# A placement question the student left without answering it (TA6.6 B): "End the questions", or a
+# unit chosen on the map. Nothing was recorded for it.
+LEFT = ("stopped", "chose_unit")
 
 # What a student can do. Which of these a screen accepts is the orchestrator's.
 # accept = take what the teacher offered; explain = say why the solved scenario works.
@@ -120,7 +126,8 @@ Answer = Annotated[Union[ChoiceAnswer, LinkAnswer, OrderAnswer, BlankAnswer, Lin
 
 class LessonFocus(_Strict):
     """The unit card the student opened, named by an operation of the unit (the
-    game's pinned operation). A preference: the server checks the unit is open."""
+    game's pinned operation). A preference: the server checks the unit is open to them
+    (course.opening: in the course's order, or any unit on the open map)."""
     operation: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z]+$")
 
 
@@ -131,10 +138,23 @@ class CreateRun(_Strict):
     # "challenge": check one skill now (doc 6.5), `goal` = its id; the server plans unseen
     # items for what is still missing, one try each, no help
     # "lesson" (TA6.5): the regular game's lesson for the unit of `focus`: its questions
-    # count for the course (attempts, mastery, mistakes), once, when each one closes
-    intent: Literal["practice", "challenge", "lesson"] = "practice"
+    # count for the course (attempts, mastery, mistakes), once, when each one closes. While
+    # a placement is the active run, the same run goes on as that lesson (TA6.6 B)
+    # "placement" (TA6.6 B): find a starting point before any unit (TUTOR_AGENT_PLACEMENT=
+    # first). `focus` = the unit card the student came from, a wish the server keeps
+    # While a part of the TA6.6 path is on, opening something else (a lesson, a placement, a
+    # check, a practice plan) over unfinished work answers 409 (code `unfinished`) and changes
+    # nothing. Yes is `restart` with the `leaving` that the 409 gave, sent back as it is: it
+    # closes that work and no other. `restart` alone starts the same thing over, without a
+    # question; it is no yes to closing something else
+    intent: Literal["practice", "challenge", "lesson", "placement"] = "practice"
     goal: str | None = Field(None, pattern=r"^KC\d{2}$")
     focus: LessonFocus | None = None
+    leaving: str | None = Field(None, min_length=4, max_length=40)
+    # A unit opened from the learning map: the `receipt` of the map on screen, as the server gave
+    # it (receipts.py, learning_path.chosen). It says what was suggested there. For the record
+    # only: it decides nothing, and one the server did not make is kept as not known
+    receipt: str | None = Field(None, min_length=4, max_length=4000)
 
 
 class ActionRequest(_Strict):
@@ -150,6 +170,13 @@ class ShownRequest(_Strict):
     """The page confirms it showed what the server sent (an item or a help)."""
     request_id: str = Field(min_length=8, max_length=40)
     shown_id: str = Field(min_length=1, max_length=40)      # an instance id or a help id
+
+
+class ProfileShown(_Strict):
+    """The page confirms that the learning profile is on screen (TA6.6 C). `receipt`: the one
+    that came with that very page. What it explained is the server's to say, never the page's."""
+    request_id: str = Field(min_length=8, max_length=40)
+    receipt: str = Field(min_length=4, max_length=4000)
 
 
 class SeenRequest(_Strict):

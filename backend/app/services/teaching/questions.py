@@ -52,6 +52,11 @@ REPLIES = {
     "help_given": "Here is one step.",
     "hint_given": "Here is a hint for this step.",
     "why_lesson": "It is the next question of this unit on your learning path.",
+    "why_placement": "These questions show me where to start with you. They are not marked.",
+    "example_first": "You can see an example first: use the button on this screen.",
+    "placement_how": "Use the buttons on this screen. You can also choose a unit on your learning path.",
+    "placement_no_help": "I cannot help with this one, because it shows me where to start. Choose what you think, or "
+                         "“Not sure”.",
     "check": "This one is a check without hints: give it your best try. The next exercise can have help.",
     "probe": "This one asks what you expect: there is no wrong answer, and it is not marked.",
     "no_help_here": "Try the board: pick what you think, and the server runs it on this list.",

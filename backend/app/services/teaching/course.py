@@ -4,6 +4,7 @@ record of a finished question, written once, in the request that closed it.
 
   open_session(db, user_id, module_id)    the lesson's game_sessions row (Stress-Free)
   unit_for(mastery_map, operation)        the unit a unit card opens (None: locked / unknown)
+  opening(db, ..., operation, current)    that unit and the access its lesson is opened with
   lesson_view(db, run)                    the unit and the concept bars around the board (the view)
   rule_next(db, run, state) -> Proposal   Group A: game_master.plan_next (stuck -> detour,
                                           remediate, review, practice) at the type the
@@ -27,6 +28,21 @@ record of a finished question, written once, in the request that closed it.
                                           must not touch this game session: a lesson's own
                                           session, always; a Stress-Free one while the
                                           lessons replace it
+
+Access (TA6.6 Phase D). `ordered` is the course's own order: a unit opens when every one before
+it is done. `open` is the open learning map (TUTOR_AGENT_MAP=open): a lesson may be opened in
+any of the five units. The lesson keeps the access it was opened with (`focus.access`), so a
+switch back closes no lesson: it goes on, its answers are graded and its questions count. Only a
+lesson's own copy of the mastery map is opened (`mastery`). No account and no record changes, and
+everything that does not ask for a lesson's access keeps its locks: Competitive mode, the old
+game, the city, the classroom study. A unit done out of order there is done, and opens no other.
+
+A question the lesson leaves unfinished (`cut_off_counts`). In the course's order it is a try that
+was not passed, as in TA6.5. In an open lesson it is one only when something went wrong on it or
+help was given: leaving is a choice and no failed try, but a mistake is not wiped out by leaving
+either. An untouched question, or one right so far, leaves no mark in the course; the facts keep
+all of it, and its `item_closed` says that the course did not record it. So the course's tables
+of open and ordered lessons count different things: compare the facts.
 
 One identity: the question id of the attempt and of its mistakes is the instance id
 (`ti_...`). One judge: grading.py. A question counts for the course when it was a
@@ -55,7 +71,8 @@ from .. import game_master as gm
 from ..static_questions import TEMPLATES
 from . import events as ev
 from .candidates import TYPE_NAME, card_id
-from .contracts import MODULES, closed_reason
+from . import runtime
+from .contracts import INTERRUPTING, MODULES, closed_reason
 from .policies import Proposal
 
 logger = logging.getLogger(__name__)
@@ -66,6 +83,8 @@ MODE = "stress-free"
 DETAIL = "tutor-agent"                          # game_sessions.game_mode_detail of a lesson
 COURSE_PURPOSES = ("practice", "detour", "review", "remediate")
 TYPES = ("fill_blank", "find_bug", "ordering")
+ORDERED, OPEN = "ordered", "open"               # how a lesson's unit was opened (focus.access; none = ordered)
+MAP_VERSION = "map1"                            # the rules of the open map, kept with every lesson it opened
 
 # What an old route answers (409) where the lessons took over (TA6.5 B5).
 LESSON_ONLY = ("Stress-Free practice on this path is a lesson with Mira now: "
@@ -127,8 +146,53 @@ def unit_for(mastery_map, operation: str | None):
     return unit
 
 
+def access_of(run) -> str:
+    """How this lesson's unit was opened. Lessons from before the open map have no word for it."""
+    return (run.focus or {}).get("access") or ORDERED
+
+
+def opening(db: Session, user_id: str, module_id: str, operation: str | None, current=None):
+    """(the unit a lesson may be opened in now, its access), or (None, None): not open to this
+    student. On the open map any unit of the path opens. In the course's order a unit opens
+    after the one before it, and a lesson under way that the open map had opened (`current`)
+    can still be gone on with, so a rollback strands nobody in the middle."""
+    unit = curriculum.unit_of(operation) if operation in curriculum.ALL_UNIT_OPS else None
+    if unit is None:
+        return None, None
+    if runtime.map_open():
+        return unit, OPEN
+    if unit_for(gm.get_mastery_map(db, user_id, module_id), operation) is not None:
+        return unit, ORDERED
+    if (current is not None and access_of(current) == OPEN and (current.focus or {}).get("unit") == unit.id
+            and current.screen != "summary"):
+        return unit, OPEN
+    return None, None
+
+
+def focus_of(operation: str, unit, access: str) -> dict:
+    """What a lesson keeps of its unit. The access is written down only when it is not the
+    course's own order, so an ordered lesson's record reads as it always did."""
+    return {"operation": operation, "unit": unit.id,
+            **({"access": OPEN, "map": MAP_VERSION} if access == OPEN else {})}
+
+
 def mastery(db: Session, run) -> dict:
-    return gm.get_mastery_map(db, run.user_id, run.module_id)
+    """The mastery map this lesson's questions are chosen and recorded with: the student's own
+    record, with every unit open when the lesson was opened from the open map."""
+    mmap = gm.get_mastery_map(db, run.user_id, run.module_id)
+    if access_of(run) == OPEN:
+        mmap.open_units = True
+    return mmap
+
+
+def cut_off_counts(run, reason: str, prog: dict | None) -> bool:
+    """Does a question that ended for this reason go into the course's record? Every one does,
+    except in an open lesson a question that was cut off (for any reason of INTERRUPTING:
+    another unit, a check, the questions about a starting point, a reassignment) before
+    anything went wrong on it and before any help."""
+    if access_of(run) != OPEN or reason not in INTERRUPTING:
+        return True
+    return bool((prog or {}).get("wrong") or (prog or {}).get("helps"))
 
 
 def lesson_view(db: Session, run) -> dict:
@@ -326,7 +390,7 @@ def record(db: Session, run, inst, prog: dict, how: str, *, scaffold_level: int 
     op, qtype = priv.get("operation"), priv.get("qtype")
     course = priv.get("course") or {}
     course_purpose = course.get("purpose") or ("review" if inst.purpose == "review" else "practice")
-    mmap = gm.get_mastery_map(db, run.user_id, run.module_id)
+    mmap = mastery(db, run)
     picks = _wrong_picks(db, inst)
     errors = len(picks)
     passed = how in ("independent", "corrected", "assisted")
@@ -363,7 +427,7 @@ def record(db: Session, run, inst, prog: dict, how: str, *, scaffold_level: int 
         db.add(Mistake(id=str(uuid.uuid4()), user_id=run.user_id, question_id=qid, source="tutor_agent", title=title,
                        explanation=hint, created_at=datetime.utcnow(), **row))
     db.flush()
-    amap = gm.get_mastery_map(db, run.user_id, run.module_id)
+    amap = mastery(db, run)
     after = gm.level_state(amap, op)
     out = {"attempt_id": attempt.id, "operation": op, "passed": passed, "errors": errors,
            "xp_gained": attempt.xp_gained, "purpose": course_purpose, "question_type": played,
@@ -374,7 +438,7 @@ def record(db: Session, run, inst, prog: dict, how: str, *, scaffold_level: int 
     if unit is not None and curriculum.unit_mastered(unit, amap) and not curriculum.unit_mastered(unit, mmap):
         i = curriculum.UNITS.index(unit)
         out["unit_done"] = {"id": unit.id, "number": i + 1, "title": unit.title}
-        if i + 1 < len(curriculum.UNITS):
+        if i + 1 < len(curriculum.UNITS) and access_of(run) == ORDERED:     # on the open map no unit opens another
             nxt = curriculum.UNITS[i + 1]
             out["next_unit"] = {"id": nxt.id, "number": i + 2, "title": nxt.title,
                                 "unlocked": curriculum.unit_unlocked(i + 1, amap)}

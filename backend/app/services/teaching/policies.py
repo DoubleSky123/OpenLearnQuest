@@ -27,11 +27,18 @@ from ..adaptive_lessons import TASKS as LAB_TASKS
 from . import tasks
 from .candidates import EPISODE_ITEM, SESSION_LEN, ItemSituation, Snapshot, card_id
 
-POLICY_VERSION = "ta6.5-2026-12-24.7"   # bump when what a policy chooses, a teacher line or a help changes
+POLICY_VERSION = "ta6.6-2026-12-26.10"  # bump when what a policy chooses, a teacher line or a help changes
                                         # .4: Group B teaches on lesson questions (contract v2, phase C)
                                         # .5: the first lesson's warm-up, the returning learner's line (phase D)
                                         # .6: the warm-up's last screen says how it ended (done / stopped / skipped)
                                         # .7: the warm-up picks up only its own answers (placement.VERSION place2)
+                                        # .8: placement first (TA6.6 B, only with TUTOR_AGENT_PLACEMENT=first);
+                                        #     a question typed on a first screen gets a reply (it failed before);
+                                        #     a question found faulty chooses nothing for a route or a planner
+                                        # .9: the learning map and the profile (TA6.6 C and D, only with their
+                                        #     switches): a lesson in any unit, a question before work is closed
+                                        # .10: a profile group says nothing about the learner when it is empty;
+                                        #     what a page showed is on record from its receipt (receipts.py)
 
 SCRIPT = ("lab:tail", "op:insertAtTail:fill_blank", "op:insertAtHead:find_bug",
           "op:insertAtTail:ordering", "lab:unlink")
