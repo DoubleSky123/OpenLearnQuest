@@ -378,6 +378,18 @@ npm run dev     # http://localhost:5173
 
 > Port 8000 may be occupied by another project. Always use `--port 8001`.
 
+### Mira's lessons, both groups on one server
+`TUTOR_AGENT_MODE=on`, `TUTOR_AGENT_PLACEMENT=first` and `TUTOR_AGENT_MAP=open` in `backend/.env` give the whole TA6.6 path on `localhost:5173` (see [.env.example](backend/.env.example)). The code's own defaults leave it off: its questions and words are unreviewed drafts, not for students yet.
+
+The account decides the group, so signing in as someone else switches it. A new account gets `TUTOR_AGENT_POLICY`. To move one (this ends the lesson it has open and keeps its history; without `--apply` it only says what would happen):
+```bash
+cd backend
+d:/openLearnquest/venv/Scripts/python.exe teaching_tool.py assign tester@example.com agent_memory --by me --reason "Group B test account" --apply
+d:/openLearnquest/venv/Scripts/python.exe teaching_tool.py decisions tester@example.com   # who decided each step: rule or agent
+d:/openLearnquest/venv/Scripts/python.exe teaching_tool.py cost                           # calls, tokens, dollars
+```
+`TUTOR_AGENT_MODEL=on` lets Group B's Mira call the paid model. `off` and a backend restart stop her calls; Group A never makes any. The older AI features outside these lessons have their own calls.
+
 ### Migrations
 ```bash
 cd backend

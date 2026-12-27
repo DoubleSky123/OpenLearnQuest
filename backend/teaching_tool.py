@@ -1028,6 +1028,8 @@ def lines_cmd(sheet: Path | None) -> int:
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):       # piped or saved on Windows: an arrow in a title must not stop the list
+        sys.stdout.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", help="runs, facts, profiles, evidence, the catalog")
