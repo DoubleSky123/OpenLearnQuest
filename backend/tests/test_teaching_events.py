@@ -24,7 +24,7 @@ from app.models.teaching import (LearnerProfile, TeachingEvent, TeachingInstance
                                  TeachingRun)
 from app.services.adaptive_lessons import ORDER_IDS, TASKS, VALID_ORDERS
 from app.services.teaching import events as ev
-from app.services.teaching import grading, legacy
+from app.services.teaching import grading, sandbox, legacy
 from app.services.teaching import orchestrator as orch
 
 PRIVATE_KEYS = {"answer", "answer_text", "correct", "bug_line", "bug_explanation", "fix", "fix_text", "buggy_text",
@@ -147,6 +147,8 @@ def answer(s, right=True, lab_pick=None):
         lab_id = lab_pick or (t.answer if right else next(c["id"] for c in t.choices()
                                                           if c["id"] not in (t.answer, "unsure")))
         return {"kind": "choice", "option_id": _inv(inst)[lab_id] if "ids" in priv else lab_id}
+    if priv["source"] == "ck":
+        return sandbox.answer_for(inst, None, right=right)
     if priv["qtype"] == "fill_blank":
         slot = priv["slots"][target]
         oid = slot["answer"] if right else next(o for o in slot["labels"] if o != slot["answer"])

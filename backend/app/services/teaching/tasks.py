@@ -1,6 +1,6 @@
 """The items the Tutor Agent can serve, as instances (doc 02, 03.2, 07.4).
 
-Four sources, one shape:
+Six sources, one shape:
   lab:<task>               a hand-reviewed lab task (adaptive_lessons.TASKS): diagram
                            predictions, links, the tail blank, find / fix, order, demos
   op:<operation>:<type>    an authored game question (fill_blank / find_bug / ordering)
@@ -9,6 +9,10 @@ Four sources, one shape:
                            after the tail scenario); never a plan item, never a sample
   pb:<question>            a question of a placement-first run (placement_bank.py, its own
                            versions): never a lesson or plan item, no skill counted
+  ub:<question>            a short practice question for the first ideas of Unit 1
+                           (unit_bank.py, TA6.6 E): practice only, no skill counted
+  ck:<question>            a question the lessons' own bank had missing (check_bank.py): asked
+                           only as a check, and its answer counts under rubric v2
 
 Every instance is split in two:
   public   what the page may show. Option and block ids are opaque per instance
@@ -27,10 +31,11 @@ from dataclasses import dataclass, field
 
 from .. import adaptive_controller as lab
 from .. import misconception_model, misconceptions as mc
+from .. import rand
 from ..adaptive_lessons import TASKS as LAB_TASKS
 from ..static_questions import TEMPLATES
 from . import items as ta_items
-from . import placement_bank
+from . import check_bank, placement_bank, unit_bank
 from .contracts import INSTANCE_PREFIX
 
 BANK_VERSION = "tb1"           # bump when an item's content or split changes
@@ -64,15 +69,16 @@ def new_instance_id() -> str:
 
 def item_keys() -> list[str]:
     """Every servable item key (the candidate universe before any filter). A placement
-    question is not in it: only a placement-first run asks one."""
+    question is not in it: only a placement-first run asks one. Nor is a `ck:` question: only a
+    check asks one (assessment.bank has it)."""
     keys = [f"lab:{k}" for k in LAB_ANSWERABLE]
     keys += [f"op:{op}:{t}" for op in TEMPLATES for t in QUESTION_TYPES]
     return keys
 
 
 def parse(item_key: str) -> tuple[str, str, str | None]:
-    """('lab', task, None), ('op', operation, type), ('ta', key, None) or ('pb', question,
-    None); ValueError for anything else."""
+    """('lab', task, None), ('op', operation, type), ('ta', key, None), ('pb', question,
+    None), ('ub', question, None) or ('ck', question, None); ValueError for anything else."""
     parts = item_key.split(":")
     if len(parts) == 2 and parts[0] == "lab" and parts[1] in LAB_TASKS:
         return "lab", parts[1], None
@@ -80,6 +86,10 @@ def parse(item_key: str) -> tuple[str, str, str | None]:
         return "ta", parts[1], None
     if placement_bank.is_own(item_key) and any(item_key in placement_bank.items(v) for v in placement_bank.FILES):
         return "pb", parts[1], None
+    if unit_bank.known(item_key):
+        return "ub", parts[1], None
+    if check_bank.known(item_key):
+        return "ck", parts[1], None
     if len(parts) == 3 and parts[0] == "op" and parts[1] in TEMPLATES and parts[2] in QUESTION_TYPES:
         return "op", parts[1], parts[2]
     raise ValueError(f"Unknown item {item_key!r}.")
@@ -92,11 +102,23 @@ def build(item_key: str, *, intra: int | None = None, seed: int = 0, target_misc
     rng = rng or random.Random()
     if source == "pb":
         return _build_pb(item_key, bank or placement_bank.VERSION, rng)
+    if source == "ub":
+        return _build_ub(item_key)
+    if source == "ck":
+        return _build_ck(item_key, rng)
     if source == "lab":
         return _build_lab(a, rng)
     if source == "ta":
         return _build_ta(a, rng)
     return _build_game(a, b, intra=intra, seed=seed, target=target_misconception, rng=rng)
+
+
+def at(item_key: str, *, seed: int, form: int, intra: int | None = None, target_misconception: str | None = None,
+       bank: str | None = None) -> Built:
+    """The item on the board of one seed: the same seed and form give the same board, options and
+    ids every time. `form`: which blank set or variant."""
+    with rand.seeded(seed):
+        return build(item_key, intra=intra, seed=form, target_misconception=target_misconception, rng=random.Random(seed), bank=bank)
 
 
 # ── lab tasks ──────────────────────────────────────────────────────────────────
@@ -194,6 +216,51 @@ def _build_pb(item_key: str, bank: str, rng: random.Random) -> Built:
             private["ids"][oid] = choice["id"]
             choice["id"] = oid
     return Built(item_key, item_key, public, private, public["board"], ["pick"], {"pick": item_key}, bank)
+
+
+def _build_ub(item_key: str) -> Built:
+    """A Unit 1 practice question, shaped like a lab choice task: a pick on the diagram, so
+    the choices keep the board's node ids. No misconception tags: what a wrong choice missed
+    is this bank's own word (unit_bank.private)."""
+    public = unit_bank.public(item_key)
+    public.update(kind="lab", item_key=item_key)
+    entry = unit_bank.items()[item_key]
+    private = {"source": "ub", "task": public["key"], "phase": "practice", "interaction": "choice",
+               "operation": entry["operation"], "tags": {}, **unit_bank.private(item_key)}
+    return Built(item_key, item_key, public, private, public["board"], ["pick"], {"pick": item_key}, unit_bank.VERSION)
+
+
+def _build_ck(item_key: str, rng: random.Random) -> Built:
+    """A question of the check bank, shaped like a lab choice or ordering task. The choices get
+    opaque ids and a new order each time. No misconception tags: what a wrong choice did is that
+    bank's own word (check_bank.told)."""
+    public = check_bank.public(item_key)
+    public.update(kind="lab", item_key=item_key)
+    entry = check_bank.items()[item_key]
+    private = {"source": "ck", "task": public["key"], "phase": "practice", "interaction": public["interaction"],
+               "operation": entry["operation"], "tags": {}, **check_bank.private(item_key), "ids": {}}
+    if public["pick"] == "node":                      # picked on the diagram: its nodes keep their ids
+        private["ids"] = {c["id"]: c["id"] for c in public["choices"]}
+        return Built(item_key, item_key, public, private, public["board"], ["pick"], {"pick": item_key}, check_bank.VERSION)
+    rng.shuffle(public["choices"])
+    ids = [f"o{i}" for i in range(1, len(public["choices"]) + 1)]
+    rng.shuffle(ids)
+    for choice, oid in zip(public["choices"], ids):
+        private["ids"][oid] = choice["id"]
+        choice["id"] = oid
+    return Built(item_key, item_key, public, private, public["board"], ["pick"], {"pick": item_key}, check_bank.VERSION)
+
+
+def shown_keys(item_key: str | None, target_keys: dict) -> list[str]:
+    """The exposure keys of a fill-in's lines that were on screen filled in and not asked (the
+    easy setting asks two of them, `target_keys`): their right code was read, so a blank there
+    later is not a first look. Worked out from the item itself, so it holds for every fact
+    ever written. Nothing for any other kind of exercise."""
+    parts = (item_key or "").split(":")
+    if len(parts) != 3 or parts[0] != "op" or parts[2] != "fill_blank" or parts[1] not in TEMPLATES:
+        return []
+    return [f"{parts[1]}:fill_blank:line{i}" for i in range(len(TEMPLATES[parts[1]]["pseudocode"]))
+            if f"line{i}" not in target_keys]
 
 
 # ── game questions ─────────────────────────────────────────────────────────────

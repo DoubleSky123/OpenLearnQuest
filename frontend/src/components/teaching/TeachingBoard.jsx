@@ -134,10 +134,9 @@ export function LabExercise({ task, answer, onChange }) {
   );
 }
 
-// The single lab ordering activity currently asks for four of five lines.
-// Authored ordering exercises supply their own number of slots.
+// An ordering says how many of its lines belong in the program. The lab's own one does not: four of five.
 function orderSize(task) {
-  return task.kind === 'ordering' ? task.slots : 4;
+  return task.slots ?? 4;
 }
 
 function OperationExercise({ task, answer, onChange }) {

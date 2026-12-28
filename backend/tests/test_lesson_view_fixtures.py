@@ -36,8 +36,14 @@ def test_the_fixture_covers_every_board_and_every_lesson_moment():
     assert w["w_second"]["task"]["key"] == "D1a" and w["w_second"]["placement"]["asked"] == 1
     assert w["w_done"]["screen"] == "welcome" and w["w_done"]["placement"]["status"] == "finished"
     assert w["w_first_question"]["task"]["kind"] == "fill_blank"
-    # nothing the page could grade with: no answer key in any view (the opened final
-    # hint is the one answer a view may hold, for the step on screen)
+    t = elv.build()["t_views"]                                      # one exercise talked through with Mira
+    assert t["t_new"]["thread"] == [] and len(t["t_lost"]["thread"]) > len(t["t_wrong"]["thread"])
+    assert t["t_video"]["teacher_turn"]["video"]["url"].startswith("https://www.youtube.com/watch?v=")
+    assert t["t_wait"]["teacher_turn"]["text"].startswith("Go ahead.") and "help_id" not in t["t_wait"]["teacher_turn"]
+    assert t["t_solution_ready"]["solution"] == {"available": True, "opened": False} and t["t_solution_open"]["solution"]["steps"]
+    assert t["t_back"]["teacher_turn"]["text"].startswith("Welcome back.")
+    # nothing the page could grade with: no answer key in any view (the final hint and the whole
+    # solution, each opened by the student, are the answers a view may hold)
     text = elv.render(elv.build())
     for key in ('"answer_key":', '"correct":', '"bug_line":', '"valid_orders":', '"private_grading":',
                 '"misconception', '"tags":'):

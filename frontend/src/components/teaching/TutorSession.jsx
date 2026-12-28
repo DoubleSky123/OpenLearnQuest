@@ -103,7 +103,7 @@ function AskTeacher({ ask, disabled, onReply, open, setOpen }) {
   async function send(event) {
     event.preventDefault();
     const reply = await ask(text);
-    if (!reply) return;
+    if (!reply?.text && !reply?.in_turn) return;       // it did not get through: the words stay in the box
     onReply(reply);
     setText('');
     setOpen(false);

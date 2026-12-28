@@ -1,11 +1,12 @@
 """What one session of the Tutor Agent runs under: the clock, the board seeds, the
 ids, the policy a new plan gets, the mode (on / shadow), whether the model may be
 called at all, how a starting point is found (the first lesson's warm-up, placement
-first, or neither), and which units a lesson may be opened in (the course's order, or any).
+first, or neither), which units a lesson may be opened in (the course's order, or any), and
+whether Mira suggests what to do next.
 
 By default: the real clock, a fresh secret seed per instance, random ids, and the
 server's settings (TUTOR_AGENT_POLICY, TUTOR_AGENT_MODE, TUTOR_AGENT_MODEL,
-TUTOR_AGENT_PLACEMENT, TUTOR_AGENT_MAP). A sandbox replays a
+TUTOR_AGENT_PLACEMENT, TUTOR_AGENT_MAP, TUTOR_AGENT_PATH). A sandbox replays a
 session exactly: the same moves give the same seeds, the same ids (the page keeps
 following one run) and the same times. The teacher's demo sandbox
 (sandbox.py) and the load test set their own with `use(...)`: a ContextVar, so a
@@ -34,6 +35,7 @@ class Overrides:
     model: str | None = None                        # on / off: may the planner be asked at all
     placement: str | None = None                    # on (the first lesson's warm-up) / first / off
     map: str | None = None                          # ordered (a unit opens after the one before) / open
+    path: str | None = None                         # on / off: what Mira suggests next (TA6.6 E to G)
 
 
 _current: ContextVar[Overrides | None] = ContextVar("teaching_runtime", default=None)
@@ -101,6 +103,13 @@ def map_open() -> bool:
 def ta66() -> bool:
     """Is any part of the TA6.6 path on (its map, or finding a starting point before a unit)?"""
     return map_open() or placement_first()
+
+
+def path_on() -> bool:
+    """TUTOR_AGENT_PATH=on: Mira suggests what to do next (next_step.py). It belongs to the
+    TA6.6 path: with neither the open map nor placement first it does nothing."""
+    o = _current.get()
+    return ta66() and (o.path if o is not None and o.path else settings.tutor_agent_path) == "on"
 
 
 def model_on() -> bool:

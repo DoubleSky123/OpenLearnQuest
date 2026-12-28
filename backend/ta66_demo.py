@@ -70,7 +70,7 @@ def demo_env(group: str, stand_in: bool = False) -> dict:
         os.environ, DATABASE_URL=url.set(database=g["db"]).render_as_string(hide_password=False),
         SECRET_KEY=hashlib.sha256(f"ta66-demo:{group}:{settings.secret_key}".encode()).hexdigest(),
         FRONTEND_ORIGIN=f"http://localhost:{g['page']}", TUTOR_AGENT_MODE="on", TUTOR_AGENT_POLICY=g["policy"],
-        TUTOR_AGENT_PLACEMENT="first", TUTOR_AGENT_MAP="open",
+        TUTOR_AGENT_PLACEMENT="first", TUTOR_AGENT_MAP="open", TUTOR_AGENT_PATH="on",
         TUTOR_AGENT_MODEL="on" if stand_in and group == "B" else "off",
         TUTOR_AGENT_MEMORY_SUMMARY="off", STUDY_ENABLED="false", ADAPTIVE_LAB_PILOT="false", ADAPTIVE_LAB_ENABLED="false",
         NPC_ENABLED="false", MISCONCEPTION_MODE="off", QUESTION_SOURCE="authored", UNLOCK_ALL_UNITS_FOR="", DEBUG="false",
@@ -189,7 +189,10 @@ class _NoModel:
             self._refuse()
         from app.services.teaching import lesson_teacher, sandbox
         asked = json.loads(kw["messages"][0]["content"])
-        out = (lesson_teacher if asked.get("contract") == lesson_teacher.CONTRACT else sandbox).stand_in(asked)
+        if "allowed_decisions" in asked:              # what comes next: its message names no contract
+            out = sandbox.next_choice(asked)
+        else:
+            out = (lesson_teacher if asked.get("contract") == lesson_teacher.CONTRACT else sandbox).stand_in(asked)
         time.sleep(0.6)                               # long enough to see "Mira is thinking"
         return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=json.dumps(out))],
                                usage=SimpleNamespace(input_tokens=0, output_tokens=0))
@@ -292,15 +295,32 @@ def way_through(does: dict) -> tuple[list[dict], list[dict]]:
     return out, log
 
 
+THEN = {
+    1: ["Press “View my learning plan”, then “Practise it” in Mira's card. A short question about one arrow opens.",
+        "Answer it wrong once, then right. Mira offers the next short question, and “Go on with the unit instead”.",
+        "Do two more. Then the unit's code begins. Choose one wrong answer, finish the question, and read what comes next."],
+    2: ["Open Unit 2, whatever Mira suggests. Choose one wrong answer in the first question, then put it right.",
+        "Her next step is one question without hints about the same idea, in another form. Get it right.",
+        "The unit goes on. On the map, no operation of Unit 2 is marked as checked: one right answer is not enough for that."],
+    3: ["Press “View my learning plan”. Mira suggests a question without hints, not a lesson from the start. Do it.",
+        "Her reasons are only what you showed. “Start Unit 5 instead” and any other unit work just as well."],
+    4: ["Ask for one hint, finish the question, turn down a new question type if one is offered, and press Pause.",
+        "Go back to the map and press “Continue Unit 5”. What was still open is still open: a new question without hints."],
+}
+
+
 def clicks() -> None:
     for n, (_, who, does) in LEARNERS.items():
         print(f"\n{n}. {who}  ({email(n)})")
         if does is None:
             print("   On the map, scroll to Unit 5 and press Start. Do not open the questions.")
-            continue
-        print("   Press “Find my starting point”, then:")
-        for i, q in enumerate(way_through(does)[0], 1):
-            print(f"   {i}. {q['key']:4} {q['title']:32} click: {q['click']}{'' if q['how'] == 'right' else '   (wrong on purpose)'}")
+        else:
+            print("   Press “Find my starting point”, then:")
+            for i, q in enumerate(way_through(does)[0], 1):
+                print(f"   {i}. {q['key']:4} {q['title']:32} click: {q['click']}{'' if q['how'] == 'right' else '   (wrong on purpose)'}")
+        print("   Then:")
+        for line in THEN[n]:
+            print(f"   - {line}")
 
 
 def main() -> None:

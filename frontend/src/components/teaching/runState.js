@@ -31,6 +31,24 @@ export function newerView(current, updated) {
   return updated.run_id === current.run_id && updated.revision < current.revision ? current : updated;
 }
 
+/**
+ * What of this screen is still to come: Mira's advice on a finished question, or her suggestion at
+ * the end of a lesson, while Group B's planner chooses it (TA6.6 E). Null when nothing is. Unlike
+ * `pending` it holds no move back, and its answer comes at the same revision.
+ */
+export function choosing(view) {
+  const next = view.screen === 'result' ? view.advice
+    : ['summary', 'ended'].includes(view.screen) ? view.outcomes?.suggested : null;
+  return next?.waiting ? next : null;
+}
+
+/** The same screen once nobody waits any more: no advice, and every way on it had. */
+function without(view) {
+  if (view.screen === 'result') return { ...view, advice: { waiting: false, kind: null } };
+  const { suggested } = view.outcomes;
+  return { ...view, outcomes: { ...view.outcomes, suggested: { title: suggested.title, waiting: false, text: null, moves: [] } } };
+}
+
 export function placeOf(view) {
   return [view.run_id, view.task?.instance_id ?? '', view.screen].join('/');
 }
@@ -107,6 +125,18 @@ export function runReducer(state, event) {
       if (!sameRun(state, event.view)) return state;
       if (!(event.view.revision > event.waiting || !event.view.pending)) return state;
       return { ...state, view: newerView(state.view, event.view) };
+
+    case 'watched': {                               // a re-read while Mira was choosing what comes next
+      // never while a move is on its way: its answer decides. And never an older one.
+      if (state.sending || !sameRun(state, event.view)) return state;
+      const view = newerView(state.view, event.view);
+      const nothingNew = view.revision === state.view.revision && choosing(view) && choosing(state.view);
+      return view === state.view || nothingNew ? state : { ...state, view };
+    }
+
+    case 'let_go':                                  // it never came: the screen goes on without it
+      return choosing(state.view) && state.view.revision === event.revision
+        ? { ...state, view: without(state.view) } : state;
 
     case 'asked':                                   // a question's answer (and maybe a new screen)
       return { ...state, sending: null,

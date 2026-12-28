@@ -88,12 +88,16 @@ def test_the_rule_opens_the_animation_then_says_what_the_answer_does_then_offers
     assert _walk("engaged", animated=True) == [W, P, W, F, W, W]     # opened by the rule already: once
 
 
-def test_an_open_question_type_is_offered_when_new_or_once_per_lesson():
+def test_an_open_question_type_is_offered_when_new_or_once_per_lesson(monkeypatch):
     new = {"operation": "insertAtHead", "purpose": "practice", "ceiling_before": 1, "ceiling": 2, "active": 1}
     assert orch._unlock_due({}, new) == {"operation": "insertAtHead", "active": 1, "ceiling": 2, "fresh": True}
     old = dict(new, ceiling_before=2)                                     # earned before, never chosen
     assert orch._unlock_due({}, old)["fresh"] is False
-    assert orch._unlock_due({"unlock_asked": {"insertAtHead": 2}}, old) is None      # asked in this lesson
+    asked = {"unlock_asked": {"insertAtHead": 2}, "unlock_asked_at": {"insertAtHead": 1}, "finished": [{}] * 9}
+    assert orch._unlock_due(asked, old) is None                           # asked in this lesson
+    monkeypatch.setattr(orch.runtime, "path_on", lambda: True)            # with Mira's next steps: again, but not at once
+    assert orch._unlock_due(asked, old)["fresh"] is False
+    assert orch._unlock_due(dict(asked, finished=[{}] * 3), old) is None
     assert orch._unlock_due({}, dict(new, active=2)) is None              # already playing it
     assert orch._unlock_due({}, dict(new, purpose="review")) is None      # a review never moves a level
     assert orch._unlock_due({}, None) is None
@@ -502,7 +506,9 @@ def test_group_a_never_asks_for_a_model(agent, monkeypatch):
     assert rows and {(r.executor, r.input is None, r.model) for r in rows} == {("rule", True, None)}
 
 
-def test_group_b_falls_back_to_the_same_rule_inside_a_question(agent, monkeypatch):
+def test_group_b_without_its_model_teaches_and_does_not_read_out_group_as_hint(agent, monkeypatch):
+    """Until the conversation repair of TA6.6, Group B ran this file's rule when its model failed: a
+    student who asked got the same hint again. Group A keeps that rule, Group B has Mira's own teaching."""
     from app.services.teaching import decisions, planner
     from test_teaching_planner import FakeModel, NoClose, default_answer, move
     monkeypatch.setattr(settings, "tutor_agent_policy", "agent_memory")
@@ -520,10 +526,11 @@ def test_group_b_falls_back_to_the_same_rule_inside_a_question(agent, monkeypatc
         status, _ = move(agent, "submit", answer(agent, right=False))
         assert status == 202                                   # the page waits for the teacher
         row = agent.db.execute(select(TeachingDecision).where(TeachingDecision.kind == "in_item")).scalars().one()
-        assert (row.status, row.executor, row.rule_proposal["rule"]) == ("executed", "rule", A)
-        assert row.fallback_reason
+        assert (row.status, row.executor, row.rule_proposal["rule"]) == ("executed", "rule", "mira.effect")
+        assert row.fallback_reason == "provider_error"
         turn = agent.view["teacher_turn"]
-        assert turn["title"] == "Not that one" and agent.view["effect"]["kind"] == "animation"   # Group A's line
+        assert turn["title"] == "Here’s what your answer does" and turn["text"].startswith("With `")
+        assert "effect" not in agent.view                      # no animation of the whole operation on a first slip
     finally:
         planner.reset()
 
@@ -697,7 +704,7 @@ def test_the_golden_students_show_every_rule():
     titles = {(s.get("mira") or {}).get("title") for s in every}
     for title in ("Hi, I’m Mira", "Not that one", "Still not it", "Let’s look at your answer", baseline.HINT_TITLE,
                   "The answer for this step", "You found it", "There it is", "Not that fix",
-                  "One block doesn’t belong", "New question type unlocked", "Unit 1 complete", "Solved on your own"):
+                  "One block doesn’t belong", "New question type unlocked", "Unit 1 is done", "Solved on your own"):
         assert title in titles, title
     assert any(s.get("banner") == "detour" for s in every)
     assert any((s.get("recorded") or {}).get("emotion") == "frustrated" for s in every)

@@ -27,7 +27,7 @@ from ..adaptive_lessons import TASKS as LAB_TASKS
 from . import tasks
 from .candidates import EPISODE_ITEM, SESSION_LEN, ItemSituation, Snapshot, card_id
 
-POLICY_VERSION = "ta6.6-2026-12-26.10"  # bump when what a policy chooses, a teacher line or a help changes
+POLICY_VERSION = "ta6.6-2026-12-28.23"  # bump when what a policy chooses, a teacher line or a help changes
                                         # .4: Group B teaches on lesson questions (contract v2, phase C)
                                         # .5: the first lesson's warm-up, the returning learner's line (phase D)
                                         # .6: the warm-up's last screen says how it ended (done / stopped / skipped)
@@ -39,6 +39,18 @@ POLICY_VERSION = "ta6.6-2026-12-26.10"  # bump when what a policy chooses, a tea
                                         #     switches): a lesson in any unit, a question before work is closed
                                         # .10: a profile group says nothing about the learner when it is empty;
                                         #     what a page showed is on record from its receipt (receipts.py)
+                                        # .11, .12: Mira's next steps (TA6.6 E to H, only with TUTOR_AGENT_PATH=on)
+                                        # .15: what an operation still needs to be checked is asked for (check bank ck1,
+                                        # rubric v2), a unit that is done leads to the next one, and "done" and
+                                        # "checked" are said in the same words everywhere
+                                        # .16: a whole exercise shows an operation only when no step of it was helped
+                                        # with or explained in the last day (asm4, nx6), and the profile says how an
+                                        # answer came right, never that one did when none did (sd2)
+                                        # .17: Mira teaches first in Group B (tutoring t1): she answers what was asked, goes
+                                        # on from what was said, puts a video of the library with it, and lets the whole
+                                        # solution be opened after several tries. Group A is as it was
+                                        # .13: what is open is counted over the whole record, not the last answers;
+                                        #     a choice whose question was withdrawn since is dropped and made again
 
 SCRIPT = ("lab:tail", "op:insertAtTail:fill_blank", "op:insertAtHead:find_bug",
           "op:insertAtTail:ordering", "lab:unlink")

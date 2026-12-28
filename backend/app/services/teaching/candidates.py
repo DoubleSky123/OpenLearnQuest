@@ -25,7 +25,7 @@ from .. import curriculum
 from ..adaptive_lessons import TASKS as LAB_TASKS
 from ..concept_graph import OP_CONCEPTS
 from ..static_questions import TEMPLATES
-from . import assessment, catalog, placement_bank, tasks
+from . import assessment, catalog, check_bank, placement_bank, tasks, unit_bank
 from .actions import HYPOTHESIS_EXTRA
 
 VERSION = "cand1"
@@ -94,6 +94,10 @@ def title_of(item_key: str | None) -> str | None:
     if placement_bank.is_own(item_key):
         return next((placement_bank.items(v)[item_key]["task"]["title"] for v in placement_bank.FILES
                      if item_key in placement_bank.items(v)), item_key)
+    if unit_bank.known(item_key):
+        return unit_bank.title(item_key)
+    if check_bank.known(item_key):
+        return check_bank.title(item_key)
     if parts[0] == "op" and len(parts) == 3 and parts[1] in TEMPLATES:
         return f"{TEMPLATES[parts[1]]['title']}: {TYPE_NAME.get(parts[2], parts[2])}"
     return item_key

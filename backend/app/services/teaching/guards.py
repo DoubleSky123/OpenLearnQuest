@@ -23,13 +23,23 @@ Rejection reasons (doc 7.3 point 4), and what each covers here:
   timeout            no answer inside the budget
 
 A lesson question in Group B (TA6.5 phase C, contract v2: `LessonOutput`, `check_lesson`)
-adds Mira's own words, `delivery`, checked line by line (delivery.py) before they show:
+adds Mira's own words, `delivery`, checked line by line (delivery.py) before they show. The
+request asks the provider for exactly this form (`LESSON_SCHEMA`), and what is only a matter of
+form is put right here, never refused (`parse`: a key that says null; `settle`: a line a little
+too long, a question that has no place in this turn). What was changed is on record (`adjusted`):
   too_long / ungrounded / overclaim / vague / repeated   see delivery.py (unsafe_content
                      there too: the answer early, a link); `repeated` also covers the
                      strategy that just failed on this step chosen again (asking a
                      failed question again in other words is not a new move)
 
 Only the business answer is checked and kept; no reasoning is asked for.
+
+What comes next, in Group B (TA6.6 phases E to G, contract v3: `PathOutput`, `check_path`): the
+model names one card the server offered and one of that card's own reasons. It writes nothing a
+learner reads, so nothing it says can make an exercise eligible, a skill checked or a unit done:
+  unavailable        a card that was not offered, or a decision that is not that card's
+  invalid_schema     a reason this record does not give for that card
+  overclaim          its sentence for the teacher labels the student or says a skill is mastered
 """
 from __future__ import annotations
 
@@ -40,12 +50,15 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import catalog, delivery
+from . import catalog, concepts, delivery
 from .actions import (ACTIONS, DIAGNOSES, HELP, LESSON_ACTIONS, LESSON_REASON_CODES, LESSON_STRATEGIES,
                       NEEDS_CANDIDATE, PURPOSE, QUESTION_STRATEGIES, REASON_CODES, STRATEGIES, reason_fits)
-from .memory import verify_refs
+from .memory import BANNED, verify_refs
+from .next_rules import DECISIONS
+from .next_step import REASONS as PATH_REASONS
 
-VERSION = "g2"          # g2 (TA6.5 phase C): the lesson contract v2 and Mira's words checked; g1: TA5
+VERSION = "g5"          # g5: a reply is held against what their own list says and what they asked to see (`must`). g4 (TA6.6 conversation): the form is asked of the provider and small faults of form are put right; a direct
+                        # answer is refused, an explanation is not (delivery.py). g3 (TA6.6 E to G): the contract v3, what comes next; g2 (TA6.5 phase C): the lesson contract v2 and Mira's words checked; g1: TA5
 REASONS = ("invalid_schema", "stale", "unavailable", "evidence_mismatch", "assessment_locked",
            "unsafe_content", "bank_gap", "provider_error", "timeout", "model_off",
            "too_long", "ungrounded", "overclaim", "vague", "repeated")
@@ -110,10 +123,55 @@ class LessonOutput(BaseModel):
     delivery: Delivery | None = None
 
 
+def _maybe(kind: dict) -> dict:
+    return {"anyOf": [kind, {"type": "null"}]}
+
+
+_TEXT = {"type": "string"}
+# The form of LessonOutput as the provider enforces it (structured outputs). One schema for every
+# lesson call: what is allowed at this moment is in the message and is checked here. No lengths and
+# no patterns: the provider does not take them, `parse` and delivery.py look at those
+LESSON_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "required": ["schema_version", "action", "candidate_id", "target_kc", "hypotheses", "diagnosis", "evidence_ids", "strategy",
+                 "reason_code", "reason", "expected_observation", "delivery"],
+    "properties": {
+        "schema_version": {"type": "string", "enum": ["2"]},
+        "action": {"type": "string", "enum": list(LESSON_ACTIONS)},
+        "candidate_id": _maybe(_TEXT), "target_kc": _maybe(_TEXT),
+        "hypotheses": {"type": "array", "items": _TEXT}, "diagnosis": {"type": "string", "enum": list(DIAGNOSES)},
+        "evidence_ids": {"type": "array", "items": _TEXT},
+        "strategy": {"type": "string", "enum": list(STRATEGIES)},
+        "reason_code": {"type": "string", "enum": list(LESSON_REASON_CODES)},
+        "reason": _TEXT, "expected_observation": _TEXT,
+        "delivery": _maybe({"type": "object", "additionalProperties": False, "required": ["title", "text", "question"],
+                            "properties": {"title": _TEXT, "text": _TEXT, "question": _maybe(_TEXT)}}),
+    },
+}
+
+
+class PathOutput(BaseModel):
+    """The contract v3 (TA6.6 E to G): one of the cards on offer, why, and on what evidence.
+    No words for the learner: the server says the reason (next_step.reason_text)."""
+    model_config = ConfigDict(extra="forbid")
+    schema_version: Literal["3"]
+    decision: Literal[DECISIONS]                                     # type: ignore[valid-type]
+    candidate_id: str = Field(max_length=49, pattern=r"^cand-[A-Za-z0-9_-]{1,44}$")
+    target_kc: str | None = Field(None, pattern=r"^KC\d{2}$")
+    hypotheses: list[Annotated[str, Field(max_length=48)]] = Field(default_factory=list, max_length=4)
+    evidence_ids: list[Annotated[str, Field(max_length=16)]] = Field(default_factory=list, max_length=8)
+    reason_code: Literal[PATH_REASONS]                               # type: ignore[valid-type]
+    reason: str = Field("", max_length=300)
+    expected_observation: str = Field("", max_length=80, pattern=r"^[a-z0-9_]*$")
+
+
+OUTPUTS = {"1": PlannerOutput, "2": LessonOutput, "3": PathOutput}
+
+
 def parse(text: str | None, contract: str = "1") -> tuple[BaseModel | None, Verdict | None]:
     """The model's reply text -> its answer, or invalid_schema. Exactly one JSON
     object (a code fence around it is tolerated); anything else is refused.
-    `contract` "2" = a lesson question's (LessonOutput)."""
+    `contract`: "2" = a lesson question's (LessonOutput), "3" = what comes next (PathOutput)."""
     if not text or not text.strip():
         return None, reject("invalid_schema", "empty")
     raw = _FENCE.sub("", text.strip())
@@ -123,12 +181,85 @@ def parse(text: str | None, contract: str = "1") -> tuple[BaseModel | None, Verd
         return None, reject("invalid_schema", "not_json")
     if not isinstance(obj, dict):
         return None, reject("invalid_schema", "not_an_object")
+    if contract == "2":
+        obj = _tidy(obj)
     try:
-        return (LessonOutput if contract == "2" else PlannerOutput)(**obj), None
+        return OUTPUTS[contract](**obj), None
     except ValidationError as e:
         first = e.errors()[0]
         where = ".".join(str(x) for x in first.get("loc") or ()) or "?"
         return None, reject("invalid_schema", f"{where}:{first.get('type')}"[:60])
+
+
+def _tidy(obj: dict) -> dict:
+    """What a lesson reply may get wrong without saying anything wrong: a key the contract does not
+    have that says null (8 of the first 19 real replies had one, and nothing else was the matter), an
+    empty string or "null" where nothing is meant, notes for the teacher that are too long. A key that
+    says something the contract does not know is still refused: nobody would have checked it."""
+    known = set(LessonOutput.model_fields)
+    out = {k: v for k, v in obj.items() if k in known or v is not None}
+    d = out.get("delivery")
+    if isinstance(d, dict):
+        out["delivery"] = {k: v for k, v in d.items() if k in Delivery.model_fields or v is not None}
+        for k in ("title", "text"):
+            if k in out["delivery"] and out["delivery"][k] is None:
+                out["delivery"][k] = ""
+        if out["delivery"].get("question") in ("", "null"):
+            out["delivery"]["question"] = None
+    for k in ("candidate_id", "target_kc"):
+        if out.get(k) in ("", "null", "none", "None"):
+            out[k] = None
+    if isinstance(out.get("reason"), str):
+        out["reason"] = out["reason"][:300]
+    if isinstance(out.get("expected_observation"), str) and not re.fullmatch(r"[a-z0-9_]{0,80}", out["expected_observation"]):
+        out["expected_observation"] = re.sub(r"[^a-z0-9]+", "_", out["expected_observation"].lower()).strip("_")[:80]
+    for k, most in (("hypotheses", 4), ("evidence_ids", 8)):
+        if isinstance(out.get(k), list):
+            out[k] = out[k][:most]
+    return out
+
+
+def settle(out: LessonOutput, inp: dict) -> tuple[LessonOutput, list[str]]:
+    """The proposal as it will be checked and shown, and what was changed on it. Only what makes a
+    good reply usable as it is meant, and only by leaving something out: words are never added.
+      question_dropped   a question where this turn has no place for one (`this_turn.ask` is false:
+                         they are lost, asked what a word means, want the answer, or have understood)
+      shortened          a line a little over the limit ends after its last whole sentence that fits
+      title_dropped      a title that is too long gives way to the server's own
+      ask_is_explain     "ask" where this turn has no place for a question, with an explanation in it: it
+                         is that explanation (every check of an explanation applies to it)
+      candidate_dropped  a resource named beside an action that uses none: the action and its words stand
+      note_dropped       a note for the teacher with code or a link in it: nobody but the teacher reads
+                         it, so it goes, and the line for the student is checked on its own
+    """
+    d = out.delivery
+    done: list[str] = []
+    if _UNSAFE.search(out.reason or "") or _UNSAFE.search(out.expected_observation or ""):
+        out = out.model_copy(update={"reason": "", "expected_observation": ""})
+        done.append("note_dropped")
+    if out.candidate_id is not None and out.action not in ("demonstrate", "hint", "offer"):
+        out = out.model_copy(update={"candidate_id": None})
+        done.append("candidate_dropped")
+    if d is None:
+        return out, done
+    title, text, question = d.title or "", (d.text or "").strip(), (d.question or "").strip() or None
+    if question and text and ((inp.get("this_turn") or {}).get("ask") is False or len(question) > delivery.MAX_QUESTION):
+        question = None
+        done.append("question_dropped")
+    if (out.action == "ask" and question is None and (inp.get("this_turn") or {}).get("ask") is False
+            and "ask" not in (inp.get("allowed_actions") or []) and len(text.split()) >= 20 and not text.endswith("?")):
+        out = out.model_copy(update={"action": "explain", "strategy": "direct_explanation"})
+        done.append("ask_is_explain")
+    if delivery.MAX_TEXT < len(text) <= 2 * delivery.MAX_TEXT:
+        cut = text[:delivery.MAX_TEXT]
+        end = max(cut.rfind(x) for x in (". ", ".\n", "! ", "? ", "!\n", "?\n"))
+        if end >= delivery.MAX_TEXT // 2:
+            text = cut[:end + 1]
+            done.append("shortened")
+    if len(title) > delivery.MAX_TITLE:
+        title = ""
+        done.append("title_dropped")
+    return out.model_copy(update={"delivery": Delivery(title=title, text=text, question=question)}), done
 
 
 # a link, markup, or an assignment written as code (the answer itself, e.g. `curr.next = newNode`)
@@ -193,12 +324,49 @@ def check(out: PlannerOutput, inp: dict) -> Verdict:
     return Verdict(True)
 
 
+def check_path(out: PathOutput, inp: dict) -> Verdict:
+    """What the model wants next against what it was offered (pathway.asked). The card says what
+    will be asked, for what purpose and how hard; the model only picks it, and may give one of
+    the reasons this learner's record gives for it."""
+    cards = {c["id"]: c for c in inp.get("candidates") or []}
+    if (inp.get("budget") or {}).get("decisions_left", 1) <= 0:
+        return reject("unavailable", "budget")
+    if out.decision not in (inp.get("allowed_decisions") or ()):
+        return reject("unavailable", "action_not_allowed")
+    card = cards.get(out.candidate_id)
+    if card is None:
+        return reject("unavailable", "no_such_candidate")
+    if card["for"] != out.decision:
+        return reject("unavailable", "purpose_not_allowed")
+    if out.reason_code not in card["reasons"]:
+        return reject("invalid_schema", "reason_code_mismatch")
+    if any(h not in (inp.get("hypotheses") or ()) for h in out.hypotheses):
+        return reject("invalid_schema", "unknown_hypothesis")
+    if out.target_kc and out.target_kc not in catalog.kcs():
+        return reject("invalid_schema", "unknown_kc")
+    if out.target_kc and card.get("asks") and out.target_kc not in card["asks"]:
+        return reject("unavailable", "target_not_measured")
+    skills = (inp.get("trace") or {}).get("skills") or {}
+    if [r for r in verify_refs(inp.get("trace") or {}, list(out.evidence_ids)) if r not in skills]:
+        return reject("evidence_mismatch", "not_in_context")
+    if _UNSAFE.search(out.reason or "") or _UNSAFE.search(out.expected_observation or ""):
+        return reject("unsafe_content", "text")
+    if BANNED.search(out.reason or ""):
+        return reject("overclaim", "claims_mastery")
+    return Verdict(True)
+
+
 def check_lesson(out: LessonOutput, inp: dict) -> Verdict:
     """A lesson proposal against its own input (lesson_teacher.build): the action is
     allowed now, its strategy fits it, it names only a resource it was offered, its
     hypotheses and evidence were given, it does not ask again the way that just
     failed, and Mira's words pass delivery.check."""
     action = out.action
+    must = inp.get("must") or {}
+    if must.get("other_list") and action in delivery.NOT_ANOTHER_LIST:
+        return reject("unavailable", "their_own_exercise")
+    if must.get("how") and action in delivery.NOT_ANOTHER_LIST:
+        return reject("unavailable", "not_the_way_chosen")
     if action not in (inp.get("allowed_actions") or ()):
         return reject("unavailable", "action_not_allowed")
     if (inp.get("budget") or {}).get("decisions_left", 1) <= 0 and action != "retry":
@@ -237,4 +405,12 @@ def check_lesson(out: LessonOutput, inp: dict) -> Verdict:
     bad = delivery.check(d, inp.get("guard") or {}, stuck=bool(inp.get("stuck")), needs_words=needs)
     if bad is not None:
         return reject(*bad)
+    asked = inp.get("trigger")
+    if needs and (asked == "question" or (asked == "help" and action != "ask")):       # they asked: they get an answer
+        missing = delivery.answers(d, inp.get("guard") or {}, inp.get("asked_about") or (), concepts.patterns(inp.get("asked_ideas") or ()))
+        if missing:
+            return reject("vague", missing)
+    broken = delivery.keeps(d, must)
+    if broken is not None:
+        return reject(*broken)
     return Verdict(True)

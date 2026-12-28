@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleDashed, Eye, Info, PencilLine, Search } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CircleDashed, Eye, Info, PencilLine, Search, TrendingUp } from 'lucide-react';
 import GameTopBar from '../shared/GameTopBar';
-import { SignInAgain } from './ConfirmDialog';
+import { NotThrough, OpenButton, OpenRunDialog, SignInAgain } from './ConfirmDialog';
 import Ghost from './Ghost';
 import Mira from './Mira';
-import { SIGNED_OUT, longDate, unitName } from './learningPath';
+import { IDLE, SIGNED_OUT, exerciseOf, longDate, startOf, unitName } from './learningPath';
 import { byReason } from './placement';
+import { useOpenRun } from './useOpenRun';
 import { endsBy, noteProfileShown, readProfile } from '../../services/teachingApi';
 import './learning.css';
 
@@ -18,7 +19,8 @@ const ICON = { demonstrated: Eye, needs_practice: PencilLine, worth_checking: Se
 
 // The note says what the learner did, for every topic under it: without one it would be a claim
 // about nothing, and the group's own `empty` line stands alone.
-function Group({ group }) {
+function Group({ group, level = 'h2' }) {
+  const Heading = level;
   const Icon = ICON[group.key] ?? CircleDashed;
   const id = `lm-group-${group.key}`;
   return (
@@ -26,7 +28,7 @@ function Group({ group }) {
       <header>
         <span className="lm-group-icon" aria-hidden="true"><Icon size={20} /></span>
         <div>
-          <h2 id={id}>{group.title}</h2>
+          <Heading id={id}>{group.title}</Heading>
           {group.items.length > 0 && <p>{group.note}</p>}
         </div>
       </header>
@@ -46,6 +48,48 @@ function Group({ group }) {
   );
 }
 
+// What has changed since (`page.since`): each topic that needed more work at the start, where it was,
+// where it is now and, once it is checked, its later review. The words are the server's and the same as
+// on the map. The start never changes; whether something got better is said in words, not by colour.
+function Topic({ row, columns }) {
+  return (
+    <li className={row.improved ? 'is-better' : ''}>
+      <div className="lm-topic">
+        <b>{row.name}</b>
+        {row.better && <span className={`lm-better${row.improved ? '' : ' is-some'}`}><TrendingUp size={14} aria-hidden="true" />{row.better}</span>}
+      </div>
+      <dl className="lm-steps">
+        <div><dt>{columns.start}</dt><dd>{row.start.label}</dd></div>
+        <ArrowRight size={16} aria-hidden="true" />
+        <div className={`is-now is-${row.now.code}`}>
+          <dt>{columns.now}</dt>
+          <dd>{row.now.code === 'checked' && <BadgeCheck size={16} aria-hidden="true" />}{row.now.label}</dd>
+        </div>
+        {row.later && <>
+          <ArrowRight size={16} aria-hidden="true" />
+          <div className={`is-${row.later.code}`}><dt>{columns.later}</dt><dd>{row.later.label}</dd></div>
+        </>}
+      </dl>
+      <p className="lm-small">{row.now.text}</p>
+    </li>
+  );
+}
+
+function Since({ since }) {
+  if (!since.rows.length && !since.also && !since.checked) return null;
+  return (
+    <section className="lm-sheet lm-group lm-since" aria-labelledby="lm-since">
+      <h2 id="lm-since">{since.heading}</h2>
+      {since.rows.length > 0 && <ul>{since.rows.map(row => <Topic key={row.name} row={row} columns={since.columns} />)}</ul>}
+      {since.also && <>
+        <h3>{since.also.title}</h3>
+        <ul>{since.also.rows.map(row => <Topic key={row.name} row={row} columns={since.columns} />)}</ul>
+      </>}
+      {since.checked && <p className="lm-since-also"><BadgeCheck size={16} aria-hidden="true" />{since.checked}</p>}
+    </section>
+  );
+}
+
 // Up to ten topics and mostly two reasons: each reason once, over the names it is about.
 function Unknown({ items }) {
   return (
@@ -60,24 +104,33 @@ function Unknown({ items }) {
   );
 }
 
-function Start({ suggestion, preferred }) {
+// Once the suggestion names the exercise it begins with (TA6.6 E) it can be started here. The way
+// to the map stays the main one: there are the other units.
+function Start({ suggestion, preferred, opening, press }) {
+  const start = startOf(suggestion);
+  const { activity, check } = suggestion ? exerciseOf(suggestion) : {};
   return (
     <section className="lm-sheet lm-start" aria-label="Where to begin">
       {suggestion && <>
         <span className="lm-tag">Suggested</span>
         <h2>{unitName(suggestion)}</h2>
-        {suggestion.activity && <p className="lm-practises">Practises: {suggestion.activity}</p>}
+        {activity && <p className="lm-practises">{check ? 'Check' : 'Practises'}: {activity}</p>}
         <p>{suggestion.reason}</p>
+        {suggestion.note && <p className="lm-small">{suggestion.note}</p>}
+        {start && <div className="lm-moves">
+          <OpenButton at="start" opening={opening} onPress={(at, element) => press(start, at, element)}>{start.label}</OpenButton>
+        </div>}
+        <NotThrough when={opening.failed && !opening.asks && opening.at === 'start'} />
       </>}
       {preferred && <p className={suggestion ? 'lm-preferred' : ''}>{preferred}</p>}
     </section>
   );
 }
 
-function Coverage({ rows }) {
+function Coverage({ rows, title = 'What the questions were about' }) {
   return (
     <section className="lm-sheet lm-coverage" aria-labelledby="lm-coverage">
-      <h2 id="lm-coverage">What the questions were about</h2>
+      <h2 id="lm-coverage">{title}</h2>
       <ul>
         {rows.map(row => (
           <li key={row.area} className={row.answered ? '' : 'is-none'}>
@@ -89,22 +142,24 @@ function Coverage({ rows }) {
   );
 }
 
-/** The profile as the server gave it (`page`). */
-export function Profile({ page, onMap }) {
-  const { mira, groups, coverage, suggestion, preferred, partial, primary } = page;
+/** The profile as the server gave it (`page`). `press(move, at, element)`: what it suggests is started. */
+export function Profile({ page, onMap, opening = IDLE, press = () => {}, about = null }) {
+  const { mira, groups, coverage, suggestion, preferred, partial, primary, since, baseline } = page;
   return <>
     <div className="ta-entry lm-entry lm-saw">
       <Mira pose="explain" title={mira.title} text={mira.text} hold />
     </div>
     <div className="lm-profile">
       <aside className="lm-aside">
-        {(suggestion || preferred) && <Start suggestion={suggestion} preferred={preferred} />}
+        {(suggestion || preferred) && <Start suggestion={suggestion} preferred={preferred} opening={opening} press={press} />}
         <div className="lm-go"><button type="button" className="lm-btn is-primary" onClick={onMap}>{primary.label}</button></div>
-        <Coverage rows={coverage} />
+        <Coverage rows={coverage} title={baseline ? 'What the first questions were about' : undefined} />
       </aside>
       <div className="lm-groups">
+        {since && <Since since={since} />}
+        {baseline && <div className="lm-baseline"><h2>{baseline.title}</h2>{about && <p className="lm-small">{about}</p>}<p>{baseline.note}</p><p>{baseline.text}</p></div>}
         {partial && <div className="lm-notice"><Info size={18} aria-hidden="true" /><p>{partial}</p></div>}
-        {groups.map(g => <Group key={g.key} group={g} />)}
+        {groups.map(g => <Group key={g.key} group={g} level={baseline ? 'h3' : 'h2'} />)}
       </div>
     </div>
   </>;
@@ -116,12 +171,21 @@ function failureOf({ status }) {
   return { again: true, text: 'Your learning profile didn’t load.' };
 }
 
-export default function LearningProfile({ xp, onMap }) {
+export default function LearningProfile({ xp, onMap, onOpened }) {
   const [page, setPage] = useState(null);
   const [failure, setFailure] = useState(null);
   const [turn, setTurn] = useState(0);
   const headingRef = useRef(null);
   useEffect(() => { headingRef.current?.focus({ preventScroll: true }); }, []);
+  // a suggestion that is gone: the profile behind the server's question is read again too
+  const opening = useOpenRun(onOpened, null, () => setTurn(t => t + 1));
+  const pressed = useRef(null);
+  function press(move, at, element) {
+    if (opening.sending) return;
+    if (opening.failed && opening.at === at) { opening.retry(); return; }
+    pressed.current = element;
+    opening.open(move, at);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -145,8 +209,8 @@ export default function LearningProfile({ xp, onMap }) {
       <GameTopBar onBack={onMap} xp={xp} showTimer={false} title="Stress-Free Mode" titleColor="text-indigo-600" />
       <main className="lm-sheets">
         <h1 ref={headingRef} tabIndex={-1}>{page?.title ?? TITLE}</h1>
-        {about && <p className="lm-about">{about}</p>}
-        {page?.available && <Profile page={page} onMap={onMap} />}
+        {about && !page.baseline && <p className="lm-about">{about}</p>}
+        {page?.available && <Profile page={page} onMap={onMap} opening={opening} press={press} about={about} />}
         {page && !page.available && (
           <div className="lm-sheet">
             <p className="lm-problem">{page.text}</p>
@@ -165,6 +229,7 @@ export default function LearningProfile({ xp, onMap }) {
         )}
         {!page && !failure && <Ghost what="your learning profile" shapes={[{ height: 150 }, { height: 210 }, { height: 130 }]} />}
       </main>
+      <OpenRunDialog opening={opening} opener={pressed} onClose={opening.close} />
     </div>
   );
 }

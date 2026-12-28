@@ -24,7 +24,7 @@
   "bank": "pb1",
   "rules": "pr1",
   "report": "rp1",
-  "path": "path2",
+  "path": "path4",
   "map": "map1"
  },
  "views": {
@@ -2643,7 +2643,7 @@
  },
  "path": {
   "suggested:complete": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 61,
    "mira": {
@@ -2732,7 +2732,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -2793,7 +2794,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -2840,7 +2842,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -2887,7 +2890,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -2925,7 +2929,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -2942,7 +2947,7 @@
    "receipt": "receipt:path:suggested:complete"
   },
   "suggested:short": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 19,
    "mira": {
@@ -3031,7 +3036,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -3092,7 +3098,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -3139,7 +3146,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -3186,7 +3194,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -3224,7 +3233,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -3241,7 +3251,7 @@
    "receipt": "receipt:path:suggested:short"
   },
   "suggested:conflicting": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 67,
    "mira": {
@@ -3330,7 +3340,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -3391,7 +3402,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -3438,7 +3450,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -3485,7 +3498,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -3523,7 +3537,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -3540,7 +3555,7 @@
    "receipt": "receipt:path:suggested:conflicting"
   },
   "suggested:one_unsure": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 68,
    "mira": {
@@ -3629,7 +3644,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -3690,7 +3706,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -3737,7 +3754,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -3784,7 +3802,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -3822,7 +3841,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -3839,7 +3859,7 @@
    "receipt": "receipt:path:suggested:one_unsure"
   },
   "suggested:unsure": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 69,
    "mira": {
@@ -3928,7 +3948,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -3989,7 +4010,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -4036,7 +4058,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -4083,7 +4106,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -4121,7 +4145,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -4138,7 +4163,7 @@
    "receipt": "receipt:path:suggested:unsure"
   },
   "suggested:skipped": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 49,
    "mira": {
@@ -4227,7 +4252,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -4288,7 +4314,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -4335,7 +4362,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -4382,7 +4410,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -4420,7 +4449,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -4437,7 +4467,7 @@
    "receipt": "receipt:path:suggested:skipped"
   },
   "suggested:cannot_walk": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 44,
    "mira": {
@@ -4526,7 +4556,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -4587,7 +4618,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -4634,7 +4666,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -4681,7 +4714,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -4719,7 +4753,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -4736,7 +4771,7 @@
    "receipt": "receipt:path:suggested:cannot_walk"
   },
   "suggested:many_misses": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 57,
    "mira": {
@@ -4825,7 +4860,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -4886,7 +4922,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -4933,7 +4970,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -4980,7 +5018,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -5018,7 +5057,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -5035,7 +5075,7 @@
    "receipt": "receipt:path:suggested:many_misses"
   },
   "suggested:weak_at_merging": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 49,
    "mira": {
@@ -5124,7 +5164,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -5185,7 +5226,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -5232,7 +5274,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -5279,7 +5322,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -5317,7 +5361,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -5334,7 +5379,7 @@
    "receipt": "receipt:path:suggested:weak_at_merging"
   },
   "suggested:ten_and_still_open": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 69,
    "mira": {
@@ -5423,7 +5468,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -5484,7 +5530,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -5531,7 +5578,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -5578,7 +5626,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -5616,7 +5665,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -5633,7 +5683,7 @@
    "receipt": "receipt:path:suggested:ten_and_still_open"
   },
   "suggested:goes_back": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 56,
    "mira": {
@@ -5722,7 +5772,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -5783,7 +5834,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -5830,7 +5882,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -5877,7 +5930,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -5915,7 +5969,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -5932,7 +5987,7 @@
    "receipt": "receipt:path:suggested:goes_back"
   },
   "first_visit": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 0,
    "mira": {
@@ -6012,7 +6067,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -6073,7 +6129,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -6120,7 +6177,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -6167,7 +6225,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -6205,7 +6264,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -6222,7 +6282,7 @@
    "receipt": "receipt:path:first_visit"
   },
   "suggested:right_after_the_example": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 65,
    "mira": {
@@ -6311,7 +6371,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -6372,7 +6433,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -6419,7 +6481,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -6466,7 +6529,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -6504,7 +6568,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -6521,7 +6586,7 @@
    "receipt": "receipt:path:suggested:right_after_the_example"
   },
   "continue_placement": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 21,
    "mira": {
@@ -6604,7 +6669,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -6665,7 +6731,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -6712,7 +6779,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -6759,7 +6827,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -6797,7 +6866,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -6814,7 +6884,7 @@
    "receipt": "receipt:path:continue_placement"
   },
   "go_on_from_answers": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 24,
    "mira": {
@@ -6889,7 +6959,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -6950,7 +7021,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -6997,7 +7069,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -7044,7 +7117,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -7082,7 +7156,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -7099,7 +7174,7 @@
    "receipt": "receipt:path:go_on_from_answers"
   },
   "lesson_first_question": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 30,
    "mira": {
@@ -7196,7 +7271,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -7257,7 +7333,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -7304,7 +7381,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -7351,7 +7429,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -7389,7 +7468,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -7406,9 +7486,9 @@
    "receipt": "receipt:path:lesson_first_question"
   },
   "lesson_in_unit_5": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
-   "as_of_seq": 26,
+   "as_of_seq": 27,
    "mira": {
     "key": "continue_lesson:39c2ea454c",
     "kind": "continue_lesson",
@@ -7489,7 +7569,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -7550,7 +7631,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -7597,7 +7679,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -7644,7 +7727,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -7685,7 +7769,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -7702,7 +7787,7 @@
    "receipt": "receipt:path:lesson_in_unit_5"
   },
   "skipped": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 3,
    "mira": {
@@ -7772,7 +7857,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -7833,7 +7919,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -7880,7 +7967,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -7927,7 +8015,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -7965,7 +8054,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -7982,7 +8072,7 @@
    "receipt": "receipt:path:skipped"
   },
   "suggested:after_a_correction": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 72,
    "mira": {
@@ -8071,7 +8161,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -8132,7 +8223,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -8179,7 +8271,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -8226,7 +8319,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -8264,7 +8358,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -8281,7 +8376,7 @@
    "receipt": "receipt:path:suggested:after_a_correction"
   },
   "another_unit_under_way": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 73,
    "mira": {
@@ -8378,7 +8473,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -8439,7 +8535,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -8486,7 +8583,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -8533,7 +8631,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -8571,7 +8670,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -8588,9 +8688,9 @@
    "receipt": "receipt:path:another_unit_under_way"
   },
   "comes_back_to_a_lesson": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
-   "as_of_seq": 101,
+   "as_of_seq": 103,
    "mira": {
     "key": "continue_lesson:db483afe3f",
     "kind": "continue_lesson",
@@ -8685,7 +8785,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -8746,7 +8847,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -8797,7 +8899,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -8844,7 +8947,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -8882,7 +8986,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -8899,9 +9004,9 @@
    "receipt": "receipt:path:comes_back_to_a_lesson"
   },
   "lesson_under_way": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
-   "as_of_seq": 48,
+   "as_of_seq": 49,
    "mira": {
     "key": "continue_lesson:b7df9fe44e",
     "kind": "continue_lesson",
@@ -8982,7 +9087,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -9047,7 +9153,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -9094,7 +9201,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -9141,7 +9249,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -9179,7 +9288,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -9196,7 +9306,7 @@
    "receipt": "receipt:path:lesson_under_way"
   },
   "check_under_way": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 6,
    "mira": {
@@ -9284,7 +9394,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -9345,7 +9456,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -9392,7 +9504,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -9439,7 +9552,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -9477,7 +9591,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -9494,7 +9609,7 @@
    "receipt": "receipt:path:check_under_way"
   },
   "unit_done": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 0,
    "mira": {
@@ -9565,11 +9680,13 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": "Not checked yet: Insert at Head, Remove at Head, Insert into Empty List"
      },
      "open": {
       "operation": "insertAtHead",
-      "label": "Review"
+      "label": "Review",
+      "choice": "review"
      }
     },
     {
@@ -9626,7 +9743,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -9673,7 +9791,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -9720,7 +9839,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -9758,7 +9878,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -9775,7 +9896,7 @@
    "receipt": "receipt:path:unit_done"
   },
   "checked": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 0,
    "mira": {
@@ -9846,11 +9967,13 @@
      },
      "verified": {
       "count": 2,
-      "text": "Checked: Insert at Head, Insert into Empty List"
+      "text": "Checked: Insert at Head, Insert into Empty List",
+      "left": "Not checked yet: Remove at Head"
      },
      "open": {
       "operation": "insertAtHead",
-      "label": "Review"
+      "label": "Review",
+      "choice": "review"
      }
     },
     {
@@ -9907,7 +10030,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -9954,7 +10078,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -10001,7 +10126,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -10039,7 +10165,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -10056,7 +10183,7 @@
    "receipt": "receipt:path:checked"
   },
   "returning": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 0,
    "mira": {
@@ -10131,7 +10258,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -10196,7 +10324,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -10243,7 +10372,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -10290,7 +10420,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -10328,7 +10459,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -10345,7 +10477,7 @@
    "receipt": "receipt:path:returning"
   },
   "all_done": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 0,
    "mira": {
@@ -10416,11 +10548,13 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": "Not checked yet: Insert at Head, Remove at Head, Insert into Empty List"
      },
      "open": {
       "operation": "insertAtHead",
-      "label": "Review"
+      "label": "Review",
+      "choice": "review"
      }
     },
     {
@@ -10481,11 +10615,13 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": "Not checked yet: Insert at Tail, Remove Last Node, Insert at Position, Remove at Position"
      },
      "open": {
       "operation": "insertAtTail",
-      "label": "Review"
+      "label": "Review",
+      "choice": "review"
      }
     },
     {
@@ -10532,11 +10668,13 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": "Not checked yet: Delete Entire List, Reverse Linked List"
      },
      "open": {
       "operation": "deleteEntireList",
-      "label": "Review"
+      "label": "Review",
+      "choice": "review"
      }
     },
     {
@@ -10583,11 +10721,13 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": "Not checked yet: Linked List Cycle, Merge Two Sorted Lists"
      },
      "open": {
       "operation": "detectCycle",
-      "label": "Review"
+      "label": "Review",
+      "choice": "review"
      }
     },
     {
@@ -10624,11 +10764,13 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": "Not checked yet: Sort Linked List"
      },
      "open": {
       "operation": "sortList",
-      "label": "Review"
+      "label": "Review",
+      "choice": "review"
      }
     }
    ],
@@ -10641,7 +10783,7 @@
    "receipt": "receipt:path:all_done"
   },
   "no_placement": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 0,
    "mira": {
@@ -10708,7 +10850,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -10769,7 +10912,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -10816,7 +10960,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -10863,7 +11008,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -10901,7 +11047,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -10918,7 +11065,7 @@
    "receipt": "receipt:path:no_placement"
   },
   "ordered:first_visit": {
-   "version": "path2",
+   "version": "path4",
    "access": "ordered",
    "as_of_seq": 0,
    "mira": {
@@ -10999,7 +11146,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -11060,7 +11208,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -11107,7 +11256,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -11154,7 +11304,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -11192,7 +11343,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -11209,7 +11361,7 @@
    "receipt": "receipt:path:ordered:first_visit"
   },
   "ordered:later": {
-   "version": "path2",
+   "version": "path4",
    "access": "ordered",
    "as_of_seq": 44,
    "mira": {
@@ -11295,7 +11447,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -11356,7 +11509,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -11403,7 +11557,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -11450,7 +11605,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -11488,7 +11644,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -11505,7 +11662,7 @@
    "receipt": "receipt:path:ordered:later"
   },
   "ordered:unit_done": {
-   "version": "path2",
+   "version": "path4",
    "access": "ordered",
    "as_of_seq": 0,
    "mira": {
@@ -11584,11 +11741,13 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": "Not checked yet: Insert at Head, Remove at Head, Insert into Empty List"
      },
      "open": {
       "operation": "insertAtHead",
-      "label": "Review"
+      "label": "Review",
+      "choice": "review"
      }
     },
     {
@@ -11645,7 +11804,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -11692,7 +11852,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -11739,7 +11900,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -11777,7 +11939,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -11794,7 +11957,7 @@
    "receipt": "receipt:path:ordered:unit_done"
   },
   "ordered:lesson_under_way": {
-   "version": "path2",
+   "version": "path4",
    "access": "ordered",
    "as_of_seq": 6,
    "mira": {
@@ -11881,11 +12044,13 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": "Not checked yet: Insert at Head, Remove at Head, Insert into Empty List"
      },
      "open": {
       "operation": "insertAtHead",
-      "label": "Review"
+      "label": "Review",
+      "choice": "review"
      }
     },
     {
@@ -11942,7 +12107,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -11989,7 +12155,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -12036,7 +12203,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -12074,7 +12242,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -12091,7 +12260,7 @@
    "receipt": "receipt:path:ordered:lesson_under_way"
   },
   "ordered:no_placement": {
-   "version": "path2",
+   "version": "path4",
    "access": "ordered",
    "as_of_seq": 0,
    "mira": {
@@ -12159,7 +12328,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -12220,7 +12390,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -12267,7 +12438,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -12314,7 +12486,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -12352,7 +12525,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -12369,7 +12543,7 @@
    "receipt": "receipt:path:ordered:no_placement"
   },
   "ordered:open_lesson_goes_on": {
-   "version": "path2",
+   "version": "path4",
    "access": "ordered",
    "as_of_seq": 6,
    "mira": {
@@ -12448,7 +12622,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -12509,7 +12684,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -12556,7 +12732,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -12603,7 +12780,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -12641,7 +12819,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -12658,7 +12837,7 @@
    "receipt": "receipt:path:ordered:open_lesson_goes_on"
   },
   "nothing_counts": {
-   "version": "path2",
+   "version": "path4",
    "access": "open",
    "as_of_seq": 20,
    "mira": {
@@ -12729,7 +12908,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtHead",
@@ -12790,7 +12970,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "insertAtTail",
@@ -12837,7 +13018,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "deleteEntireList",
@@ -12884,7 +13066,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "detectCycle",
@@ -12922,7 +13105,8 @@
      },
      "verified": {
       "count": 0,
-      "text": null
+      "text": null,
+      "left": null
      },
      "open": {
       "operation": "sortList",
@@ -25458,7 +25642,7 @@
       "screen": "profile",
       "title": "Your learning profile",
       "date": "2026-01-05",
-      "mira": "Here is what I saw. You found where to cut a list in two and worked out what happens with one node. One of your two answers about moving a pointer and changing an arrow was right. Question 3: In 5 → 9, p = q moved only p. The arrow still led to 9. The lessons come back to this.",
+      "mira": "Then and now. At the start, one topic was not clear yet. You are working on it. It is checked when new questions of different kinds go well without a hint.",
       "size": "From 10 short questions. A first look, not a grade.",
       "groups": {
        "Demonstrated here": [
@@ -25491,10 +25675,7 @@
        "Worth checking": [
         {
          "skill": "Moving a pointer or changing an arrow",
-         "why": "Two questions: one right, one not right.",
-         "what_happened": [
-          "Two pointers: In 5 → 9, p = q moved only p. The arrow still led to 9."
-         ]
+         "why": "Two questions: one right, one not right."
         }
        ],
        "Not assessed": [

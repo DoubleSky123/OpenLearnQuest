@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 
 def exposure_key(item_key: str, target: str, variant: str = "bug1-s0") -> str:
     parts = item_key.split(":")
-    if parts[0] == "lab":
+    if parts[0] in ("lab", "ck"):
         return item_key
     op, qtype = parts[1], parts[2]
     if qtype == "fill_blank":

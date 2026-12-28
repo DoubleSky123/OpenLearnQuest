@@ -197,7 +197,7 @@ def test_from_the_questions_through_the_profile_and_the_map_to_a_graded_exercise
             "reason_code": "mixed"}
     kept = dict(chosen.payload["map"])
     assert set(kept.pop("issued")) == {"receipt", "as_of_seq", "at"}
-    assert kept == {"version": "map1", "path": "path2", "access": "open", "open": list(UNITS), "shown": "same",
+    assert kept == {"version": "map1", "path": "path4", "access": "open", "open": list(UNITS), "shown": "same",
                     "receipt": "verified", "suggested": said, "mira": "suggested", "followed": True, "now": said}
     assert chosen.payload["policy_version"] == decisions.POLICY_VERSION
     move(tutor, "start")
@@ -1047,7 +1047,7 @@ def test_what_a_learner_chose_against_the_suggestion_is_not_told_to_a_planner(tu
         assert facts(tutor, "profile_shown")[-1].payload["explained"] == ["lab:D2"]
         sent = "".join(c["raw"] for c in tutor.fake.calls)
         assert len(tutor.fake.calls) >= 3
-        assert not any(w in sent for w in ('"followed"', '"suggested"', "map1", "path2", "rp1", "receipt", '"access"', '"explained"',
+        assert not any(w in sent for w in ('"followed"', '"suggested"', "map1", "path4", "rp1", "receipt", '"access"', '"explained"',
                                            "profile_shown", "reason_code\": \"mixed")), group
 
 

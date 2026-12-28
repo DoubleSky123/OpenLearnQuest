@@ -2,6 +2,8 @@
 
 2026-12-24. Written by the developer with an AI assistant, for the teacher's review and for Phase B. **No teacher has reviewed any of it yet.** It describes bank tb1, skills v1, rubric v1, warm-up place2, lab b60108243bb4, notes v1.
 
+**Updated on 2026-12-26.** Phase F fixed two faults of the server that this audit had found. [What changed](#update-of-2026-12-26-two-faults-of-the-server-are-fixed) lists the new numbers. The rest is as it was written.
+
 Phase A of the [TA6.6 plan](TA6.6.md) asks one thing. Mira will recommend a next question and say what a learner can do. Is the question bank good enough to base that on?
 
 ## The answer
@@ -12,12 +14,35 @@ Phase A of the [TA6.6 plan](TA6.6.md) asks one thing. Mira will recommend a next
 
 1. **Some answers count for a skill they may not show.** Every question was read twice. Neither reader is a teacher. Both agree on this for 49 of 166 lesson steps. For 21 more, only one of them does.
 2. **After help there is often no next question.** On a first visit to a unit, at least 39 of 62 blanks have no second question that would show the learner can do it alone.
-3. **Some mistakes can never be cleared, others only with luck.** For 7 of the 24 listed mistakes, one wrong choice keeps the skill from being verified, however well the learner does afterwards. For 14 more there are enough questions, but a learner does not always get the right ones after the mistake.
+3. **Some mistakes can never be cleared, others only with luck.** For 7 of the 24 listed mistakes, one wrong choice keeps the skill from being verified, however well the learner does afterwards. For 12 more there are enough questions, but a learner does not always get the right ones after the mistake.
 4. **Unit 1 builds on skills that have no evidence yet.** For two of them, reading an arrow and moving a pointer, no lesson answer counts at all.
 5. **None of the twelve planned diagram questions exists yet.**
 6. **Most of it cannot be verified.** The bank has enough questions to verify 7 of 12 skills and 2 of 12 operations. A learner who is always right gets to 6 skills at most.
 
 Nothing changed for learners in this phase.
+
+## Update of 2026-12-26: two faults of the server are fixed
+
+Phase A found two faults in the server and left them as they were. Phase F fixed both. The questions and the skill map did not change.
+
+1. **A line that was shown now counts as seen.** The easy setting asks at most two lines of a fill-in question and shows the others filled in. The server used to remember only the lines it asked. So a right answer on a line the learner had just read counted as their own work. Now it is recorded as seen before and gives no credit (section 2).
+2. **The server now says when questions are missing.** After a mistake it used to count every place in the bank where the mistake could be cleared, also those the learner had already seen. So it went on asking for an answer that no question could give. Now it counts only places that are new to this learner and of another kind than the question that showed the mistake (section 6).
+
+One more thing is new. Reading the learning profile now counts like seeing an example: for one day, an answer on a skill that the profile explained is not taken as the learner's own work.
+
+These numbers were counted again. All the others are the same as in Phase A.
+
+| What | 2026-12-24 | 2026-12-26 |
+|---|---|---|
+| Mistakes with enough questions to clear them | 14 | 12 |
+| Mistakes where it depends on where they were shown | 2 | 4 |
+| Mistakes that can stay open for good (the 7 that never clear, and the row above) | 9 | 11 |
+| For how many of these the server says that questions are missing | 2 | 11 |
+| Made-up learners, easy setting: cleared when made the first time, and later | 135 of 429, 188 of 787 | 133 of 383, 188 of 777 |
+| The same, middle setting | 338 of 490, 643 of 1,827 | 300 of 418, 637 of 1,647 |
+| The same, hard setting | 423 of 504, 774 of 2,063 | 351 of 432, 747 of 1,856 |
+
+The two mistakes that moved are `walk-off-end` and `no-cut`. Both can be made on a later line of a fill-in question. The lines before it offer the same mistake, but by then the learner has answered or read them. The last three rows changed only because these two mistakes are no longer among the ones with enough questions. For each single mistake the made-up learners did the same as before.
 
 ## What we need from the teacher
 
@@ -79,13 +104,15 @@ On a first visit only fill-in questions on the unit's main operations are open. 
 
 Later, with every kind of question open, 20 of 166 steps still have none in their unit. For 58 more, the next question on the same skill asks for something else than this step did.
 
-**The easy setting makes it worse.** After repeated mistakes a lesson moves to its easy setting. It asks at most two blanks and shows the other lines filled in. 25 of the 82 blanks are never asked there. The server remembers which blanks it asked, not which lines it showed. So the next question can ask a line the learner has just read, and a right answer counts as their own work. This happened when we tried it on the server with `removeAtHead` and `reverseList`.
+**The easy setting makes it worse.** After repeated mistakes a lesson moves to its easy setting. It asks at most two blanks and shows the other lines filled in. 25 of the 82 blanks are never asked there. In Phase A the server remembered which blanks it asked, not which lines it showed. So the next question could ask a line the learner had just read, and a right answer counted as their own work. This happened when we tried it on the server with `removeAtHead` and `reverseList`.
+
+**Fixed on 2026-12-26 (Phase F).** A line that was shown filled in now counts as seen. We tried the same two operations again: the right answer is recorded as seen before and gives no credit.
 
 All this also concerns the example in [section 6.2 of the plan](TA6.6.md#62-worked-example-for-the-instructor-demo), where a learner moves `head` before linking the new node:
 
 - **The mistake itself is recognised.** It is the one wrong order of `insertAtHead`, out of five, that is linked to "move before link".
 - **The lessons that follow cannot clear it.** Two operations offer this mistake, and the rule asks for a right answer in both. But the ordering question comes last in `insertAtHead`, and what the learner did before the mistake does not count. So only `insertAtPosition` is left. We tried it on the server, and the mistake stayed open (section 6 explains why).
-- **The fresh question after the correction is missing.** One task fits (the diagram task "find"), but only the teacher's demo opens it.
+- **The fresh question after the correction is missing.** One task fits (the diagram task "find"), but only the teacher's demo opens it. **Since Phase F**, a lesson can ask it too, while Mira's next steps are switched on (`TUTOR_AGENT_PATH=on`).
 - **The later check in `deleteEntireList` works for one of the line's four blanks.** It cannot clear "move before link", because only `insertAtHead` and `insertAtPosition` offer that mistake.
 
 ## 3. What each skill needs first
@@ -122,7 +149,7 @@ The plan describes twelve new questions. None exists:
 |---|---|---|---|
 | P01 | 1 `insertAtHead` | Predict which node can still be reached after moving `head` first | D4 asks for one arrow, not for what a walk can reach |
 | P02 | 1 `removeAtHead` | On a separate board, what must be saved before the first node is deleted | a blank in the code |
-| P03 | 2 `insertAtTail` | On `8 → 3 → 7`, where to stop to add a node | the diagram task "guard" asks whether a given test is true, and only the demo opens it |
+| P03 | 2 `insertAtTail` | On `8 → 3 → 7`, where to stop to add a node | the diagram task "guard" asks whether a given test is true, and only the demo opens it (since Phase F also a lesson, with `TUTOR_AGENT_PATH=on`) |
 | P04 | 2 `removeAtTail` | On another list, where to stop to remove the last node | a blank in the code |
 | P05 | 3 `deleteEntireList` | Predict what must be saved before freeing the current node | one of the line's four blanks |
 | P06 | 3 `reverseList` | Trace one step of the reversal | nothing |
@@ -139,7 +166,7 @@ P01 to P11 come from the plan's section 3. P12 comes from its section 4, the cas
 
 "Verified" is the server's own rule: a skill shown often enough, in different ways, without help, within 30 days. We asked the server about a made-up learner who gets every lesson question right at the first try.
 
-- **Skills.** Lessons have enough questions for KC03, KC06, KC07, KC08, KC09, KC11 and KC12. They have too few for KC01, KC02, KC04, KC05 and KC10. For KC05 the server believes there are enough, because it also counts tasks that only the teacher's demo opens.
+- **Skills.** Lessons have enough questions for KC03, KC06, KC07, KC08, KC09, KC11 and KC12. They have too few for KC01, KC02, KC04, KC05 and KC10. For KC05 the server believes there are enough, because it also counts tasks that only the teacher's demo opens. With `TUTOR_AGENT_PATH=on` lessons can ask those tasks as well, so the count is right there.
 - **A learner who is always right gets less.** They never see the easy setting, and the find-the-bug questions for KC03 are only asked there. So KC03 drops out. In a real course a learner meets only part of the bank, so it can be less again.
 - **Operations.** Only `insertAtHead` and `insertIntoEmpty`. Six others lack a question on a boundary case that the rule asks for. The last four have no rule at all.
 - **All together.** The only overall rule covers the basics, KC01 to KC10 and eight operations. Lessons cannot meet it. For the whole course there is no rule.
@@ -177,7 +204,7 @@ A right first answer also counts against every mistake linked to the choices it 
 - **112 of the 269 wrong choices a learner can meet have no link.** Mira can say what such a choice does, but not why the learner may have picked it.
 - **Ten more choices come only in a question picked for a mistake the learner showed before.** Such questions need `MISCONCEPTION_MODE` set to `on` or `ab`. It is off by default.
 
-**Clearing a mistake.** After a wrong choice that points to a mistake, the skill stays open until the learner is right, without help, at two other places where the same mistake could be made. For seven mistakes lessons do not have two such places. For two more it depends on where the mistake was shown:
+**Clearing a mistake.** After a wrong choice that points to a mistake, the skill stays open until the learner is right, without help, at two other places where the same mistake could be made. For seven mistakes lessons do not have two such places. For four more it depends on where the mistake was shown:
 
 | Mistake | The wrong idea | Skill | Shown in | Can lessons clear it? |
 |---|---|---|---|---|
@@ -190,26 +217,30 @@ A right first answer also counts against every mistake linked to the choices it 
 | `missing-base-case` | A list with one node still needs splitting | KC10 | `sortList` | never |
 | `link-one-too-far` | The new node points past the next node | KC08 | `insertAtHead`, `insertAtPosition` | not if shown on the line `newNode.next = ...` of `insertAtPosition` |
 | `stop-too-early` | To be safe, stop a node or two earlier | KC06 | `insertAtTail`, `insertAtPosition`, `removeAtPosition` | not if shown on the loop of the last two |
+| `walk-off-end` | Walk until the pointer is NULL | KC06 | `insertAtTail`, `removeAtTail` | not if shown on the loop line in the fill-in question of `removeAtTail` |
+| `no-cut` | Finding the middle is enough, the list need not be cut | KC12 | `sortList` | not if shown on the line `mid = slow.next; slow.next = NULL;` in the fill-in question |
 
-So one wrong choice can keep KC06, KC07, KC08, KC09, KC11 or KC12 from ever being verified. For seven of these nine mistakes the server does not notice. It keeps asking for an answer that no question can give.
+So one wrong choice can keep KC06, KC07, KC08, KC09, KC11 or KC12 from ever being verified. For 11 of these 11 mistakes the server now says that questions are missing. (Fixed on 2026-12-26, Phase F. Before, the list had nine mistakes. For seven of them the server did not notice, and kept asking for an answer that no question can give.)
 
-**Enough questions do not mean that a learner clears the mistake.** The table is about the whole bank. For the other 14 mistakes it has enough questions. But a right answer counts against a mistake only if all of this is true:
+**Enough questions do not mean that a learner clears the mistake.** The table is about the whole bank. For the other 12 mistakes it has enough questions. But a right answer counts against a mistake only if all of this is true:
 
 1. **The question offered the wrong choice.** A question shows only some of its wrong choices, drawn anew each time. For example, the ordering question of `deleteEntireList` has three wrong lines and shows two of them at the middle setting. So one draw in three leaves out `curr = head.next;`, the line for `advance-after-free`.
 2. **It came after the mistake.** What the learner did before does not count.
-3. **It was asked for the first time.** A question that comes back does not count, even if it now shows the wrong choice.
+3. **It was asked for the first time.** A question that comes back does not count, even if it now shows the wrong choice. Since Phase F a line that was shown filled in does not count either.
 
-We did not change these rules. The first one has a clear reason: nobody can avoid a choice that was not there. Whether the rule as a whole is right is decision 11. To see what one learner gets, we used 36 made-up learners. Each is asked one question of each kind for every operation. Whenever one of the 14 mistakes was offered, we tried it out: if it is made here, and everything after it is right, is it cleared in the end?
+We did not change these rules in Phase A. The first one has a clear reason: nobody can avoid a choice that was not there. Whether the rule as a whole is right is decision 11. To see what one learner gets, we used 36 made-up learners. Each is asked one question of each kind for every operation. Whenever one of the 12 mistakes was offered, we tried it out: if it is made here, and everything after it is right, is it cleared in the end?
 
 | Setting | Made the first time it was offered | Made later |
 |---|---|---|
-| easy | cleared in 135 of 429 cases | cleared in 188 of 787 |
-| middle | cleared in 338 of 490 cases | cleared in 643 of 1,827 |
-| hard | cleared in 423 of 504 cases | cleared in 774 of 2,063 |
+| easy | cleared in 133 of 383 cases | cleared in 188 of 777 |
+| middle | cleared in 300 of 418 cases | cleared in 637 of 1,647 |
+| hard | cleared in 351 of 432 cases | cleared in 747 of 1,856 |
 
-So even a learner who gets everything right afterwards often keeps the mistake open, and the skill with it. One of the 14, `double-step`, was never cleared at any setting. The tab "Mistakes" has the numbers for each one. This is a computer's try-out. It says what the questions allow, not how often real learners make a mistake.
+So even a learner who gets everything right afterwards often keeps the mistake open, and the skill with it. One of the 12, `double-step`, was never cleared at any setting. The tab "Mistakes" has the numbers for each one. This is a computer's try-out. It says what the questions allow, not how often real learners make a mistake.
 
-Here too the server does not notice when a learner has no new question left. It goes on asking for one more right answer. We saw this on the server with `advance-after-free`, after every question that offers it had been asked.
+Here too the server did not notice when a learner had no new question left. It went on asking for one more right answer. We saw this on the server with `advance-after-free`, after every question that offers it had been asked.
+
+**Fixed on 2026-12-26 (Phase F).** In the same case the server now says that questions are missing. We found one case where it can still ask for an answer that no lesson question gives: `move-pointer-not-link`, once the learner has seen every other question. The server also counts two tasks that only the teacher's demo opens when `TUTOR_AGENT_PATH` is off. With it on, a lesson can ask both.
 
 For Phase F it means: after a mistake, pick a question that offers the same wrong choice again and that the learner has not seen yet.
 

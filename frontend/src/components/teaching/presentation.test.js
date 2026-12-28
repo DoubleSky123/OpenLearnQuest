@@ -4,7 +4,7 @@ import {
   recapKind, recordedOnly, shownId, sourceName,
   teacherTurn, teacherUI, videoLink,
 } from './presentation';
-import { actionBody, askBody, challengeBody, progressPath } from '../../services/teachingApi';
+import { QUESTION_CHARS, actionBody, askBody, challengeBody, progressPath } from '../../services/teachingApi';
 import { newerView } from './useTeachingRun';
 
 const task = { instance_id: 'ti_x', kind: 'lab', pick: 'option', purpose: 'practice', item_key: 'lab:tail' };
@@ -205,7 +205,7 @@ describe('requests', () => {
   it('asks with the page’s revision and item, trimmed and capped', () => {
     const body = askBody(view, '  why this one?  ');
     expect(body).toEqual({ request_id: expect.any(String), revision: 3, text: 'why this one?', instance_id: 'ti_x' });
-    expect(askBody({ revision: 1 }, 'x'.repeat(400)).text).toHaveLength(300);
+    expect(askBody({ revision: 1 }, 'x'.repeat(600)).text).toHaveLength(QUESTION_CHARS);
     expect(askBody({ revision: 1 }, 'hi')).not.toHaveProperty('instance_id');
   });
 

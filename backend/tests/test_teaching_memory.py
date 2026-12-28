@@ -38,7 +38,7 @@ import clear_user_data                                           # noqa: E402
 from app.config import settings                                  # noqa: E402
 from app.models.teaching import (LearnerProfile, LearningEpisode, LearningEvidence, TeachingEvent,  # noqa: E402
                                  TeachingRequest, TeachingRun)
-from app.services.teaching import memory                         # noqa: E402
+from app.services.teaching import follow_ups, memory             # noqa: E402
 from app.services.teaching import projection as proj             # noqa: E402
 from teaching_streams import Stream                              # noqa: E402
 
@@ -226,6 +226,35 @@ def test_a_transfer_on_another_operation_answers_the_open_question():
     assert memory._open_question(ep) is None
 
 
+def test_an_episode_is_settled_when_later_answers_closed_its_skill_and_stays_first_until_then():
+    """What the planner remembers and what Mira's next steps call open are one thing. A question that was
+    never solved is settled by later answers of their own; one that ended well is not settled by itself."""
+    s = Stream()
+    i = s.issue(TAIL, ["pick"])
+    s.answer(i, TAIL, "pick", "wrong")
+    s.close(i, how="missed")                                      # not solved: KC03
+
+    def said():
+        out = memory.assemble(s.events, as_of_seq=s.events[-1]["seq"], goal="KC03")["context"]["episodes"][0]
+        return out["why"], out["unresolved"]
+    assert said() == ("unresolved_or_recurred", "the item was not solved")
+    s.wait(25)
+    s.item(UNLINK, "pick")                                        # one of their own, in another operation
+    assert said() == ("unresolved_or_recurred", "the item was not solved")
+    s.wait(25)
+    s.item(FILL_RTAIL, "line3", step=3)                           # and a second one
+    assert follow_ups.read("KC03", proj.fold(s.events)[0]["whole"]["skills"]["KC03"]["open"]) is None
+    assert said() == ("settled_since", None)
+    s.wait(25)
+    j = s.issue(FILL_TAIL, ["line3"])
+    s.answer(j, FILL_TAIL, "line3", "wrong", step=3)
+    s.answer(j, FILL_TAIL, "line3", "correct", attempt=2, step=3)
+    s.close(j, how="corrected")                                   # open again, and that one comes first
+    eps = memory.assemble(s.events, as_of_seq=s.events[-1]["seq"], goal="KC03")["context"]["episodes"]
+    assert eps[0]["task"] != "tail" or eps[0]["why"] == "unresolved_or_recurred", eps
+    assert eps[0]["unresolved"]
+
+
 def test_a_misconception_picked_again_on_another_family_is_a_recurrence():
     s = Stream()
     i = s.issue(TAIL, ["pick"])
@@ -239,7 +268,15 @@ def test_a_misconception_picked_again_on_another_family_is_a_recurrence():
     assert [(f["kind"], f["misconceptions"]) for f in ep["followups"]] == [("recurrence", [MOVE])] and ep["recurred"]
 
 
-def test_followups_stop_after_three_answers_or_two_weeks():
+def _missed_at_the_tail(s, op_item=TAIL):
+    """An episode on the tail that ended without the learner's own answer."""
+    i = s.issue(op_item, ["pick"])
+    s.answer(i, op_item, "pick", "wrong")
+    s.close(i, how="missed", reason="answered")
+    return i
+
+
+def test_followups_stop_after_three_answers_that_tell_something_or_two_weeks():
     s = Stream()
     i = s.issue(TAIL, ["pick"])
     s.answer(i, TAIL, "pick", "wrong")
@@ -249,13 +286,52 @@ def test_followups_stop_after_three_answers_or_two_weeks():
         s.wait(25)
         s.item(UNLINK, "pick")
     assert len(_fold(s)["ep_u1_1"]["followups"]) == memory.FOLLOWUP_MAX == 3
+
+    # two weeks end it once a later episode of the skill waits in its place
     late = Stream()
-    i = late.issue(TAIL, ["pick"])
-    late.answer(i, TAIL, "pick", "wrong")
-    late.close(i, how="missed", reason="answered")
+    _missed_at_the_tail(late)
+    late.wait(24)
+    _missed_at_the_tail(late)
     late.wait(24 * (memory.FOLLOWUP_DAYS + 1))
     late.item(UNLINK, "pick")
-    assert _fold(late)["ep_u1_1"]["followups"] == []
+    eps = _fold(late)
+    assert [f["kind"] for f in eps["ep_u1_1"]["followups"]] == ["retest"]
+    assert [f["kind"] for f in eps["ep_u1_2"]["followups"]] == ["transfer"]
+
+
+@pytest.mark.parametrize("repeats", [2, 3, 4, 39, 40, 41, 100, 250])
+def test_repeats_do_not_use_up_the_places_of_an_answer_that_would_count(repeats):
+    """However often the same thing is done again, the first answer of the learner's own in another
+    operation is still tied to the difficulty it answers."""
+    s = Stream()
+    _missed_at_the_tail(s)
+    for n in range(repeats):
+        s.wait(1)
+        s.item(FILL_TAIL, "line3", step=3, prior=n + 1)                          # seen before: no fresh evidence
+    ep = _fold(s)["ep_u1_1"]
+    assert not any(f["class"] == "independent_correct" for f in ep["followups"]) and len(ep["followups"]) <= memory.FOLLOWUP_MAX
+    assert memory._open_question(ep) is not None
+    s.wait(25)
+    s.item(UNLINK, "pick")
+    ep = _fold(s)["ep_u1_1"]
+    assert [f["kind"] for f in ep["followups"] if f["class"] == "independent_correct"] == ["transfer"]
+    assert memory._open_question(ep) != "No independent test on another operation"
+
+
+def test_only_one_episode_of_a_skill_waits_beyond_the_two_weeks():
+    """What is kept with the profile is bounded by the skills there are, not by the days."""
+    s = Stream()
+    for _ in range(30):
+        _missed_at_the_tail(s)
+        s.wait(24 * 5)
+    _, rows = proj.fold(s.events)
+    st, _ = memory.fold(s.events, memory.group_rows(rows))
+    waiting = [c for c in st["closed"].values() if memory._waits(c)]
+    s.wait(24 * 60)
+    last = s.item(UNLINK, "pick")
+    eps = memory.episodes_of(s.events, proj.fold(s.events)[1])
+    linked = [k for k, ep in eps.items() if any(f["class"] == "independent_correct" for f in ep["followups"])]
+    assert last and linked == ["ep_u1_30"] and len(waiting) <= 1 + memory.FOLLOWUP_DAYS // 5
 
 
 def test_a_long_episode_is_capped_but_keeps_its_help_and_its_end():
@@ -447,7 +523,7 @@ def test_two_students_three_sessions_and_the_next_day_sees_only_what_had_happene
     assert [(f["task"], f["result"]) for f in later["context"]["facts"]][-1] == ("unlink", "independent_correct")
     assert later["context"]["episodes"][0]["followups"] == [
         {"kind": "transfer", "task": "unlink", "result": "independent_correct", "at": "2026-12-22"}]
-    assert later["context"]["episodes"][0]["unresolved"] is None
+    assert later["context"]["episodes"][0]["unresolved"] == memory.ONE_MORE   # a miss takes two of them: as for Mira's next steps
     b = ctx(bob, bob.events[-1]["seq"], "tr_bob_2")
     assert [(f["task"], f["result"]) for f in b["context"]["facts"]] == [("tail", "independent_correct"),
                                                                        ("unlink", "independent_wrong")]
@@ -509,7 +585,8 @@ def test_why_the_context_reads_differently_today():
         "KC03 s: 0 -> 1",
         "KC03 n_independent_families: 1 -> 2",
         "new fact: unlink pick independent_correct (2026-12-22)",
-        "episode on tail (2026-12-21): unresolved 'No independent test on another operation' -> None",
+        "episode on tail (2026-12-21): unresolved 'No independent test on another operation' -> "
+        "'One more answer on their own in another kind of question'",
         "episode on tail (2026-12-21): later transfer on unlink, independent_correct"]
     assert memory.changes(after, after) == []
 

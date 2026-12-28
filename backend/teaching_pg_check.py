@@ -1,10 +1,10 @@
-"""Tutor Agent TA1-TA6.6 D on real Postgres: the migration chain and the race guarantees
+"""Tutor Agent TA1-TA6.6 G on real Postgres: the migration chain and the race guarantees
 that SQLite (the pytest database) cannot show, because it has no row locks.
 
     cd backend
-    d:/openLearnquest/venv/Scripts/python.exe teaching_pg_check.py
+    d:/openLearnquest/venv/Scripts/python.exe teaching_pg_check.py [path map ...]
 
-Uses a throwaway database, openlearnquest_teachingcheck, on the server in
+With names, only those races run (after the migrations). Uses a throwaway database, openlearnquest_teachingcheck, on the server in
 DATABASE_URL (dropped and rebuilt each run; nothing else is touched). Costs no
 model call. Checks:
   migrate    every Alembic migration from an empty database up to head; down one
@@ -79,11 +79,22 @@ model call. Checks:
              the same moment: it ends once and one plan is active; and, over several
              rounds, the answer that closes a question and the yes at the same moment: the
              question counts once when the answer was first and not at all when the yes was
+  path       (TA6.6 phases E to G) what Mira suggests next: her way and the other one pressed in
+             two tabs, her suggestion on the map pressed in 6 tabs, a check answered in 5, a
+             question withdrawn at the moment the learner goes on to the check that rests on it
+             (what is on record first decides: the check, or it is dropped once and the rule
+             chooses again), the same Next sent 5 times and from 3 more tabs after a withdrawal,
+             Group B's choice landing at the moment the question behind it is withdrawn, and at
+             the moment they press Next, and a returning learner's map in 6 tabs: one question,
+             the one that was named, nothing left waiting, and the profile equals a replay after
+             every one of them
 Exit code 0 = all pass.
 """
 from __future__ import annotations
 
 import os
+import pathlib
+import random
 import subprocess
 import sys
 import threading
@@ -252,18 +263,25 @@ def main() -> int:
             t.join()
         return out
 
+    def count(db, model, **where):
+        q = select(func.count()).select_from(model)
+        for k, v in where.items():
+            q = q.where(getattr(model, k) == v)
+        return db.execute(q).scalar()
+
+    races = {"decision": decision_races, "lesson": lesson_races, "lesson_decision": lesson_decision_races,
+             "placement": placement_races, "map": map_races, "path": path_races}
+    if len(sys.argv) > 1:                             # only these races, on a fresh database
+        for name in sys.argv[1:]:
+            races[name](Session, new_user, run_threads, count)
+        return _finish(engine)
+
     def opened(uid):
         with Session() as db:
             view = orch.open_run(db, uid, CreateRun(request_id=str(uuid.uuid4())))
         with Session() as db:
             return orch.act(db, uid, view["run_id"], ActionRequest(request_id=str(uuid.uuid4()),
                                                                      revision=view["revision"], action="start"))
-
-    def count(db, model, **where):
-        q = select(func.count()).select_from(model)
-        for k, v in where.items():
-            q = q.where(getattr(model, k) == v)
-        return db.execute(q).scalar()
 
     # resend: one request, 10 threads
     uid = new_user()
@@ -433,11 +451,12 @@ def main() -> int:
           report["state_equal"] and report["records_equal"]
           and all(k == "assessment_recorded" for k in after), f"{str(report)[:200]} after the checkpoint: {after}")
 
-    decision_races(Session, new_user, run_threads, count)
-    lesson_races(Session, new_user, run_threads, count)
-    lesson_decision_races(Session, new_user, run_threads, count)
-    placement_races(Session, new_user, run_threads, count)
-    map_races(Session, new_user, run_threads, count)
+    for race in races.values():
+        race(Session, new_user, run_threads, count)
+    return _finish(engine)
+
+
+def _finish(engine) -> int:
     engine.dispose()
     failed = [r for r in RESULTS if not r[1]]
     print(f"\n{len(RESULTS) - len(failed)}/{len(RESULTS)} checks pass.")
@@ -931,6 +950,391 @@ def placement_races(Session, new_user, run_threads, count, rounds: int = 8) -> N
     settings.tutor_agent_placement = "off"
 
 
+def path_races(Session, new_user, run_threads, count, rounds: int = 8) -> None:
+    """TA6.6 phases E to G: Mira's next steps, raced: her suggestion followed, the question she
+    chose against the learner's own next move, a check answered twice, a question withdrawn."""
+    from types import SimpleNamespace
+
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "tests"))
+    from path_walk import _own
+    from test_teaching_events import answer                     # the right answer, from the server's own key
+
+    from app.models.teaching import (LearnerProfile, LearningEvidence, TeachingDecision, TeachingEvent, TeachingInstance,
+                                     TeachingRun)
+    from app.services.teaching import assessment, decisions, next_step, pathway, planner, projection, sandbox, teacher_path
+    from app.services.teaching import orchestrator as orch
+    from app.services.teaching.contracts import ActionRequest, CreateRun, PathAsk
+
+    settings.tutor_agent_placement, settings.tutor_agent_map, settings.tutor_agent_path = "first", "open", "on"
+    settings.tutor_agent_policy, settings.tutor_agent_model = "rule", "on"
+    decisions.open_session = Session
+
+    def rid():
+        return str(uuid.uuid4())
+
+    def go(uid, v, action, **more):
+        with Session() as db:
+            return orch.act(db, uid, v["run_id"], ActionRequest(request_id=rid(), revision=v["revision"], action=action, **more))
+
+    def pick(v, right=True):
+        with Session() as db:
+            s = SimpleNamespace(db=db, view=v)
+            if db.get(TeachingInstance, v["task"]["instance_id"]).private_grading["source"] in ("ub", "pb"):
+                return _own(s, right)
+            return answer(s, right)
+
+    def submit(uid, v, right=True):
+        return go(uid, v, "submit", instance_id=v["task"]["instance_id"], answer=pick(v, right))
+
+    def to_result(uid, v):
+        while v["screen"] in ("task", "help"):
+            v = submit(uid, v) if v["screen"] == "task" else go(uid, v, "continue")
+        return v
+
+    def lesson(uid, operation="insertAtHead"):
+        with Session() as db:
+            v = orch.open_run(db, uid, CreateRun(request_id=rid(), intent="lesson", focus={"operation": operation}))
+        return go(uid, v, "start")
+
+    def placed(uid):
+        """A starting point found, one question about where to stop missed: she suggests an exercise."""
+        with Session() as db:
+            v = orch.open_run(db, uid, CreateRun(request_id=rid(), intent="placement"))
+        v, n = go(uid, v, "start"), 0
+        while v["screen"] == "task":
+            n += 1
+            v = submit(uid, v, right=n != 4)
+        return v
+
+    def after_a_miss(uid):
+        """The first question missed once and put right: a check on the same skill comes next."""
+        v = submit(uid, lesson(uid, "insertAtTail"), right=False)      # in Unit 1 the first line has no question that could check it
+        return to_result(uid, v)
+
+    def shown(db, uid):
+        return db.execute(select(TeachingInstance).where(TeachingInstance.user_id == uid, TeachingInstance.issued_at.is_not(None))
+                          .order_by(TeachingInstance.issued_at)).scalars().all()
+
+    def whole(uid):
+        """What must hold after any race: the facts are numbered without a gap, the profile and its
+        evidence equal a replay, no question but the one on screen is open, nothing is waiting."""
+        with Session() as db:
+            seqs = db.execute(select(TeachingEvent.seq).where(TeachingEvent.user_id == uid).order_by(TeachingEvent.seq)).scalars().all()
+            r = projection.check(db, db.execute(select(LearnerProfile).where(LearnerProfile.user_id == uid)).scalar_one())
+            opened = [i.id for i in shown(db, uid) if i.status in ("issued", "shown")]
+            on = [x.state.get("instance") for x in db.execute(select(TeachingRun).where(
+                TeachingRun.user_id == uid, TeachingRun.active_slot == "1")).scalars() if x.state.get("screen") == "task"]
+            named = [x["served"]["as_named"] for x in teacher_path.read(db, uid)["steps"] if x["served"]]
+            bad = []
+            if seqs != list(range(1, len(seqs) + 1)):
+                bad.append("gap in the facts")
+            if not r["state_equal"] or r["evidence_missing"] or r["evidence_extra"]:
+                bad.append(f"replay {r}")
+            if set(opened) - set(on):
+                bad.append(f"left open {opened} on screen {on}")
+            if False in named:
+                bad.append("another question than the one named")
+            return bad
+
+    def late(fn, k):
+        return lambda db: (time.sleep(0.02 * (1 + k // 2 % 4 * 4)) if k % 2 else None, fn(db))[1]
+
+    def kinds(res):
+        return [r[0] if r[0] != "error" else r for r in res]
+
+    def at_seq(db, uid, kind, instance=None):
+        q = select(func.max(TeachingEvent.seq)).where(TeachingEvent.user_id == uid, TeachingEvent.kind == kind)
+        return db.execute(q if instance is None else q.where(TeachingEvent.instance_id == instance)).scalar() or 0
+
+    # Group A, a result with two ways on: pressed in two tabs at the same moment
+    bad, seen = [], []
+    for i in range(rounds):
+        uid = new_user()
+        v = after_a_miss(uid)
+        res = run_threads([late(lambda db, a=a: orch.act(db, uid, v["run_id"], ActionRequest(
+            request_id=rid(), revision=v["revision"], action=a)), i + n) for n, a in enumerate(("next", "instead"))])
+        with Session() as db:
+            q = shown(db, uid)
+            what = (q[-1].private_grading.get("path") or {}).get("for")
+        seen.append(what)
+        if sorted(kinds(res)) != ["conflict", "ok"] or len(q) != 2 or whole(uid):
+            bad.append((kinds(res), len(q), whole(uid)))
+    check("path: her suggestion and the other way pressed at the same moment = one of the two, one question "
+          "(both seen)", not bad and {"check", "continue"} <= set(seen), f"{ {k: seen.count(k) for k in set(seen)} } bad={bad[:2]}")
+
+    # the suggestion on the map from 6 tabs, 3 of them one request; on a busy machine some read the map
+    # only after another one has opened the lesson
+    bad, real_map = [], pathway.for_map
+
+    def held_up(*a, **k):
+        time.sleep(random.choice([0, 0, .03, .08]))
+        out = real_map(*a, **k)
+        time.sleep(random.choice([0, 0, .03]))
+        return out
+    for _ in range(rounds):
+        uid = new_user()
+        placed(uid)
+        with Session() as db:
+            page, before = orch.path(db, uid), len(shown(db, uid))
+        step, same = page["mira"]["moves"][0], rid()
+
+        def press(db, request_id=None):
+            return orch.open_run(db, uid, CreateRun(request_id=request_id or rid(), intent="lesson", focus={"operation": step["operation"]},
+                                                    receipt=page["receipt"], choice=step.get("choice"), card=step.get("card")))
+        pathway.for_map = held_up
+        try:
+            res = run_threads([lambda db: press(db, same)] * 3 + [lambda db: press(db)] * 3)
+        finally:
+            pathway.for_map = real_map
+        with Session() as db:
+            q = shown(db, uid)
+            runs = {r[1]["run_id"] for r in res if r[0] == "ok"}
+            card = next_step.handle((q[-1].private_grading.get("path") or {}).get("id"))       # as a page names it
+        if not all(r[0] == "ok" for r in res) or len(runs) != 1 or len(q) != before + 1 or card != step["card"] or whole(uid):
+            bad.append(f"kinds={kinds(res)} questions={len(q) - before} card={card} named={step.get('card')} {whole(uid)}")
+    check("path: her suggestion on the map pressed from 6 tabs, some of them held up = one lesson, one question, the one she named",
+          not bad, f"{rounds} rounds bad={bad[:2]}")
+
+    # a check answered wrong in five tabs: one answer, and no second try in any of them
+    uid = new_user()
+    v = go(uid, after_a_miss(uid), "next")                                        # the check she suggested
+    iid = v["task"]["instance_id"]
+    wrong = pick(v, right=False)
+    res = run_threads([lambda db: orch.act(db, uid, v["run_id"], ActionRequest(
+        request_id=rid(), revision=v["revision"], action="submit", instance_id=iid, answer=wrong))] * 5)
+    with Session() as db:
+        n = count(db, LearningEvidence, instance_id=iid, is_primary=True)
+        closed = count(db, TeachingEvent, instance_id=iid, kind="item_closed")
+    check("path: a check answered from 5 tabs = one answer, closed once", kinds(res).count("ok") == 1 and closed == 1 and n >= 1
+          and not whole(uid), f"kinds={kinds(res)} evidence={n} closed={closed} {whole(uid)}")
+
+    # the question behind a check is found faulty while the learner presses Next to that check
+    bad, seen = [], []
+    for i in range(rounds):
+        uid = new_user()
+        v = after_a_miss(uid)
+        with Session() as db:
+            first = shown(db, uid)[0].id
+
+        def faulty(db):
+            assessment.invalidate(db, [first], reason="the board was wrong", by="teacher")
+            db.commit()
+        res = run_threads([late(faulty, i), late(lambda db: orch.act(db, uid, v["run_id"], ActionRequest(
+            request_id=rid(), revision=v["revision"], action="next")), i + 1)])
+        with Session() as db:
+            q = shown(db, uid)
+            open_ = [x["id"] for x in teacher_path.read(db, uid)["skills"] if x["open"]]
+            what = (q[-1].private_grading.get("path") or {}).get("for")
+            corrected_first = at_seq(db, uid, "evidence_invalidated") < at_seq(db, uid, "item_issued", q[-1].id)
+            fell = count(db, TeachingEvent, user_id=uid, kind="suggestion_dropped")
+        seen.append(corrected_first)
+        if kinds(res) != ["ok", "ok"] or len(q) != 2 or open_ or whole(uid) or (what == "check") == corrected_first or fell != corrected_first:
+            bad.append((kinds(res), len(q), what, corrected_first, fell, open_, whole(uid)))
+    check("path: a withdrawn question and the Next that rests on it at the same moment = both land; withdrawn first, the check is "
+          "dropped once and another question comes; else the check was on screen already (both orders seen)",
+          not bad and len(set(seen)) == 2, f"withdrawn first: {seen.count(True)} of {len(seen)} bad={bad[:2]}")
+
+    # the same Next sent five times, and three more tabs on that page, after the question behind the check was withdrawn
+    uid = new_user()
+    v = after_a_miss(uid)
+    with Session() as db:
+        assessment.invalidate(db, [shown(db, uid)[0].id], reason="the board was wrong", by="teacher")
+    same = rid()
+    res = run_threads([lambda db: orch.act(db, uid, v["run_id"], ActionRequest(request_id=same, revision=v["revision"], action="next"))] * 5)
+    tabs = run_threads([lambda db: orch.act(db, uid, v["run_id"], ActionRequest(request_id=rid(), revision=v["revision"], action="next"))] * 3)
+    with Session() as db:
+        q, fell = shown(db, uid), count(db, TeachingEvent, user_id=uid, kind="suggestion_dropped")
+        what = (q[-1].private_grading.get("path") or {}).get("for")
+    got = [r[1]["task"]["instance_id"] for r in res if r[0] == "ok" and r[1].get("task")]
+    check("path: one Next sent 5 times and from 3 more tabs after a withdrawal = dropped once, one question, the same in every answer",
+          kinds(res) == ["ok"] * 5 and kinds(tabs) == ["conflict"] * 3 and len(q) == 2 and fell == 1 and what != "check" and set(got) == {q[-1].id} and not whole(uid),
+          f"kinds={kinds(res)} {kinds(tabs)} questions={len(q)} dropped={fell} for={what} {whole(uid)}")
+
+    # the question that was prepared is itself found faulty while the learner presses Next to it
+    bad, seen = [], []
+    for i in range(rounds):
+        uid = new_user()
+        v = after_a_miss(uid)
+        with Session() as db:
+            ready = db.get(TeachingRun, v["run_id"]).state["prepared"]["instance"]
+        res = run_threads([late(lambda db: assessment.invalidate(db, [ready], reason="two right answers", by="teacher"), i),
+                           late(lambda db: orch.act(db, uid, v["run_id"], ActionRequest(request_id=rid(), revision=v["revision"], action="next")), i + 1)])
+        with Session() as db:
+            q, fell = shown(db, uid), count(db, TeachingEvent, user_id=uid, kind="suggestion_dropped")
+            corrected_first = at_seq(db, uid, "evidence_invalidated") < at_seq(db, uid, "item_issued", q[-1].id)
+        seen.append(corrected_first)
+        if kinds(res) != ["ok", "ok"] or len(q) != 2 or (q[-1].id == ready) == corrected_first or fell != corrected_first or whole(uid):
+            bad.append((kinds(res), len(q), q[-1].id == ready, corrected_first, fell, whole(uid)))
+    check("path: the prepared question itself withdrawn and the Next to it at the same moment = never given after the withdrawal, "
+          "another one comes (both orders seen)", not bad and len(set(seen)) == 2, f"withdrawn first: {seen.count(True)} of {len(seen)} bad={bad[:2]}")
+
+    # Group B: what her planner chose lands while a question is found faulty: the one it rests on, then another one
+    settings.tutor_agent_policy = "agent_memory"
+
+    def she_was_asked(uid, *, other: bool):
+        """Right after a hint, and her planner has the question what comes next: (the page, the question the hint was
+        in or, with `other`, one of the starting point's, how many questions there were before, the decision, her
+        answer: the check that rests on the hint). A text instead: it did not get that far."""
+        if other:
+            placed(uid)
+        v = lesson(uid, "insertAtTail")
+        with Session() as db:
+            first = shown(db, uid)[0 if other else -1].id
+            asked_before = len(shown(db, uid)) - 1
+        v = go(uid, v, "help", instance_id=v["task"]["instance_id"])
+        with Session() as db:                                                     # her line about it: the rule's, she is not asked here
+            for row in db.execute(select(TeachingDecision).where(TeachingDecision.run_id == v["run_id"],
+                                                                 TeachingDecision.status == "requested")).scalars().all():
+                decisions._claim(db, row.id)
+                decisions.finish(db, row.id, planner.Result(error="timeout", called=True))
+        with Session() as db:
+            v = orch.view(db, orch.owned_run(db, uid, v["run_id"]))
+        v = to_result(uid, v)
+        if "stay" in v["actions"]:
+            v = go(uid, v, "stay")
+        with Session() as db:
+            did = db.execute(select(TeachingDecision.id).where(TeachingDecision.run_id == v["run_id"], TeachingDecision.kind == "between",
+                                                               TeachingDecision.status == "requested")).scalars().first()
+            if did is None:
+                return f"nobody was asked: {v['screen']}"
+            decisions._claim(db, did)
+            sent = decisions.full_input(db.get(TeachingDecision, did))
+        want = next((c for c in sent["candidates"] if c["for"] == "check" and "after_help" in c["reasons"]), None)
+        if want is None:
+            return f"no check to choose: {[(c['for'], c['reasons']) for c in sent['candidates']]}"
+        said = dict(sandbox.next_choice(sent), decision="check", candidate_id=want["id"], target_kc=want.get("skill"),
+                    reason_code="after_help", evidence_ids=[], expected_observation=want["expect"])
+        return v, first, asked_before, did, said
+
+    def found_faulty(iid):
+        return lambda db: assessment.invalidate(db, [iid], reason="the board was wrong", by="teacher")
+
+    bad, seen, bad_other, seen_other = [], [], [], []
+    for i in range(2 * rounds):
+        other = i >= rounds
+        uid = new_user()
+        got = she_was_asked(uid, other=other)
+        if isinstance(got, str):
+            (bad_other if other else bad).append(got)
+            continue
+        v, first, asked_before, did, said = got
+        res = run_threads([late(lambda db: decisions.finish(db, did, planner.Result(output=said, called=True)), i), late(found_faulty(first), i + 1)])
+        with Session() as db:
+            row = db.get(TeachingDecision, did)
+            status, kept, asked = row.status, bool(row.proposal), db.get(TeachingRun, v["run_id"]).revision
+        (seen_other if other else seen).append(status)
+        after, press = [None, None], rid()
+        for n in range(2):                                                        # Next, and the same Next again
+            with Session() as db:
+                body = ActionRequest(request_id=press, revision=asked, action="next")
+                after[n] = orch.act(db, uid, v["run_id"], body)["task"]["instance_id"]
+        with Session() as db:
+            q, fell = shown(db, uid), count(db, TeachingEvent, user_id=uid, kind="suggestion_dropped")
+            on = q[-1].private_grading.get("path") or {}
+            left = count(db, TeachingDecision, user_id=uid, status="requested") + count(db, TeachingDecision, user_id=uid, status="calling")
+        if other:                                                                 # nothing it rests on changed: it is used, whichever landed first
+            if (res[0][0], res[1][0]) != ("ok", "ok") or status != "executed" or fell or len(q) != asked_before + 2 \
+                    or on.get("reasons", [None])[0] != "after_help" or after[0] != after[1] or left or whole(uid):
+                bad_other.append((status, kinds(res), fell, len(q), on.get("reasons"), left, whole(uid)))
+            continue
+        if (res[0][0], res[1][0]) != ("ok", "ok") or status not in ("executed", "stale") or not kept or fell != 1 or len(q) != 2 \
+                or "after_help" in on.get("reasons", []) or after[0] != after[1] or left or whole(uid):
+            bad.append((status, kinds(res), kept, fell, len(q), on.get("reasons"), left, whole(uid)))
+    check("path: Group B's choice and the withdrawal of what it rests on at the same moment = her answer is kept, the check never comes, "
+          "dropped once (both orders seen)", not bad and set(seen) == {"executed", "stale"},
+          f"{ {k: seen.count(k) for k in set(seen)} } bad={bad[:2]}")
+    check("path: Group B's choice and the withdrawal of a question it does not rest on at the same moment = her choice is used",
+          not bad_other and len(seen_other) == rounds, f"{len(seen_other)} rounds bad={bad_other[:2]}")
+
+    # Group B: all three at once: her planner's answer, the withdrawal of what it rests on, and the learner's Next
+    bad, seen = [], []
+    for i in range(2 * rounds):
+        uid = new_user()
+        got = she_was_asked(uid, other=False)
+        if isinstance(got, str):
+            bad.append(got)
+            continue
+        v, first, _n, did, said = got
+        with Session() as db:
+            rev = db.get(TeachingRun, v["run_id"]).revision
+        three = [lambda db: decisions.finish(db, did, planner.Result(output=said, called=True)), found_faulty(first),
+                 lambda db: orch.act(db, uid, v["run_id"], ActionRequest(request_id=rid(), revision=rev, action="next"))]
+        hold = random.Random(i).sample([0.0, 0.012, 0.024], 3)                    # another one is first each time
+        res = run_threads([(lambda db, f=f, s=s: (time.sleep(s), f(db))[1]) for f, s in zip(three, hold)])
+        with Session() as db:
+            row, q = db.get(TeachingDecision, did), shown(db, uid)
+            fell = count(db, TeachingEvent, user_id=uid, kind="suggestion_dropped")
+            left = count(db, TeachingDecision, user_id=uid, status="requested") + count(db, TeachingDecision, user_id=uid, status="calling")
+            at = {k: db.execute(select(func.max(TeachingEvent.seq)).where(TeachingEvent.user_id == uid, TeachingEvent.kind == k)).scalar()
+                  for k in ("item_issued", "evidence_invalidated")}
+            on = q[-1].private_grading.get("path") or {}
+        rests = "after_help" in on.get("reasons", [])
+        seen.append((row.status, "Next first" if at["item_issued"] < at["evidence_invalidated"] else "withdrawal first"))
+        if [r[0] for r in res] != ["ok"] * 3 or len(q) != 2 or left or fell > 1 or not row.proposal or whole(uid) \
+                or row.status not in ("executed", "stale", "superseded") or (rests and at["item_issued"] > at["evidence_invalidated"]):
+            bad.append((row.status, kinds(res), len(q), left, fell, on.get("reasons"), at, whole(uid)))
+    check("path: Group B's choice, the withdrawal of what it rests on and the learner's Next at the same moment = one question, nothing "
+          "from the withdrawn one after the withdrawal, no decision left waiting (both orders seen)",
+          not bad and len({x[1] for x in seen}) == 2, f"{ {k: seen.count(k) for k in sorted(set(seen))} } bad={bad[:2]}")
+
+    # Group B: what her planner chose lands while the learner presses Next
+    bad, seen = [], []
+    for i in range(rounds):
+        uid = new_user()
+        v = lesson(uid)
+        while v["screen"] == "task":                                              # right to the end: no line of hers to wait for
+            v = submit(uid, v)
+        if "stay" in v["actions"]:
+            v = go(uid, v, "stay")
+        with Session() as db:
+            row = db.execute(select(TeachingDecision).where(TeachingDecision.run_id == v["run_id"], TeachingDecision.kind == "between",
+                                                            TeachingDecision.status == "requested")).scalars().first()
+            did = row.id if row is not None else None
+            if did is None:
+                bad.append(("nobody was asked", v["screen"]))
+                continue
+            decisions._claim(db, did)
+            sent = decisions.full_input(db.get(TeachingDecision, did))
+        cards = [c for c in sent["candidates"] if c["for"] in ("check", "practice", "continue")]
+        want = cards[-1]
+        said = dict(sandbox.next_choice(sent), decision=want["for"], candidate_id=want["id"], target_kc=want.get("skill"),
+                    reason_code=want["reasons"][0], evidence_ids=[], expected_observation=want["expect"])
+        with Session() as db:
+            rev = db.get(TeachingRun, v["run_id"]).revision
+        res = run_threads([late(lambda db: decisions.finish(db, did, planner.Result(output=said, called=True)), i),
+                           late(lambda db: orch.act(db, uid, v["run_id"], ActionRequest(request_id=rid(), revision=rev, action="next")), i + 1)])
+        with Session() as db:
+            row, q = db.get(TeachingDecision, did), shown(db, uid)
+            left = count(db, TeachingDecision, user_id=uid, status="requested")
+            on = q[-1].private_grading.get("path") or {}
+        seen.append(row.status)
+        ok = res[0][0] == "ok" and res[1][0] != "error" and left <= 1 and not whole(uid)
+        if row.status == "executed":                                              # hers first: it is ready, or already on screen
+            ok = ok and (len(q) == 1 or on.get("id") == want["id"] or on.get("item") == want.get("item"))
+        else:                                                                     # Next first: the rule's own, hers is not used
+            ok = ok and row.status in ("superseded", "stale") and res[1][0] == "ok" and len(q) == 2
+        if not ok:
+            bad.append((row.status, kinds(res), len(q), left, whole(uid)))
+    check("path: Group B's choice and the learner's Next at the same moment = one question, hers or the rule's, never both "
+          "(both orders seen)", not bad and len(seen) == rounds and {"executed"} < set(seen), f"{ {k: seen.count(k) for k in set(seen)} } bad={bad[:2]}")
+
+    # Group B: a learner from before the switch opens the map in 6 tabs: the planner is asked once
+    settings.tutor_agent_path = "off"
+    uid = new_user()
+    placed(uid)
+    settings.tutor_agent_path = "on"
+    same = rid()
+    with Session() as db:
+        before = orch.path(db, uid)
+    res = run_threads([lambda db: orch.ask_path(db, uid, PathAsk(request_id=same))] * 3
+                      + [lambda db: orch.ask_path(db, uid, PathAsk(request_id=rid()))] * 3 + [lambda db: orch.path(db, uid)] * 3)
+    with Session() as db:
+        n = count(db, TeachingDecision, user_id=uid, kind="path")
+    check("path: a returning learner's map in 6 tabs = the planner is asked once", (before.get("next") or {}).get("ask") is True
+          and all(r[0] == "ok" for r in res) and n == 1, f"ask={(before.get('next') or {}).get('ask')} kinds={kinds(res)} asked={n}")
+    settings.tutor_agent_policy, settings.tutor_agent_path = "rule", "off"
+
+
 def map_races(Session, new_user, run_threads, count, rounds: int = 8) -> None:
     """TA6.6 phases C and D: units opened on the open map, work left for another unit, and the
     learning profile on screen beside them, raced."""
@@ -1161,6 +1565,9 @@ def map_races(Session, new_user, run_threads, count, rounds: int = 8) -> None:
     with Session() as db:                               # the page on record was read an hour before the next one
         e = db.execute(select(TeachingEvent).where(TeachingEvent.user_id == uid, TeachingEvent.kind == "profile_shown")).scalar_one()
         e.payload = {**e.payload, "issued_at": (datetime.fromisoformat(e.payload["issued_at"]) - timedelta(minutes=61)).isoformat()}
+        db.flush()                                      # the profile remembers when the page was read: made again from the changed fact
+        prof = db.execute(select(LearnerProfile).where(LearnerProfile.user_id == uid)).scalar_one()
+        projection._save(prof, projection.rebuild(db, prof)[0])
         db.commit()
     res += run_threads([on_screen(uid, later)] * 6)     # one page, confirmed six times at once
     later = [r[1] for r in res[6:]].count(True) == 1

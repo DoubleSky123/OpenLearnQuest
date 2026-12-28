@@ -707,7 +707,7 @@ export default function AgenticSession({ moduleId, xp: initialXp, mode, operatio
                 {/* why this op now (backend game_master.plan_next) */}
                 {q.purpose === 'review' && (
                   <p className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1 mb-2 inline-block">
-                    🔁 Quick review — something you mastered earlier. It doesn't affect your progress.
+                    🔁 Quick review — something you finished earlier. It doesn't affect your progress.
                   </p>
                 )}
                 {q.purpose === 'detour' && (

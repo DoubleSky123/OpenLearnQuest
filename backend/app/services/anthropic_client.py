@@ -31,7 +31,7 @@ PROFILES: dict[str, tuple[float, int]] = {
     "generation":  (30.0, 2),
     "background":  (60.0, 2),
     "planner":     (4.0, 0),
-    "lesson":      (8.0, 0),
+    "lesson":      (12.0, 0),
 }
 
 

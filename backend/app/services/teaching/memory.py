@@ -22,8 +22,13 @@ TUTOR_AGENT_MEMORY_SUMMARY=model (then a checked retelling, beside the record).
                    of a hypothesised misconception. `recurred` = the mistake came back
                    after the episode was resolved. The record above is not changed.
      summary       a fixed template over the record (no model)
-   A closed episode takes followups for FOLLOWUP_DAYS or FOLLOWUP_MAX answers; then it
-   is final. The profile keeps open episodes whole and closed ones short
+   A closed episode takes followups until FOLLOWUP_MAX of them tell something: an answer
+   on their own on a new question, or the mistake again. A question seen before, one with
+   help and one just after an example are listed (the last FOLLOWUP_MAX), and use none of
+   those places up. FOLLOWUP_DAYS after it closed, or once it has FOLLOWUP_MAX of any
+   kind, it is final, but for the last one of each skill that nothing has shown elsewhere
+   since (`_waits`): however long somebody repeats what they know, the first answer that
+   says more is still linked to it. The profile keeps open episodes whole and closed ones short
    (`memory_state`); learning_episodes holds them all, updated in the request.
 
 2. assemble / build_context: what a planner (TA5) may read about one student as of
@@ -61,12 +66,13 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ...models.teaching import LearnerProfile, LearningEpisode, LearningEvidence, TeachingEvent, TeachingRun
-from . import catalog, placement_first, projection
+from . import catalog, check_bank, placement_first, projection
 from .contracts import DEFAULT_SCOPE, INTERRUPTING
 
 log = logging.getLogger(__name__)
 
-VERSION = "mem3"             # mem3 (TA6): a correction folds the episodes again; a withdrawn item suggests no guess
+VERSION = "mem5"             # mem5: what an episode leaves open is what the skill's answers leave open (`_open_question`).
+                             # mem4 (TA6.6 F): repeats use up no followup (`_waits`). mem3 (TA6): a correction folds the episodes again; a withdrawn item suggests no guess
 CONTEXT_VERSION = "ctx1"
 CONTEXT_PLACED = "ctx2"      # ctx1 and the groups of a placement-first attempt (TA6.6 B)
 SUMMARY_VERSION = "sum1"
@@ -112,7 +118,7 @@ def _days(a: str | None, b: str | None) -> float:
 
 
 def task_name(item_key: str | None) -> str | None:
-    """lab:tail -> tail; op:insertAtTail:fill_blank -> insertAtTail fill_blank."""
+    """lab:tail -> tail; op:insertAtTail:fill_blank -> insertAtTail fill_blank; ck:R1 -> removeAtHead check."""
     if not item_key:
         return None
     parts = item_key.split(":")
@@ -120,6 +126,8 @@ def task_name(item_key: str | None) -> str | None:
         return parts[1]
     if parts[0] == "op" and len(parts) == 3:
         return f"{parts[1]} {parts[2]}"
+    if check_bank.known(item_key):
+        return f"{check_bank.items()[item_key]['operation']} check"
     return item_key
 
 
@@ -289,10 +297,41 @@ def _later(followups: list[dict], recurred: bool) -> str:
 def _short(ep: dict) -> dict:
     """A closed episode in the profile: what later answers need to refer back to it."""
     return {"id": ep["id"], "instance_id": ep["instance_id"], "family": ep["family"], "kc": ep["kc"],
-            "operation": ep["operation"], "status": ep["status"], "closed_at": ep["closed_at"],
+            "operation": ep["operation"], "status": ep["status"], "closed_at": ep["closed_at"], "seq": ep["closed_seq"],
             "mids": [h["id"] for h in ep["hypotheses"] if h["kind"] == "misconception"],
             "helps": [o["help_id"] for o in ep["observations"] if o["kind"] == "help"],
             "followups": ep["followups"], "recurred": ep["recurred"], "base": _base(ep)}
+
+
+def _tells(f: dict) -> bool:
+    """Does a later answer say something about the episode: on their own on a new question, or the
+    mistake again?"""
+    return f["class"] in projection.INDEPENDENT or f["kind"] == "recurrence"
+
+
+def _trimmed(followups: list[dict]) -> list[dict]:
+    """Everything that tells something, and the last few of the rest."""
+    rest = [f for f in followups if not _tells(f)][-FOLLOWUP_MAX:]
+    return [f for f in followups if _tells(f) or f in rest]
+
+
+def _waits(c: dict) -> bool:
+    """Has nobody seen this skill right on their own in another operation since?"""
+    return c["kc"] is not None and not any(f["class"] == "independent_correct" and f["operation"] != c["operation"]
+                                           for f in c["followups"])
+
+
+def _final(closed: dict[str, dict], now: str | None) -> list[str]:
+    """The closed episodes that take no more followups. One more per skill stays than the numbers
+    allow, so what is kept with the profile is bounded by the skills there are."""
+    last: dict[str, tuple] = {}
+    for cid, c in closed.items():
+        if _waits(c):
+            last[c["kc"]] = max(last.get(c["kc"], (0, "")), (c["seq"], cid))
+    stay = {cid for _, cid in last.values()}
+    return [cid for cid, c in closed.items()
+            if sum(map(_tells, c["followups"])) >= FOLLOWUP_MAX
+            or cid not in stay and (len(c["followups"]) >= FOLLOWUP_MAX or _days(c["closed_at"], now) > FOLLOWUP_DAYS)]
 
 
 def _step(st: dict, e: dict, rows: list[dict]) -> list[tuple]:
@@ -340,15 +379,12 @@ def _step(st: dict, e: dict, rows: list[dict]) -> list[tuple]:
             link = {"ref": e["id"], "seq": e["seq"], "at": e.get("occurred_at"), "item_key": p.get("item_key"),
                     "operation": p.get("operation"), "target": p.get("target"), "class": prim["classification"],
                     "kind": how, "misconceptions": same_mistake}
-            c["followups"].append(link)
+            c["followups"] = _trimmed([*c["followups"], link])
             c["recurred"] = c["recurred"] or how == "recurrence"
             out.append(("later", cid, {"followups": copy.deepcopy(c["followups"]), "recurred": c["recurred"],
                                        "summary": c["base"] + _later(c["followups"], c["recurred"])}))
-    now = e.get("occurred_at")
-    for cid in sorted(st["closed"]):
-        c = st["closed"][cid]
-        if len(c["followups"]) >= FOLLOWUP_MAX or _days(c["closed_at"], now) > FOLLOWUP_DAYS:
-            del st["closed"][cid]                    # final from here on
+    for cid in _final(st["closed"], e.get("occurred_at")):
+        del st["closed"][cid]                        # final from here on
     st["last_seq"] = e["seq"]
     return out
 
@@ -400,9 +436,9 @@ def state_of(profile: LearnerProfile) -> dict:
 def _evidence_rows(db: Session, event_ids: list[str]) -> list[dict]:
     out = []
     for i in range(0, len(event_ids), 500):
-        rows = db.execute(select(LearningEvidence).where(
+        rows = projection.holding(db.execute(select(LearningEvidence).where(
             LearningEvidence.event_id.in_(event_ids[i:i + 500]),
-            LearningEvidence.source_version == projection.source_version())).scalars()
+            LearningEvidence.source_version.in_(projection.row_versions()))).scalars())
         out += [{"event_id": r.event_id, "seq": r.seq, "kc_id": r.kc_id, "target_id": r.target_id,
                  "family_id": r.family_id, "misconception_id": r.misconception_id,
                  "classification": r.classification, "is_primary": r.is_primary} for r in rows]
@@ -453,7 +489,8 @@ def apply(db: Session, profile: LearnerProfile) -> list[tuple]:
     """Fold the facts this profile's memory has not seen (after projection.apply, on
     the same locked profile, in the same transaction). Another memory or projection
     version, or a correction (`evidence_invalidated`: the answers it names now count
-    for nothing, and an episode's trigger and hypotheses were read from them), starts
+    for nothing, and an episode's trigger and hypotheses were read from them), or a
+    profile confirmed late (answers since it was read are not on their own), starts
     again from the first fact. Folding from the first fact reads the evidence as a full
     replay classes it (rows written before a correction keep their old class, see
     projection), rewrites the episodes it finds again in place (a model retelling stays
@@ -464,7 +501,7 @@ def apply(db: Session, profile: LearnerProfile) -> list[tuple]:
     events = projection.events_after(db, profile, st["last_seq"])
     if not events:
         return []
-    if events[0]["seq"] != 1 and any(e["kind"] == "evidence_invalidated" for e in events):
+    if events[0]["seq"] != 1 and any(e["kind"] in projection.REREAD for e in events):
         st, events = empty(), projection.events_after(db, profile, 0)
     if events[0]["seq"] == 1:
         rows = projection.fold(events)[1]
@@ -539,11 +576,22 @@ def _kc_view(k: str, kcs: dict) -> dict:
             "last_independent": _date(v["last_independent_at"])}
 
 
-def _open_question(ep: dict) -> str | None:
+ONE_MORE = "One more answer on their own in another kind of question"
+
+
+def _open_question(ep: dict, skill: dict | None = None) -> str | None:
     """What this episode leaves unanswered (doc 5.2's example: 'No independent test on
-    another operation'), from its status and followups."""
+    another operation'), from its status and followups. `skill`: what every answer on its skill adds
+    up to (tally.py). The planner reads the same there as in Mira's next steps: an episode is
+    settled when later answers of their own closed what was open, and not before."""
     if ep["status"] == "open":
         return "still on screen"
+    if skill is not None and skill["open"] is None and any(r["seq"] > ep["opened_seq"] for r in skill["right"]):
+        return None
+    return _own_question(ep) or (ONE_MORE if skill is not None and skill["open"] is not None else None)
+
+
+def _own_question(ep: dict) -> str | None:
     if ep["status"] == "interrupted":
         return "stopped before the item was finished"
     if ep["status"] == "unresolved":
@@ -562,7 +610,7 @@ def basis(ep: dict) -> str:
                    "hyp": [h["id"] for h in ep["hypotheses"]], "later": [f["ref"] for f in ep["followups"]]})
 
 
-def _episode_view(ep: dict, alias: str, why: str, model_summaries: dict) -> dict:
+def _episode_view(ep: dict, alias: str, why: str, model_summaries: dict, skill: dict | None = None) -> dict:
     obs = ep["observations"]
     shown = {o.get("help_id") for o in obs if o["kind"] == "help_shown"}
     helps = [o for o in obs if o["kind"] == "help"]
@@ -581,7 +629,7 @@ def _episode_view(ep: dict, alias: str, why: str, model_summaries: dict) -> dict
             "declined_help": any(o["kind"] == "declined" for o in obs),
             "followups": [{"kind": f["kind"], "task": task_name(f["item_key"]), "result": f["class"],
                            "at": _date(f["at"])} for f in ep["followups"]],
-            "unresolved": _open_question(ep),
+            "unresolved": _open_question(ep, skill),
             "summary": ms["text"] if use_model else ep["summary"], "summary_by": "model" if use_model else "template"}
 
 
@@ -591,10 +639,94 @@ def _fact_result(r: dict, e: dict) -> str:
     return r["classification"]
 
 
+# ── how an idea is explained next (TA6.6, the pilot: one idea) ─────────────────
+
+HOW_VERSION = "hw1"
+EXPLAINS = {"pointer": "KC02"}           # the idea, and the skill whose answers say how it goes on without her
+REACTIONS = ("still_confused", "reports_understanding", "unknown")
+
+
+def what_explaining_did(events: list[dict], topic: str, *, as_of_seq: int, withdrawn=()) -> dict:
+    """What this learner's record says about explaining this idea, from facts up to `as_of_seq` and without
+    questions found faulty. Three things that are never added up:
+      said     what they said of each explanation (`explanation_feedback`), the latest for each way
+      right, missed   their latest first try on a new question about the skill, without help, that was
+               right; and their latest miss without help. Neither says which explanation caused it
+      each of these with `later`: a day or more after the last explanation they spoke of"""
+    seen = [e for e in events if e["seq"] <= as_of_seq]
+    purpose = {e["instance_id"]: e["payload"].get("purpose") for e in seen if e["kind"] in ("item_issued", "candidate_prepared") and e.get("instance_id")}
+    seen = [e for e in seen if (purpose.get(e.get("instance_id")) or e["payload"].get("purpose")) not in HIDDEN_PURPOSES]
+    gone = projection.invalidated([e for e in events if e["seq"] <= as_of_seq]) | set(withdrawn)
+    each: dict[tuple, dict] = {}
+    for e in seen:
+        p = e["payload"]
+        if e["kind"] != "explanation_feedback" or p.get("topic") != topic or e.get("instance_id") in gone:
+            continue
+        key = (e.get("run_id"), e.get("instance_id"), (p.get("source") or {}).get("revision"))
+        if key in each and p["reaction"] == "unknown":       # nothing said takes nothing back
+            continue
+        each[key] = {"ref": e["id"], "seq": e["seq"], "at": e.get("occurred_at"), "instance": e.get("instance_id"),
+                     "method": p["method"], "reaction": p["reaction"], "numbers": list(p.get("numbers") or [])}
+    all_ = sorted(each.values(), key=lambda x: x["seq"])
+    seq, at = ({e["id"]: e[k] for e in seen} for k in ("seq", "occurred_at"))
+    rows = projection.fold([dict(e, seq=i + 1, episode_id=None) for i, e in enumerate(seen)],
+                           state={**projection.empty(), "invalid": sorted(gone)})[1]
+
+    def last(classes) -> dict | None:
+        r = next((r for r in reversed(rows) if r["is_primary"] and r["kc_id"] == EXPLAINS[topic] and r["classification"] in classes), None)
+        if r is None:
+            return None
+        return {"ref": r["event_id"], "seq": seq[r["event_id"]], "instance": r["instance_id"],
+                "later": bool(all_) and projection._seconds(all_[-1]["at"], at[r["event_id"]]) >= projection.RETEST_AFTER_S}
+    return {"all": all_, "said": {x["method"]: x for x in all_}, "right": last({"independent_correct"}), "missed": last(FAILED_FIRST)}
+
+
+def how_to_explain(events: list[dict], topic: str, *, as_of_seq: int, here: str, possible=(), used=(), lost: bool = False,
+                   withdrawn=()) -> dict | None:
+    """How to explain an idea to this learner now, from what explaining it did before (pure). None when no
+    earlier exercise says anything about it, or a definition has not failed: then she teaches as always.
+    `here`: the exercise on screen; `possible`: the ways it can be explained there; `used`: the ways
+    already used on it; `lost`: they say they are lost now.
+      a new question on the skill right at first try, without help, since they last were confused
+                                          -> less help: what it is in a sentence, and they look themselves
+      a definition had left them confused -> a new example where the last one was clear to them;
+                                             their own list where nobody knows whether it was, where it was
+                                             not, or where they missed a question on the skill since
+    That something came right later never counts for the explanation before it: one success cannot say
+    what caused it. It only says that less help may be enough."""
+    did = what_explaining_did(events, topic, as_of_seq=as_of_seq, withdrawn=withdrawn)
+    if not any(x["instance"] != here for x in did["all"]):
+        return None
+    said, right, missed = did["said"], did["right"], did["missed"]
+    failed = {m for m, x in said.items() if x["reaction"] == "still_confused"}
+    confused_at = max([x["seq"] for x in did["all"] if x["reaction"] == "still_confused"], default=0)
+    example, definition = said.get("example"), said.get("definition")
+    level = "full"
+    if right and not lost and "definition" not in used and right["instance"] != here and right["seq"] > max(confused_at, (missed or {}).get("seq", 0)):
+        method, because, rests, level = "definition", "right_on_their_own", [right], "light"
+    elif "definition" not in failed:
+        return None
+    else:
+        clear = bool(example) and example["reaction"] == "reports_understanding"
+        since = clear and missed is not None and missed["seq"] > example["seq"]
+        order = [*(["example"] if clear and not since else []), "board", "contrast", "picture", *(["example"] if not clear or since else [])]
+        method = next((m for m in order if m in possible and m not in used and m not in failed), None)
+        if method is None:
+            return None
+        because = ("example_was_clear" if method == "example" and clear and not since else "missed_since" if since else
+                   "example_was_clear_used" if clear else "example_did_not_help" if "example" in failed else "example_unknown")
+        rests = [definition, *([example] if example else []), *([missed] if since else [])]
+    return {"version": HOW_VERSION, "topic": topic, "method": method, "level": level, "because": because, "evidence": [x["ref"] for x in rests],
+            "instances": sorted({x["instance"] for x in rests}), "numbers": list(example["numbers"]) if example else [],
+            "record": {"said": {m: x["reaction"] for m, x in sorted(said.items())},
+                       **{k: None if x is None else "a_day_later" if x["later"] else "within_a_day" for k, x in (("right_on_their_own", right), ("missed_on_their_own", missed))}}}
+
+
 def assemble(events: list[dict], *, as_of_seq: int, since_seq: int = 0, run: dict | None = None,
              goal: str | None = None, mode: str = "structured", budget: int | None = None,
              chat: list[dict] | tuple = (), candidates: list | tuple = (), allowed_actions: list | tuple = (),
-             episodes_enabled: bool = True, model_summaries: dict | None = None, key: dict | None = None) -> dict:
+             episodes_enabled: bool = True, model_summaries: dict | None = None, key: dict | None = None,
+             withdrawn=()) -> dict:
     """The planner's context from one student's facts (module and scope already
     chosen). Pure: the same input gives the same context and trace."""
     if mode not in MODES:
@@ -630,8 +762,9 @@ def assemble(events: list[dict], *, as_of_seq: int, since_seq: int = 0, run: dic
     by_id = {e["id"]: e for e in visible}
     # A correction is the server's word about a question, not evidence about the student: it
     # counts for every answer that may be read here, whichever run holds it (one correction can
-    # name questions of several) and on whichever side of an epoch's start. Never one made later.
-    gone = projection.invalidated([e for e in events if e["seq"] <= as_of_seq])
+    # name questions of several) and on whichever side of an epoch's start. Never one made later,
+    # but for who asks what a later one would have changed (`withdrawn`).
+    gone = projection.invalidated([e for e in events if e["seq"] <= as_of_seq]) | set(withdrawn)
     state, rows = projection.fold(folded, state={**projection.empty(), "invalid": sorted(gone)})
     with_episodes = mode == "structured" and episodes_enabled
     store = merge({}, fold(folded, group_rows(rows))[1]) if with_episodes else {}
@@ -652,11 +785,15 @@ def assemble(events: list[dict], *, as_of_seq: int, since_seq: int = 0, run: dic
     excluded: list[dict] = []
     aliases: dict[str, str] = {}
 
-    # episodes: the same skill, family or misconception; unresolved or recurred first, then the
-    # latest resolved, then one from another operation; one per family; then direct prerequisites
+    # episodes: the same skill, family or misconception; first what is still open, unresolved or
+    # recurred before the rest, then the latest, then one from another operation; one per family; then
+    # direct prerequisites
+    skills = state["whole"]["skills"]
     unresolved_m = sorted(m for m, v in state["misconceptions"].items() if v["status"] in ("suspected", "active"))
 
     def prio(ep):
+        if _open_question(ep, skills.get(ep["kc"])) is None:
+            return 2                                                 # settled since, however it ended itself
         return 0 if (ep["status"] != "resolved" or ep["recurred"]) else 1
 
     def ranked(pool):
@@ -675,7 +812,9 @@ def assemble(events: list[dict], *, as_of_seq: int, since_seq: int = 0, run: dic
             return
         picked.append((ep, why))
     take(next((ep for ep in near if prio(ep) == 0), None), "unresolved_or_recurred")
-    take(next((ep for ep in near if prio(ep) == 1), None), "latest_resolved")
+    later = next((ep for ep in near if prio(ep) > 0), None)
+    take(later, None if later is None else "still_open" if prio(later) == 1 else
+         "latest_resolved" if later["status"] == "resolved" else "settled_since")
     take(next((ep for ep in near if ep["operation"] not in {q["operation"] for q, _ in picked}), None),
          "other_operation")
     for ep in near:
@@ -723,7 +862,7 @@ def assemble(events: list[dict], *, as_of_seq: int, since_seq: int = 0, run: dic
     episodes = []
     for i, (ep, why) in enumerate(picked, 1):
         aliases[f"EP{i}"] = ep["id"]
-        episodes.append(_episode_view(ep, f"EP{i}", why, model_summaries))
+        episodes.append(_episode_view(ep, f"EP{i}", why, model_summaries, skills.get(ep["kc"])))
 
     ms = []
     order = {"active": 0, "suspected": 1, "countered": 2}
@@ -803,14 +942,23 @@ def assemble(events: list[dict], *, as_of_seq: int, since_seq: int = 0, run: dic
     return {"context": ctx, "trace": trace}
 
 
+def facts_of(db: Session, user_id: str, *, module_id: str = "singly", scope: str = DEFAULT_SCOPE) -> list[dict]:
+    """One learner's facts, in order, as the folds read them."""
+    return [projection.as_event(r) for r in db.execute(
+        select(TeachingEvent).where(TeachingEvent.user_id == user_id, TeachingEvent.module_id == module_id,
+                                    TeachingEvent.scope == scope).order_by(TeachingEvent.seq)).scalars()]
+
+
 def build_context(db: Session, user_id: str, *, module_id: str = "singly", scope: str = DEFAULT_SCOPE,
                   run_id: str | None = None, goal: str | None = None, as_of_seq: int | None = None,
                   budget: int | None = None, mode: str = "structured", since_seq: int = 0,
-                  candidates: list | tuple = (), policy_version: str | None = None) -> dict:
+                  candidates: list | tuple = (), policy_version: str | None = None, on_screen: bool = False,
+                  withdrawn=()) -> dict:
     """The planner's context for the student the server authenticated (`user_id`
     comes from the request's identity, never from its body). Nothing is cached: a
     deletion, a withdrawal, another account or a new plan can never be answered
-    from an older copy."""
+    from an older copy. `on_screen`: the run stands where it stood at `as_of_seq`.
+    `withdrawn`: questions found faulty after that, left out as well (decisions.still_reads)."""
     from ...config import settings
     from ...models.teaching import TeachingInstance
     from ...models.tutor_conversation import TutorConversation
@@ -833,7 +981,7 @@ def build_context(db: Session, user_id: str, *, module_id: str = "singly", scope
         if r is None or r.user_id != user_id or r.module_id != module_id or r.scope != scope:
             raise LookupError("No such plan for this student.")
         run_view = {"run_id": r.id}
-        if as_of == last:                              # the screen exists only now
+        if as_of == last or on_screen:                 # the screen exists only now
             st = r.state or {}
             inst = db.get(TeachingInstance, st["instance"]) if st.get("instance") else None
             target = grading.open_target(inst.private_grading, st.get("progress")) if inst is not None else None
@@ -861,7 +1009,7 @@ def build_context(db: Session, user_id: str, *, module_id: str = "singly", scope
            "goal": goal, "policy_version": policy_version, "context_version": CONTEXT_VERSION, "mode": mode,
            "since_seq": since_seq}
     return assemble(events, as_of_seq=as_of, since_seq=since_seq, run=run_view, goal=goal, mode=mode, budget=budget,
-                    chat=chat, candidates=candidates, allowed_actions=allowed,
+                    chat=chat, candidates=candidates, allowed_actions=allowed, withdrawn=withdrawn,
                     episodes_enabled=settings.tutor_agent_episodes, model_summaries=summaries, key=key)
 
 

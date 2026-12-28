@@ -2,6 +2,7 @@
 // answered when the test says so. The hook around it (useOpenRun) only keeps the state.
 import { describe, expect, it } from 'vitest';
 import fixtures from './ta66Views.fixtures.json';
+import pathFixtures from './ta66Path.fixtures.json';
 import { IDLE, openReducer } from './learningPath';
 import { createOpener } from './opener';
 
@@ -151,6 +152,62 @@ describe('the server’s question before work under way is closed', () => {
     expect(p.sent[1].body).toMatchObject({ intent: 'placement', leaving: R.unfinished_lesson_to_placement.choices.go.send.leaving });
     await p.gets(V.welcome);
     expect(p.sent[2]).toMatchObject({ run: V.welcome.run_id, body: { action: 'start' } });
+  });
+});
+
+describe('a suggestion that is gone', () => {
+  const { changed } = pathFixtures.refused;
+  const { practice, check } = pathFixtures.path;
+  const [suggested] = practice.mira.moves;
+  const pressed = async () => {
+    const p = page();
+    const over = p.open(suggested, 'move:lesson', practice.receipt);
+    expect(p.sent[0].body).toMatchObject({ choice: suggested.choice, card: suggested.card, receipt: practice.receipt });
+    await p.gets(refusal(409, changed));
+    expect(await over).toBe('changed');                                 // the page it stood on is read again
+    return p;
+  };
+
+  it('opens nothing, and says what there is now', async () => {
+    const p = await pressed();
+    expect(p.opened).toEqual([]);
+    expect(p.state).toMatchObject({ sending: false, asks: { title: changed.title, text: changed.detail, moves: changed.moves } });
+  });
+
+  it('then opens the one that is chosen, exactly as it came, with the receipt of the map as it is now', async () => {
+    for (const i of [0, 1]) {
+      const p = await pressed();
+      p.choose(i, check.receipt);
+      const { operation, choice, card } = changed.moves[i];
+      expect(p.sent[1].body).toEqual({ request_id: expect.any(String), module_id: 'singly', restart: false, intent: 'lesson',
+        focus: { operation }, receipt: check.receipt, choice, ...(card ? { card } : {}) });
+      expect(p.sent[1].body.request_id).not.toBe(p.sent[0].body.request_id);
+      await p.gets(V.lesson_unit_5);
+      expect(p.opened).toEqual([V.lesson_unit_5]);
+      expect(p.state).toEqual(IDLE);
+    }
+  });
+
+  it('can still meet the question about work under way: that yes keeps the choice and its card', async () => {
+    const p = await pressed();
+    p.choose(0);
+    await p.gets(refusal(409, R.unfinished_lesson));
+    expect(p.state.asks.go).toBeTruthy();
+    p.choose('go');
+    const [, asked, yes] = p.sent.map(s => s.body);
+    expect(yes).toEqual({ ...asked, ...R.unfinished_lesson.choices.go.send, request_id: yes.request_id });
+    expect(yes.card).toBe(changed.moves[0].card);
+  });
+
+  it('is told apart from every other end of a request', async () => {
+    const ends = [];
+    for (const what of [V.lesson_unit_5, lost(), refusal(409, R.unfinished_lesson), refusal(422, R.unknown_unit)]) {
+      const p = page();
+      const over = p.open(unit('sortList'));
+      await p.gets(what);
+      ends.push(await over);
+    }
+    expect(ends).toEqual([undefined, undefined, undefined, undefined]);
   });
 });
 

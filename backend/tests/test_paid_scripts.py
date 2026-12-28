@@ -82,6 +82,19 @@ def test_opener_matrix_waits_for_approval(run, monkeypatch, capsys):
         run(om, *one, "--approve-calls", str(om.REPLIES * om.LOOP_MAX))
 
 
+def test_the_conversation_evaluation_waits_for_approval_and_its_free_modes_do_not(run, monkeypatch, capsys, tmp_path):
+    ev = _load(BACKEND / "mira_conversation_eval.py")
+    monkeypatch.setattr(anthropic_client, "get_client", _call)
+    out = ("--out", str(tmp_path), "--only", "N13")
+    assert run(ev, *out, "--source", "model") == 2
+    assert "--approve-calls 3 " in capsys.readouterr().out
+    assert run(ev, *out, "--source", "model", "--approve-calls", "50") == 2      # an approval for another run
+    with pytest.raises(Called):
+        run(ev, *out, "--source", "model", "--approve-calls", "3")
+    for source in ("rules", "recorded", "template"):
+        assert run(ev, *out, "--source", source) == 0
+
+
 @pytest.fixture()
 def refill(run, monkeypatch, db):
     """refill_pool.py on a throwaway pool, with a model whose answers are never usable:

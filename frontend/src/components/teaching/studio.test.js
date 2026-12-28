@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { lessonBody, placementBody } from '../../services/teachingApi';
 import {
-  askMove, branchNotice, decisionTone, keepTrajectory, lastView, latestFirst, moveFromBody, moveLabel, originNotice,
-  sandboxTransport,
+  FOR, SKILLS, SOURCES, aboutNext, askMove, branchNotice, decisionTone, didWords, keepTrajectory, lastView, latestFirst, moveFromBody,
+  moveLabel, onScreen, originNotice, playable, proposerOf, sandboxTransport, sourceBadge, sourceOf, triggerWords, unitWords, unplayed,
+  whoDecided,
 } from './studio';
+import fixtures from './ta66Teacher.fixtures.json';
+
+const replay = fixtures.replays['N02:stand_in'];
+const maps = replay.steps.filter(s => s.page?.kind === 'map').map(s => s.page);
 
 describe('the demo turns the page’s requests into sandbox moves', () => {
   it('keeps the action and the answer, never the ids the sandbox fills', () => {
@@ -17,7 +23,7 @@ describe('the demo turns the page’s requests into sandbox moves', () => {
   });
   it('trims a question', () => {
     expect(askMove('  why?  ')).toEqual({ do: 'ask', text: 'why?' });
-    expect(askMove('x'.repeat(400)).text).toHaveLength(300);
+    expect(askMove('x'.repeat(600)).text).toHaveLength(500);        // as long as the page's own box takes
   });
 });
 
@@ -86,6 +92,147 @@ describe('the sandbox behind the student’s page', () => {
     expect(calls).toBe(0);
     const none = sandboxTransport({ moves: () => [], steps: () => [], replay: async () => ({}), commit: () => {} });
     expect(await none.readProgress()).toBeNull();
+  });
+});
+
+describe('Mira’s next steps in the demo (TA6.6 H)', () => {
+  it('names every move of every scripted student, and none by its code', () => {
+    for (const script of fixtures.sandbox.path.scripts) for (const move of script.moves) {
+      expect(moveLabel(move), `${script.id} ${move.do}`).toMatch(/^[A-Z]/);
+      expect(moveLabel(move)).not.toMatch(/_|undefined/);
+    }
+    expect(['placement', 'map', 'profile', 'suggestion', 'move_on'].map(what => moveLabel({ do: what }))).toEqual([
+      'Opened the questions that find a starting point', 'Looked at the learning map', 'Read the learning profile',
+      'Followed Mira’s suggestion', 'Went on to the unit Mira named']);
+    expect(moveLabel({ do: 'unit', unit: 'compose', choice: 'start' })).toBe('Opened Unit 5 from its start, from the map');
+    expect(moveLabel({ do: 'unit', unit: 'two_pointers', choice: 'quick_check' })).toBe('Asked for a quick check before Unit 4');
+    expect(moveLabel({ do: 'unit', unit: 'front' })).toBe('Opened Unit 1, from the map');
+  });
+  it('knows the units by the map’s own numbers', () => {
+    let seen = 0;
+    for (const map of maps) for (const { label, move } of map.moves) {
+      const number = /^Unit (\d)/.exec(label)?.[1];
+      if (!number) continue;
+      seen += 1;
+      expect(unitWords(move.unit)).toBe('Unit ' + number);
+    }
+    expect(seen).toBeGreaterThan(5);
+    expect(unitWords(null)).toBeNull();
+    expect(unitWords('a_new_one')).toBe('a new one');
+  });
+  it('knows the skills by the names the path has for them', () => {
+    for (const s of fixtures.ways['N03:stand_in'].skills) expect(SKILLS[s.id]).toBe(s.name);
+    expect(Object.keys(SKILLS)).toHaveLength(12);
+  });
+
+  it('turns what a lesson opens into the sandbox’s moves', () => {
+    expect(moveFromBody(lessonBody('insertAtTail', null, { choice: 'move_on' }))).toEqual({ do: 'move_on' });
+    expect(moveFromBody(lessonBody('insertAtTail', null, { choice: 'suggestion', card: 'c1' }))).toEqual({ do: 'suggestion' });
+    expect(moveFromBody(lessonBody('insertAtTail'))).toEqual({ do: 'lesson', operation: 'insertAtTail' });
+    expect(moveFromBody(placementBody())).toEqual({ do: 'placement' });
+  });
+  it('never plays the first suggestion for the second button', async () => {
+    const view = { outcomes: { suggested: { moves: [{ choice: 'suggestion', card: 'c1' }, { choice: 'suggestion', card: 'c2' }] } } };
+    const body = card => lessonBody('insertAtTail', null, { choice: 'suggestion', card });
+    expect(moveFromBody(body('c1'), view)).toEqual({ do: 'suggestion' });
+    expect(moveFromBody(body('c2'), view)).toBeNull();
+    let replays = 0;
+    const t = sandboxTransport({ moves: () => [], steps: () => [{ ok: true, view }], commit: () => {},
+      replay: async moves => { replays += 1; return { moves, steps: [{ ok: true, view }] }; } });
+    await expect(t.sendMove(null, body('c2'))).rejects.toMatchObject({ status: 409, data: { detail: expect.stringMatching(/first suggestion only/) } });
+    expect(replays).toBe(0);
+    await t.sendMove(null, body('c1'));
+    expect(replays).toBe(1);
+  });
+
+  it('knows what is on screen after each step', () => {
+    const kinds = replay.steps.map((_, i) => onScreen(replay.steps.slice(0, i + 1)).kind);
+    expect(kinds).toEqual(['page', ...Array(7).fill('placement'), 'placed', 'page', 'lesson', 'page']);
+    expect(onScreen([])).toEqual({ kind: null });
+    expect(onScreen([...replay.steps, { ok: false, view: {} }]).kind).toBe('page');           // a refused move changes nothing
+    expect(onScreen([{ ok: true, view: { run_id: 'r', screen: 'task' } }]).kind).toBe('plan');
+    expect(onScreen([{ ok: true, view: { run_id: 'r', screen: 'placed', placement: { exit: { reason: 'skipped' } } } }]).skipped).toBe(true);
+  });
+  it('names the buttons of the map it cannot play', () => {
+    for (const map of maps) {
+      expect([...playable(map).map(m => m.label), ...unplayed(map)]).toEqual(expect.arrayContaining(map.buttons));
+      const played = playable(map).map(m => JSON.stringify(m.move));
+      expect(new Set(played).size).toBe(played.length);
+    }
+    expect(unplayed(maps[1])).toEqual(['Choose another unit']);
+    const twice = { buttons: ['Begin', 'See an example'], moves: [{ label: 'Begin', move: { do: 'placement' } }, { label: 'See an example', move: { do: 'placement' } }] };
+    expect([playable(twice).length, unplayed(twice)]).toEqual([1, ['See an example']]);
+    expect(unplayed(undefined)).toEqual([]);
+  });
+});
+
+describe('who decided', () => {
+  const kinds = ['live', 'fake', 'stand_in', 'unrecorded', 'fallback', 'shadow', 'rule', 'learner', 'waiting', 'stale'];
+  it('has a name of its own for every source, and calls no simulated one real', () => {
+    expect(Object.keys(SOURCES)).toEqual(kinds);
+    expect(new Set(kinds.map(sourceBadge)).size).toBe(kinds.length);
+    expect(new Set(kinds.map(whoDecided)).size).toBe(kinds.length);
+    expect(kinds.filter(k => /real model/i.test(sourceBadge(k)) || /the real model/i.test(whoDecided(k)))).toEqual(['live']);
+    expect(whoDecided('stand_in')).toMatch(/no model/);
+    expect(whoDecided('fake')).toMatch(/no real call/);
+    expect(sourceBadge('something_new')).toBe('something new');
+    expect(sourceBadge(null)).toBe('Not on record');
+  });
+  it('gives each its own tone', () => {
+    const at = source => decisionTone({ source, executor: ['live', 'fake', 'stand_in'].includes(source) ? 'agent' : 'rule', ...(source === 'fallback' ? { fallback: 'timeout' } : {}) });
+    expect(kinds.map(at)).toEqual(['live', 'fake', 'stand_in', 'agent', 'fallback', 'shadow', 'rule', 'learner', 'waiting', 'stale']);
+    // a shadow proposal that was refused, or never came, stood in for nothing
+    expect(decisionTone({ source: 'shadow', model_proposed: 'x', allowed: false })).toBe('shadow');
+    expect(decisionTone({ source: 'shadow', fallback: 'timeout' })).toBe('shadow');
+  });
+  it('reads a row from before the source was kept', () => {
+    expect(sourceOf({ executor: 'agent' })).toBe('unrecorded');
+    expect(sourceOf({ executor: 'learner' })).toBe('learner');
+    expect(sourceOf({ executor: 'rule', status: 'shadowed' })).toBe('shadow');
+    expect(sourceOf({ executor: 'rule', status: 'superseded' })).toBe('fallback');
+    expect(sourceOf({ status: 'calling' })).toBe('waiting');
+    expect(sourceOf({ record: { audit: { source: 'fake' } }, executor: 'agent' })).toBe('fake');
+  });
+  it('says who proposed, also when the rule ran in its place', () => {
+    expect(proposerOf({ client: 'anthropic', model: 'm' })).toBe('the real model');
+    expect(proposerOf({ client: 'fake', model: 'm' })).toMatch(/^a fake model/);
+    expect(proposerOf({ client: null, model: 'm' })).toMatch(/not on record/);
+    expect(proposerOf({ client: null, model: null })).toMatch(/stand-in/);
+  });
+});
+
+describe('a next step in words', () => {
+  it('says what it is for, the exercise and the skill by name', () => {
+    expect(didWords('practice: “Insert at Tail: fill in the blank” for KC05, with hints'))
+      .toBe('Practise one idea: “Insert at Tail: fill in the blank” for “Walking along a list” (KC05), with hints');
+    expect(didWords('check: “Build a tail insertion” for KC08, without hints'))
+      .toBe('A check without hints: “Build a tail insertion” for “Linking a new node in” (KC08)');
+    expect(didWords('continue: “Sort Linked List: fill in the blank”')).toBe(`${FOR.continue}: “Sort Linked List: fill in the blank”`);
+    expect(didWords('review: KC05 is kept for later')).toBe('Keep it for a later day: “Walking along a list” (KC05)');
+    expect(didWords('move_on: Unit 3')).toBe('Go to the next unit: Unit 3');
+  });
+  it('leaves an older decision’s line as the server wrote it', () => {
+    for (const text of ['practice Append 69', 'offer: A prediction on a new list', 'explain (contrast): “KC05 is a code.”']) expect(didWords(text)).toBe(text);
+    expect(didWords(null)).toBeNull();
+    expect(didWords('diagnose Follow a pointer')).toBe('A short question, no marks: “Follow a pointer”');
+    expect(didWords('feedback')).toMatch(/^Mira said/);
+  });
+  it('tells a decision about what comes next from the others', () => {
+    const all = replay.steps.flatMap(s => s.decisions);
+    expect(all.filter(aboutNext).map(d => d.trigger)).toEqual(['placement_done', 'start']);
+    for (const d of all) {
+      expect(didWords(d.did), d.id).not.toMatch(/^(continue|practice|check|review|move_on|diagnose)\b/);
+      expect(triggerWords(d), d.id).not.toMatch(/_/);
+    }
+    expect(aboutNext({ kind: 'between', did: 'practice Append 69' })).toBe(false);
+    expect(aboutNext({ kind: 'in_item', did: 'check: x' })).toBe(false);
+    expect(aboutNext(null)).toBe(false);
+  });
+  it('says what a decision answered', () => {
+    expect(triggerWords({ trigger: 'start' })).toBe('The plan started');
+    expect(triggerWords({ trigger: 'start', did: 'diagnose Follow a pointer' })).toBe('The short questions began');
+    expect(triggerWords({ trigger: 'some_new_one' })).toBe('Some new one');
+    expect(triggerWords({})).toBe('');
   });
 });
 

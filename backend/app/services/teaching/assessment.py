@@ -37,13 +37,22 @@ What a skill needs (rules 1-5; the thresholds are in rubric.v1.json, a draft):
                   >= misconception_counters strong counters after its last trigger,
                   from that many operations (families, if it belongs to one operation).
                   One never shown needs nothing
-  bank            a requirement the servable items cannot meet at all is
+  bank            the lessons' questions, the lab's and the check bank the rubric names
+                  (rubric v2: check_bank.py). A requirement the servable items cannot meet at all is
                   `insufficient_bank`: a gap for the authors, never a reason to repeat
 An operation: every template step's latest independent first try is right and
 recent (a step, not the skill's sample: one fill-in gives a skill one sample even
-when two of its steps are that skill), an end-to-end success (its ordering question,
-or a fill-in with every line blanked, solved first try with no help) and each
-boundary case the rubric lists. The scope: its skills and operations all verified.
+when two of its steps are that skill), an end-to-end success and each boundary case
+the rubric lists. An end-to-end success is one exercise that asks for the whole
+operation, right on the first try, on one's own, in every step of it at once:
+  - a fill-in with every line blanked: each line has to be independent evidence by
+    itself (the projection's classes), all in that one exercise
+  - a question on the whole program (its ordering question, and the few others of that
+    family): one answer stands for all the steps, so besides the answer itself no step
+    may have been helped with, and no step's skill explained, in the day before it
+An exercise that misses this stays what it is for the skills. It never becomes an
+end-to-end success later, whatever is right after it; the next whole one can.
+The scope: its skills and operations all verified.
 `calibrate` re-judges labelled cases under other thresholds, offline.
 
 Where judgements happen (`points`): at the end of each request (its last fact that
@@ -74,17 +83,22 @@ from ...models.teaching import (LearnerProfile, LearningEvidence, MasteryAssessm
 from .. import misconceptions as mc
 from ..adaptive_lessons import TASKS as LAB_TASKS
 from ..static_questions import _BLANKS, _BUGS, TEMPLATES
-from . import catalog, projection, tasks
+from . import catalog, check_bank, projection, tasks
 from . import events as ev
 from .contracts import DEFAULT_SCOPE
 
-VERSION = "asm1"
-RUBRIC_VERSION = "v1"
+VERSION = "asm4"            # asm2 (TA6.6 F): what is still left to clear a mistake is counted for this learner
+                            # (where it was shown, what they have seen); a reading of the profile is evidence
+                            # asm3 (TA6.6): the check bank's questions, for a rubric that names it
+                            # asm4 (TA6.6): a whole exercise counts as end to end only when each of its steps
+                            # is independent evidence in that same exercise
+RUBRIC_VERSION = "v2"       # v2: v1's thresholds and skills; every boundary case has questions, and the four
+                            # operations v1 left out have an entry (rubric.v2.json)
 RESULTS = ("unknown", "learning", "provisional", "verified", "needs_check")
 INDEPENDENT = ("independent_correct", "independent_wrong")
 # facts that change what a judgement reads (the rest only move the clock)
 EVIDENCE_KINDS = ("answer_graded", "probe_answered", "repair_performed", "skipped", "help_delivered",
-                  "evidence_invalidated", "item_closed")
+                  "evidence_invalidated", "item_closed", "profile_shown")
 MAX_PLAN = 4
 
 NEXT = {
@@ -153,6 +167,8 @@ def facet_of(item_key: str | None, version: str = RUBRIC_VERSION) -> str | None:
     except ValueError:
         return None
     r = rubric(version)
+    if source == "ck":
+        return check_bank.items()[item_key]["facet"]
     return r["lab_facets"].get(a) if source == "lab" else r["facet_by_type"].get(qtype)
 
 
@@ -162,6 +178,8 @@ def context_of(item_key: str | None) -> str | None:
         source, a, _ = tasks.parse(item_key or "")
     except ValueError:
         return None
+    if source == "ck":
+        return check_bank.items()[item_key]["operation"]
     return (LAB_TASKS[a].operation or "diagram") if source == "lab" else a
 
 
@@ -175,6 +193,8 @@ def family_kcs(manifest: str = catalog.VERSION) -> dict[str, str]:
         out[e["ordering"]["family"]] = e["ordering"]["kc"]
     for e in items["lab"].values():
         out[e["family"]] = e["kc"]
+    for e in check_bank.items().values():
+        out.setdefault(e["family"], e["skill"])
     return out
 
 
@@ -255,10 +275,16 @@ def rubric_check(version: str = RUBRIC_VERSION, manifest: str = catalog.VERSION)
         if not ((source == "lab" and _independent_possible(a)) or qtype == "ordering"):
             # a check without feedback ends at its first answer (orchestrator._submit)
             problems.append(f"rubric {version}: reserved item {key} must be answerable in one step")
+    if r.get("check_bank") not in (None, check_bank.VERSION):
+        problems.append(f"rubric {version}: check bank {r['check_bank']}, and this server has {check_bank.VERSION}")
     for op, e in r["operations"].items():
         if op not in TEMPLATES:
             problems.append(f"rubric {version}: unknown operation {op}")
         for case in e.get("boundary_cases") or []:
+            if r.get("check_bank"):                  # the questions and the case name each other
+                said = {k for k, x in check_bank.items().items() if x["operation"] == op and x["shows"].get("case") == case.get("id")}
+                if said != {k for k in case.get("items") or [] if check_bank.is_own(k)}:
+                    problems.append(f"rubric {version} {op}/{case.get('id')}: the check bank says {sorted(said)}")
             for key in case.get("items") or []:
                 try:
                     tasks.parse(key)
@@ -316,6 +342,8 @@ def bank(version: str = RUBRIC_VERSION, manifest: str = catalog.VERSION) -> tupl
                       for m in w.tags])
         add(f"op:{op}:ordering", "order", exposure=f"{op}:ordering",
             mids=[m for w in wrong if w.qtype == "ordering" for m in w.tags])
+    for key in check_bank.items() if r.get("check_bank") else ():
+        add(key, "pick", exposure=key)
     return tuple(out)
 
 
@@ -341,38 +369,74 @@ def bank_gaps(kc: str, version: str = RUBRIC_VERSION, manifest: str = catalog.VE
     return gaps
 
 
-def _counter_reach(m: str, version: str, manifest: str) -> tuple[set, set]:
-    """Operations and families where a non-reserved item offers m."""
-    es = [e for e in bank(version, manifest) if m in e["mids"] and not e["reserved"]]
+def seen_keys(pstate: dict) -> set[str]:
+    """The exposure keys a first look is no longer possible for: asked, answered, or on
+    screen filled in."""
+    return {key for key, x in (pstate.get("exposures") or {}).items()
+            if x.get("issued") or x.get("attempts") or x.get("shown")}
+
+
+def _counter_reach(m: str, ms: dict, seen: set[str], version: str, manifest: str) -> tuple[set, set]:
+    """Operations and families where a new question could still clear m for this learner: it
+    offers m, is not reserved, was not seen, and is of another family than every question
+    that showed the mistake (projection: only such a counter is a strong one)."""
+    shown_in = {s["family"] for s in ms.get("support") or []}
+    es = [e for e in bank(version, manifest) if m in e["mids"] and not e["reserved"] and e["exposure"] not in seen
+          and e["family"] not in shown_in]
     return {e["context"] for e in es}, {e["family"] for e in es}
 
 
 # ── the ledger: what the judge reads besides the projection's state ───────────
 
 def ledger_empty() -> dict:
-    return {"rows": [], "touched": {}, "issued": {}, "e2e": []}
+    return {"rows": [], "touched": {}, "issued": {}, "e2e": [], "helped": {}}
+
+
+def first_try(r: dict) -> bool:
+    """Is this evidence row one the rubric judges a skill by: a first try on one's own, on a new question?"""
+    return r["is_primary"] and r["classification"] in INDEPENDENT and r["eligible"]
+
+
+def sample(e: dict, r: dict, version: str = RUBRIC_VERSION) -> dict:
+    """One such row with its fact, as the judge reads it."""
+    p = e["payload"] or {}
+    item_key = (r.get("detail") or {}).get("item_key") or p.get("item_key")
+    return {"id": r["id"], "event": r["event_id"], "seq": r["seq"], "at": e["occurred_at"], "kc": r["kc_id"],
+            "family": r["family_id"], "instance": r["instance_id"], "item_key": item_key, "target": r["target_id"],
+            "purpose": p.get("purpose"), "context": context_of(item_key), "facet": facet_of(item_key, version),
+            "outcome": "+" if r["classification"] == "independent_correct" else "-", "counted": bool(r["counted"])}
+
+
+@lru_cache(maxsize=None)
+def wholes(manifest: str = catalog.VERSION) -> dict[str, str]:
+    """{family: operation} of the questions on a whole program: one answer that stands for every step."""
+    return {x["ordering"]["family"]: op for op, x in catalog.load(manifest)["items"]["operations"].items()}
 
 
 def ledger_add(led: dict, e: dict, rows: list[dict], version: str = RUBRIC_VERSION) -> None:
     """One fact and its evidence rows (projection.py) into the ledger: independent
     first tries (with whether the projection counted them as a family's sample),
-    which families were answered at all, and fill-ins solved whole on one's own."""
+    which families were answered at all, what help was last given on, and fill-ins solved whole
+    on one's own: closed so, with every line of the program a right first try of that very exercise."""
     p, iid, kind = e["payload"] or {}, e.get("instance_id"), e["kind"]
+    if check_bank.is_own(p.get("item_key")) and not rubric(version).get("check_bank"):
+        return                                        # an older rubric does not know these questions
     if kind == "item_issued" and iid:
-        led["issued"][iid] = {"item_key": p.get("item_key"), "targets": sorted(p.get("target_keys") or {})}
+        led["issued"][iid] = {"item_key": p.get("item_key"), "own": []}
+    if kind == "help_delivered":
+        projection.note_help(led["helped"], e, (led["issued"].get(iid) or {}).get("item_key"))
     for r in rows:
         if not r["is_primary"] or r["classification"] in ("context", "invalid"):
             continue
         fam = r["family_id"]
         led["touched"][fam] = led["touched"].get(fam, 0) + 1
-        if r["classification"] in INDEPENDENT and r["eligible"]:
-            item_key = (r.get("detail") or {}).get("item_key") or p.get("item_key")
-            led["rows"].append({"id": r["id"], "event": r["event_id"], "seq": r["seq"], "at": e["occurred_at"],
-                                "kc": r["kc_id"], "family": fam, "instance": r["instance_id"], "item_key": item_key,
-                                "target": r["target_id"], "purpose": p.get("purpose"),
-                                "context": context_of(item_key), "facet": facet_of(item_key, version),
-                                "outcome": "+" if r["classification"] == "independent_correct" else "-",
-                                "counted": bool(r["counted"])})
+        if first_try(r):
+            x = sample(e, r, version)
+            if fam in wholes() and any(projection.helped_lately(led["helped"], step, e) for _, step, _ in op_steps(wholes()[fam])):
+                x["step_helped"] = True               # right or not, it says nothing about the whole on one's own
+            led["rows"].append(x)
+            if x["outcome"] == "+" and iid in led["issued"]:
+                led["issued"][iid]["own"] = sorted({*led["issued"][iid]["own"], x["target"]})
     if kind == "item_closed" and iid:
         info = led["issued"].pop(iid, None)
         if info and p.get("how") == "independent":
@@ -382,7 +446,7 @@ def ledger_add(led: dict, e: dict, rows: list[dict], version: str = RUBRIC_VERSI
                 return
             if source == "op" and qtype == "fill_blank":
                 lines = {f"line{i}" for i in range(len(TEMPLATES[op]["pseudocode"]))}
-                if lines <= set(info["targets"]):
+                if lines <= set(info["own"]):
                     led["e2e"].append({"instance": iid, "op": op, "seq": e["seq"], "at": e["occurred_at"]})
 
 
@@ -510,8 +574,8 @@ def judge_skill(kc: str, at: str, seq: int, pstate: dict, ix: _Index, prior: dic
                 got.setdefault(c.get("op") if multi else c.get("family"), c)
         used += [c["evidence"] for c in got.values()]
         if len(got) < k["misconception_counters"]:
-            ops, families = _counter_reach(m, version, manifest)
-            reach = len(ops) if multi else len(families)
+            ops, families = _counter_reach(m, ms, seen_keys(pstate), version, manifest)
+            reach = len(set(got) | (ops if multi else families))
             if reach < k["misconception_counters"]:
                 missing.append({"code": "insufficient_bank", "what": "counter_items", "misconception": m,
                                 "have": reach, "need": k["misconception_counters"]})
@@ -539,6 +603,23 @@ def judge_skill(kc: str, at: str, seq: int, pstate: dict, ix: _Index, prior: dic
                          "after_failure_families": sorted(x["family"] for x in after)}}
 
 
+def settles(kc: str, e: dict, trouble: dict, pstate: dict, firsts: list[dict], manifest: str = catalog.VERSION) -> bool:
+    """Does the rubric verify the skill now, by what was right since `trouble` (the last answer that went wrong
+    or needed help)? `e`: an answer of their own on this skill, in another question. `pstate`, `firsts`: the
+    state and the first tries (`sample`) up to it, without what was withdrawn. The skill is judged at the time
+    of the answer twice, the second time without what was right in the question of the trouble or after it.
+    A verdict that stood before the trouble, or that came with time or a correction, says nothing about it.
+    Nothing is recorded: the judgement on record is `apply`'s."""
+    def verified(state: dict, rows: list[dict]) -> bool:
+        ix = _Index({"rows": rows, "e2e": [], "touched": {}}, state, manifest)
+        return judge_skill(kc, e["occurred_at"], e["seq"], state, ix, {}, manifest=manifest)["result"] == "verified"
+    if not verified(pstate, firsts):
+        return False
+    since = min([trouble["seq"], *(x["seq"] for x in firsts if x["instance"] == trouble["instance"])])
+    ms = {m: dict(x, counter=[c for c in x.get("counter") or () if c["seq"] < since]) for m, x in (pstate.get("misconceptions") or {}).items()}
+    return not verified(dict(pstate, misconceptions=ms), [x for x in firsts if x["outcome"] == "-" or x["seq"] < since])
+
+
 def _retention(kc, at, verified, since, rows, pstate, k, version, manifest) -> dict:
     if not verified:
         return {"status": "not_verified"}
@@ -553,15 +634,26 @@ def _retention(kc, at, verified, since, rows, pstate, k, version, manifest) -> d
     return {"status": "due" if _when(at) >= due else "not_due", "due_at": due.isoformat()}
 
 
+def _whole(x: dict, steps: set[str], pstate: dict) -> bool:
+    """Is a right answer on the whole program one's own in every step? Not when a step was helped with, or
+    a step's skill (`steps`) explained, in the day before: that step asked for alone would not count either."""
+    return not x.get("step_helped") and not any(
+        projection.told_lately(pstate.get("told") or (), kc, x["seq"], x["at"]) for kc in steps)
+
+
 def judge_operation(op: str, at: str, seq: int, pstate: dict, ix: _Index, prior: dict,
                     version: str = RUBRIC_VERSION, manifest: str = catalog.VERSION, tune: dict | None = None) -> dict:
     """Each step by its own latest independent first try (not the skill's sample: two
     steps of one skill in one fill-in give the skill one sample, and both steps were
-    still done), recent and right; the whole operation once; each boundary case."""
+    still done), recent and right; the whole operation once, in one exercise (`_whole`, and
+    `ledger_add` for a fill-in); each boundary case. Under a
+    rubric with `later_misses` a miss on finding a bug in a step asks for that step again, in a
+    later question, and a case goes by its latest answer, as a step always did."""
     k = knobs(None, version, tune)
     spec = rubric(version)["operations"][op]
     now = _when(at)
     since = now - timedelta(days=k["window_days"])
+    strict = bool(rubric(version).get("later_misses"))
     missing: list[dict] = []
     accepted: list[str] = []
     servable = {e["family"] for e in bank(version, manifest) if not e["reserved"]}
@@ -569,6 +661,9 @@ def judge_operation(op: str, at: str, seq: int, pstate: dict, ix: _Index, prior:
     for line, fam, _kc in op_steps(op, manifest):
         rows = _by_seq(ix.by_family.get(fam, []))
         s = rows[-1] if rows else None                # the latest: no failure after it
+        lost = [x for x in ix.by_family.get(f"{fam}.find", ()) if x["outcome"] == "-"] if strict else ()
+        if s and any(x["seq"] > s["seq"] or x["instance"] == s["instance"] for x in lost):
+            s = None
         if s and s["outcome"] == "+" and _when(s["at"]) >= since:
             accepted.append(s["id"])
         else:
@@ -578,7 +673,8 @@ def judge_operation(op: str, at: str, seq: int, pstate: dict, ix: _Index, prior:
     if unservable:
         missing.append({"code": "insufficient_bank", "what": "steps", "lines": unservable})
     ofam = catalog.load(manifest)["items"]["operations"][op]["ordering"]["family"]
-    orows = _by_seq(ix.by_family.get(ofam, []))
+    kcs = {kc for _, _, kc in op_steps(op, manifest)}
+    orows = [x for x in _by_seq(ix.by_family.get(ofam, [])) if x["outcome"] == "-" or _whole(x, kcs, pstate)]
     s = orows[-1] if orows else None
     e2e = None
     if s and s["outcome"] == "+" and _when(s["at"]) >= since:
@@ -595,7 +691,8 @@ def judge_operation(op: str, at: str, seq: int, pstate: dict, ix: _Index, prior:
         if not items:
             missing.append({"code": "insufficient_bank", "what": "boundary", "case": case["id"]})
             continue
-        hits = [x for x in ix.rows if x["item_key"] in items and x["outcome"] == "+" and _when(x["at"]) >= since]
+        said = _by_seq(x for x in ix.rows if x["item_key"] in items and _when(x["at"]) >= since)
+        hits = [x for x in (said[-1:] if strict else said) if x["outcome"] == "+"]
         if hits:
             accepted.append(hits[-1]["id"])
         else:
@@ -687,6 +784,9 @@ def changed(j: dict, prior: dict | None) -> bool:
 
 
 # ── points and the replay ──────────────────────────────────────────────────────
+
+REREAD = projection.REREAD
+
 
 def points(events: list[dict]) -> list[tuple[int, str, str]]:
     """(as_of seq, time, trigger) where a judgement is made: the end of each request
@@ -883,12 +983,12 @@ def _row_dict(r: LearningEvidence) -> dict:
             "exclusion_reason": r.exclusion_reason, "misconception_id": r.misconception_id}
 
 
-def _rows_for(db: Session, event_ids: list[str], source: str) -> dict[str, list[dict]]:
+def _rows_for(db: Session, event_ids: list[str], sources: tuple[str, str]) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     if not event_ids:
         return out
-    for r in db.execute(select(LearningEvidence).where(LearningEvidence.event_id.in_(event_ids),
-                                                       LearningEvidence.source_version == source)).scalars():
+    for r in projection.holding(db.execute(select(LearningEvidence).where(
+            LearningEvidence.event_id.in_(event_ids), LearningEvidence.source_version.in_(sources))).scalars()):
         out.setdefault(r.event_id, []).append(_row_dict(r))
     return out
 
@@ -928,7 +1028,8 @@ def apply(db: Session, facts: ev.Facts, version: str = RUBRIC_VERSION, manifest:
     6.2: an expiry check appends a new judgement even with no new answer). Runs under
     the profile lock, after projection.apply and memory.apply, in the request's
     transaction. Incremental from the profile's checkpoint (`assessment_state`): the
-    new facts' evidence rows are read back; a correction among them, a checkpoint of
+    new facts' evidence rows are read back; a correction among them, or a reading of the
+    profile (it may tell of answers folded before it was confirmed), a checkpoint of
     another version or none yet replays every fact first (nothing old is recorded:
     recording under this version starts here, `since`)."""
     profile = facts.profile
@@ -937,7 +1038,7 @@ def apply(db: Session, facts: ev.Facts, version: str = RUBRIC_VERSION, manifest:
     tag = state_version(version, manifest)
     ck = copy.deepcopy(profile.assessment_state or {})
     fresh = (ck.get("version") == tag and ck.get("point_seq", 0) <= point
-             and profile.state_version == projection.source_version(manifest) and profile.projected_seq == point)
+             and projection.kept(profile, manifest) and profile.projected_seq == point)
     events = _events(db, profile.user_id, profile.module_id, profile.scope,
                      after=ck["point_seq"] if fresh else 0, until=point)
     rid = facts.request_id
@@ -945,10 +1046,10 @@ def apply(db: Session, facts: ev.Facts, version: str = RUBRIC_VERSION, manifest:
     real = [e for e in group if e["kind"] != "assessment_recorded"]
     at = real[-1]["occurred_at"] if real else ev.now().isoformat()
     trigger = "facts" if any(e["kind"] in EVIDENCE_KINDS for e in real) else "clock"
-    if fresh and not any(e["kind"] == "evidence_invalidated" for e in events):
+    if fresh and not any(e["kind"] in REREAD for e in events):
         led, prior, since = ck["ledger"], ck["subjects"], ck.get("since", 0)
         rows = _rows_for(db, [e["id"] for e in events if e["kind"] != "assessment_recorded"],
-                         projection.source_version(manifest))
+                         projection.row_versions(manifest))
         for e in events:
             ledger_add(led, e, rows.get(e["id"], []), version)
         pstate = projection.state_of(profile, manifest)
@@ -1006,7 +1107,7 @@ def _checkpoint_fresh(db: Session, profile: LearnerProfile, version: str, manife
     ck = profile.assessment_state or {}
     if ck.get("version") != state_version(version, manifest):
         return False
-    if profile.state_version != projection.source_version(manifest) or profile.projected_seq != profile.last_seq:
+    if not projection.kept(profile, manifest) or profile.projected_seq != profile.last_seq:
         return False
     last_real = db.execute(select(func.max(TeachingEvent.seq)).where(
         TeachingEvent.user_id == profile.user_id, TeachingEvent.module_id == profile.module_id,
@@ -1020,10 +1121,28 @@ def _profile(db: Session, user_id: str, module_id: str, scope: str) -> LearnerPr
                                                    LearnerProfile.scope == scope)).scalar_one_or_none()
 
 
+def _caught_up(db: Session, profile: LearnerProfile, version: str, manifest: str) -> dict | None:
+    """The checkpoint's ledger with the facts after it added, for a look in the middle of a request
+    (`apply` does the same at its end). None: only a replay can tell."""
+    ck, last = profile.assessment_state or {}, profile.last_seq
+    if (ck.get("version") != state_version(version, manifest) or ck.get("point_seq", 0) > last
+            or not projection.kept(profile, manifest) or profile.projected_seq != last):
+        return None
+    events = _events(db, profile.user_id, profile.module_id, profile.scope, after=ck["point_seq"], until=last)
+    if any(e["kind"] in REREAD for e in events):
+        return None
+    led = copy.deepcopy(ck["ledger"])
+    rows = _rows_for(db, [e["id"] for e in events if e["kind"] != "assessment_recorded"], projection.row_versions(manifest))
+    for e in events:
+        ledger_add(led, e, rows.get(e["id"], []), version)
+    return led
+
+
 def current(db: Session, user_id: str, *, now: datetime | None = None, module_id: str = "singly",
             scope: str = DEFAULT_SCOPE, version: str = RUBRIC_VERSION, manifest: str = catalog.VERSION) -> dict:
-    """Every subject judged now (read-only; nothing recorded): from the checkpoint
-    when it is up to date, else from a replay of the facts."""
+    """Every subject judged now (read-only; nothing recorded): from the checkpoint and the facts
+    after it, or from a replay of every fact when it is of another version, or when one of
+    those facts changes how earlier answers are read."""
     at = (now or ev.now()).isoformat()
     profile = _profile(db, user_id, module_id, scope)
     if profile is None:
@@ -1033,6 +1152,8 @@ def current(db: Session, user_id: str, *, now: datetime | None = None, module_id
     if _checkpoint_fresh(db, profile, version, manifest):
         ck = profile.assessment_state
         pstate, led, prior = projection.state_of(profile, manifest), ck["ledger"], ck["subjects"]
+    elif (led := _caught_up(db, profile, version, manifest)) is not None:
+        pstate, prior = projection.state_of(profile, manifest), profile.assessment_state["subjects"]
     else:
         rp = replay(_events(db, user_id, module_id, scope), version, manifest)
         pstate, led, prior = rp.pstate, rp.led, rp.prior
@@ -1188,7 +1309,7 @@ def plan_for(kc: str, j: dict, pstate: dict, version: str = RUBRIC_VERSION,
     the student answers it right on the first try: the plan assumes nothing."""
     k = knobs(kc, version)
     home = set(rubric(version)["skills"][kc].get("home_contexts") or [])
-    seen = {key for key, x in (pstate.get("exposures") or {}).items() if x.get("issued") or x.get("attempts")}
+    seen = seen_keys(pstate)
     if j["result"] == "verified":
         if (j.get("retention") or {}).get("status") != "due":
             why = "not_due" if (j.get("retention") or {}).get("status") == "not_due" else "nothing_missing"
@@ -1345,6 +1466,17 @@ def _day(iso: str | None, offset_min: int = 0) -> str | None:
 SOURCE_KINDS = ("fill_blank", "find_bug", "ordering")
 
 
+def last_verified(db: Session, user_id: str, *, module_id: str = "singly", scope: str = DEFAULT_SCOPE,
+                  version: str | None = None) -> dict[str, int]:
+    """{subject: the number of the last fact after which it was judged verified}, by any version of the
+    rubric (or by one): what a learner was told then stays what they were told."""
+    rows = db.execute(select(MasteryAssessment.kc_id, MasteryAssessment.recorded_seq)
+                      .where(MasteryAssessment.user_id == user_id, MasteryAssessment.module_id == module_id,
+                             MasteryAssessment.scope == scope, MasteryAssessment.result == "verified",
+                             *([MasteryAssessment.rubric_version == version] if version else [])).order_by(MasteryAssessment.recorded_seq)).all()
+    return {r.kc_id: r.recorded_seq for r in rows}
+
+
 def progress(db: Session, user_id: str, *, now: datetime | None = None, module_id: str = "singly",
              scope: str = DEFAULT_SCOPE, version: str = RUBRIC_VERSION, manifest: str = catalog.VERSION,
              tz_offset_min: int = 0) -> dict:
@@ -1356,13 +1488,14 @@ def progress(db: Session, user_id: str, *, now: datetime | None = None, module_i
     def day(iso: str | None) -> str | None:
         return _day(iso, tz_offset_min)
 
+    from . import next_rules
     from .memory import task_name
     cur = current(db, user_id, now=now, module_id=module_id, scope=scope, version=version, manifest=manifest)
     js = cur["judgements"]
     led = cur["ledger"]
     rows = {x["id"]: x for x in led["rows"]}
     r = rubric(version)
-    names = {k: v.get("name") for k, v in catalog.kcs(manifest).items()}
+    names = {k: next_rules.skill_words(k)["name"] for k in catalog.kcs(manifest)}      # as the learner's other pages call them
     inst_ids = {rows[i]["instance"] for j in js.values() for i in j["accepted_ids"] if i in rows}
     titles, kinds = {}, {}
     if inst_ids:
@@ -1394,7 +1527,9 @@ def progress(db: Session, user_id: str, *, now: datetime | None = None, module_i
                             "how": "on your own, first try"})
         by_kind = SAY_RESULT_OPERATION if s.startswith("op:") else SAY_RESULT_SCOPE if s.startswith("scope:") else {}
         out = {"id": s, "name": name, "status": j["result"], "says": by_kind.get(j["result"]) or SAY_RESULT[j["result"]],
-               "checked_on": day(checked.get(s)), "sources": sources,
+               # a day only for what was checked by today's reading of the record, now or before
+               "checked_on": day(checked.get(s)) if j["result"] in ("verified", "needs_check") else None,
+               "sources": sources,
                "still_needed": [t for t in dict.fromkeys(_say_missing(m, cases) for m in j["missing"]) if t]}
         ret = j.get("retention") or {}
         if ret.get("status") in SAY_RETENTION:

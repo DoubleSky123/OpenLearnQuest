@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useReducer, useRef } from 'react';
-import { actionBody, askBody, endsBy, openBody, seenBody, shownBody } from '../../services/teachingApi';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { actionBody, askBody, endsBy, openBody, seenBody, shownBody, videoBody } from '../../services/teachingApi';
+import { keepLooking } from './follow';
 import { shownId } from './presentation';
-import { RECOVER_AFTER_MS, STOP_AFTER_MS, initRun, newerView, phase, recoverAfterMs, runReducer, selection } from './runState';
+import {
+  RECOVER_AFTER_MS, STOP_AFTER_MS, choosing, initRun, newerView, phase, recoverAfterMs, runReducer, selection,
+} from './runState';
 import { useTransport } from './transport';
 
 // Confirm what the page showed once it was actually visible: an item or a help
@@ -58,6 +61,20 @@ export function useConfirmShown(run, id, element) {
   const how = useMemo(() => ({ body: id => shownBody(id), send: (r, id, body, signal) => confirmShown(r, body, signal) }),
     [confirmShown]);
   useConfirmVisible(run, id, element, how);
+}
+
+// What the student did with a video ('opened', 'watched'), sent on its own: nobody waits for it, and
+// a page that cannot reach the server says nothing. Tried again a few times with the same body.
+export function useVideoNote(run) {
+  const { confirmShown } = useTransport();
+  return useCallback((id, what) => {
+    if (!run || !id) return;
+    const body = videoBody(id, what);
+    const send = left => confirmShown(run, body, AbortSignal.timeout(10000)).catch(err => {
+      if (left > 0 && (!err.status || err.status >= 500)) setTimeout(() => send(left - 1), 2000);
+    });
+    send(2);
+  }, [run, confirmShown]);
 }
 
 export function useShown(view, element) {
@@ -130,6 +147,32 @@ export function useTeachingRun(initialView) {
     };
   }, [run, waiting, retryMs, recoverMs, blocked, sendMove, readRun]);
 
+  // what comes next is still being chosen: the run is read again until it is there. Every move
+  // stays open meanwhile, and one that is made ends the waiting.
+  const next = blocked || waiting !== null ? null : choosing(view);
+  const awaited = next ? view.revision : null;
+  const nextMs = next?.retry_after_ms;
+  useEffect(() => {
+    if (awaited === null) return undefined;
+    return keepLooking({
+      read: signal => readRun(run, signal),
+      held: () => !!inFlight.current,
+      retryMs: nextMs,
+      got: updated => {
+        send({ type: 'watched', view: updated });
+        return !choosing(updated);
+      },
+      over: () => send({ type: 'let_go', revision: awaited }),
+    });
+  }, [run, awaited, nextMs, readRun]);
+
+  /** The run read once more, quietly: what it suggested is out of date. */
+  const look = useCallback(async () => {
+    if (inFlight.current) return;
+    const updated = await readRun(run, AbortSignal.timeout(10000)).catch(() => null);
+    if (updated && !inFlight.current) send({ type: 'watched', view: updated });
+  }, [run, readRun]);
+
   async function dispatch(body) {
     if (inFlight.current || blocked) return;
     const controller = new AbortController();
@@ -166,9 +209,11 @@ export function useTeachingRun(initialView) {
 
   // A question typed to the teacher: the reply, or null. Help on a practice item
   // comes back as a new screen (the same help as the button); anything else leaves
-  // the screen as it is.
+  // the screen as it is. The page's own classes (error, stale, blocked, busy) mean that
+  // the question did not get through.
   async function ask(text) {
-    if (inFlight.current || busy || problem?.blocked || !text.trim()) return null;
+    if (!text.trim()) return null;
+    if (inFlight.current || busy || problem?.blocked) return { class: 'busy', text: null };       // not sent: the page keeps it
     const controller = new AbortController();
     inFlight.current = controller;
     send({ type: 'send', kind: 'ask' });
@@ -192,7 +237,7 @@ export function useTeachingRun(initialView) {
       }
       if ([401, 403, 404].includes(err.status)) {
         send({ type: 'blocked', status: err.status });
-        return null;
+        return { class: 'blocked', text: null };
       }
       send({ type: 'settled' });
       return { class: 'error', text: 'I couldn’t read that question just now. Try again in a moment.' };
@@ -205,5 +250,5 @@ export function useTeachingRun(initialView) {
     message: problem.message, blocked: problem.blocked, status: problem.status,
     retry: problem.retryBody !== undefined ? () => dispatch(problem.retryBody) : undefined,
   };
-  return { view, answer, setAnswer, act, ask, busy, problem: shown, phase: phase(state) };
+  return { view, answer, setAnswer, act, ask, look, busy, problem: shown, phase: phase(state) };
 }

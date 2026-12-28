@@ -1,0 +1,94 @@
+/* One student's way, as a teacher reads it (TA6.6 Phase H): the admin's student page and the demo.
+   The colours of those two pages (slate on white). Text is at least 4.5:1 on its ground. */
+
+.tp { container-type:inline-size; display:flex; flex-direction:column; gap:14px; min-width:0; font-size:14px; line-height:1.5; color:#334155; overflow-wrap:anywhere }
+.tp :is(p,ul,ol,dl,dd) { margin:0 }
+.tp small { font-size:12px; font-weight:400; color:#475569 }
+.tp .tp-code { font-size:12px; color:#55637a }
+.tp-note,.tp-lead { color:#475569 }
+.tp-none { color:#475569; font-style:italic }
+.tp-main { font-weight:650; color:#0f172a }
+.tp button:focus-visible,.ts-tabs button:focus-visible,.ts-page button:focus-visible { outline:3px solid #6d28d9; outline-offset:2px }
+
+.tp-section { display:flex; flex-direction:column; gap:8px; min-width:0 }
+.tp-title { font-size:17px; font-weight:700; color:#0f172a }
+.tp-sub { font-size:15px; font-weight:650; color:#0f172a }
+.tp-about,.tp-card { display:flex; flex-direction:column; gap:6px; min-width:0; padding:12px 14px; border:1px solid #e2e8f0; border-radius:10px; background:white }
+.tp-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr)); gap:10px; align-items:start }
+.tp-group + .tp-group { margin-top:10px }
+.tp-list { padding-left:18px; list-style:disc }
+.tp-list li + li { margin-top:3px }
+.tp-silent { padding:10px 14px; border:1px dashed #94a3b8; border-radius:10px }
+
+/* who decided: words first. A dashed edge is no real model, a dotted one did not act. */
+.tp-badge { display:inline-block; padding:1px 9px; border:1.5px solid #64748b; border-radius:999px; font-size:12px; font-weight:700; line-height:1.55; color:#334155; background:white }
+.tp-badge.is-live { color:white; background:#065f46; border-color:#065f46 }
+.tp-badge.is-fake { color:#9d174d; background:#fdf2f8; border:1.5px dashed #be185d }
+.tp-badge.is-stand_in { color:#5b21b6; background:#f5f3ff; border:1.5px dashed #7c3aed }
+.tp-badge.is-unrecorded { border-style:dashed }
+.tp-badge.is-fallback { color:#78350f; background:#fef3c7; border-color:#d97706 }
+.tp-badge.is-refused { color:#9f1239; background:#fff1f2; border-color:#e11d48 }
+.tp-badge.is-shadow { color:#334155; background:#f8fafc; border:1.5px dotted #475569 }
+.tp-badge.is-rule { background:#e2e8f0; border-color:#94a3b8; color:#1e293b }
+.tp-badge.is-learner { color:#075985; background:#e0f2fe; border-color:#0284c7 }
+.tp-sources { display:flex; flex-direction:column; gap:5px; list-style:none; padding:0 }
+.tp-sources li { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 9px }
+.tp-sources b { min-width:22px; text-align:right }
+.tp-who { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px }
+.tp-mark { display:inline-block; margin-right:6px; padding:0 7px; border-radius:6px; font-size:12px; font-weight:650; color:#334155; background:#e2e8f0 }
+.is-withdrawn { color:#7f1d1d }
+.is-withdrawn .tp-mark { color:#7f1d1d; background:#fee2e2 }
+/* whether a past decision still holds: beside what ran, never instead of it */
+.tp-standing { display:inline-block; margin-right:6px; padding:0 8px; border-radius:6px; font-size:12px; font-weight:700; color:#7f1d1d; background:#fee2e2 }
+.tp-standing.is-now { color:#065f46; background:#d1fae5 }
+.tp-yes { color:#065f46 }
+.tp-no { color:#9f1239 }
+.tp-fallback { color:#78350f }
+.tp-drafts { padding:10px 14px; border:1px solid #d97706; border-radius:10px; background:#fffbeb; color:#78350f }
+.tp .tp-drafts .tp-code { color:#78350f }
+.tp-open { display:flex; flex-direction:column; gap:3px; padding:8px 11px; border-left:3px solid #d97706; background:#fffbeb }
+
+.tp-questions { display:flex; flex-direction:column; gap:3px; padding-left:22px; list-style:decimal }
+.tp-questions li > * { margin-right:8px }
+.tp-outcome.is-right { color:#065f46 }
+.tp-outcome.is-wrong { color:#9f1239 }
+.tp-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px !important; padding:0; list-style:none }
+.tp-chips li { padding:3px 10px; border:1px solid #cbd5e1; border-radius:8px; background:white }
+
+.tp-fold,.tp-line { display:flex; gap:7px; align-items:flex-start; text-align:left; cursor:pointer }
+.tp-fold { min-height:36px; padding:7px 4px; font-weight:650; color:#1e3a8a; border-radius:6px }
+.tp-fold:hover span,.tp-all:hover { text-decoration:underline; text-underline-offset:3px }
+.tp :is(.tp-fold,.tp-line) svg { flex:none; margin-top:3px; transition:transform .15s ease }
+.tp :is(.tp-fold,.tp-line)[aria-expanded=true] svg { transform:rotate(90deg) }
+.tp-folded { padding:4px 0 6px 10px }
+.tp-all { align-self:flex-start; min-height:36px; font-weight:650; color:#1e3a8a }
+
+.tp-steps { display:flex; flex-direction:column; gap:8px; padding:0; list-style:none }
+.tp-step { min-width:0; border:1px solid #cbd5e1; border-radius:10px; background:white }
+.tp-line { width:100%; min-height:44px; padding:10px 12px; border-radius:10px; font-size:14px; font-weight:400 }
+.tp-line:hover { background:#f8fafc }
+.tp-when { display:flex; flex-wrap:wrap; gap:0 8px; flex:none; width:165px; font-size:12.5px; color:#475569 }
+.tp-what { display:flex; flex:1; flex-wrap:wrap; align-items:baseline; gap:3px 9px; min-width:0 }
+.tp-what b { font-weight:650; color:#0f172a }
+.tp-what small { flex-basis:100%; font-size:13px !important }
+
+.tp-detail { padding:2px 14px 12px; border-top:1px solid #e2e8f0 }
+.tp-row { display:grid; grid-template-columns:165px minmax(0,1fr); gap:4px 14px; padding:9px 0; border-top:1px solid #f1f5f9 }
+.tp-row:first-child { border-top:0 }
+.tp-row dt { font-weight:650; color:#0f172a }
+.tp-row dd { display:flex; flex-direction:column; gap:4px; min-width:0 }
+.tp-shadow { display:flex; flex-direction:column; gap:4px; padding:9px 12px; border:2px dotted #475569; border-radius:10px; background:#f8fafc }
+@container (max-width:560px) {
+  .tp-line { flex-wrap:wrap }
+  .tp-when { width:calc(100% - 28px) }
+  .tp-what { flex-basis:100%; padding-left:25px }
+  .tp-row { grid-template-columns:minmax(0,1fr) }
+}
+@media (prefers-reduced-motion:reduce) { .tp svg { transition:none !important } }
+
+/* ── the demo (AgentStudio): the student's page inside the teacher's ─────────────────── */
+.ts-page { overflow:clip; border:2px solid #0f766e; border-radius:12px; background:#f9fafb }
+.ts-page > *,.ts-page .lm-page { min-height:0 }        /* a page of its own is as high as the window; here it is as high as it is */
+.ts-page > * > .sticky:first-child { position:relative }        /* its top bar stays with it, not with the window */
+.ts-sheet { padding:16px 18px; border:2px solid #0f766e; border-radius:12px; background:white; font-size:14px; line-height:1.5; overflow-wrap:anywhere }
+.ts-eyebrow { font-size:12px; font-weight:700; color:#0f766e }

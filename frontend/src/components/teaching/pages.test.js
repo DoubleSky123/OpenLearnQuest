@@ -11,7 +11,7 @@ import LearningMap, { MapPage } from './LearningMap';
 import { Profile } from './LearningProfile';
 import PlacementSession from './PlacementSession';
 import { exampleOf } from './lesson';
-import { IDLE, SIGNED_OUT, longDate, openReducer, refusalOf, unitName } from './learningPath';
+import { IDLE, SIGNED_OUT, longDate, nextCard, openReducer, refusalOf, unitName } from './learningPath';
 import { placementLabel } from './placement';
 import GameTopBar from '../shared/GameTopBar';
 import ScreenBoundary from '../shared/ScreenBoundary';
@@ -46,8 +46,9 @@ describe('the learning map', () => {
         for (const text of [unitName(unit), unit.big_idea, unit.progress.text]) expect(card, where).toContain(inWords(text));
         expect(count(card, 'Suggested'), where).toBe(unit.suggested ? 1 : 0);
         expect(count(card, 'Under way'), where).toBe(unit.under_way ? 1 : 0);
-        if (unit.verified.text) expect(card, where).toContain(unit.verified.text);
-        else expect(card, where).not.toMatch(/checked/i);
+        for (const text of [unit.verified.text, unit.verified.left]) if (text) expect(card, where).toContain(inWords(text));
+        if (unit.verified.left) expect(unit.progress.state, where).toBe('done');        // done and checked are two things
+        if (!unit.verified.text && !unit.verified.left) expect(card, where).not.toMatch(/checked/i);
         const checked = unit.operations.filter(o => o.verified).length;
         expect(count(card, ', checked'), where).toBe(checked);
         expect(count(cards[i], 'lucide-badge-check'), where).toBe(checked + (unit.verified.text ? 1 : 0));
@@ -73,16 +74,18 @@ describe('the learning map', () => {
     }
   });
 
-  it('fills one unit’s button at most: what is under way, else what is suggested', () => {
-    let both = 0;
+  it('fills one button on the page: Mira’s own, or that of the unit under way, else of the one suggested', () => {
+    let both = 0, hers = 0;
     for (const [name, path] of every) {
       const filled = parts(map(path)).cards.map((card, i) => buttons(card).some(b => b.main) && path.units[i].id).filter(Boolean);
       const under = path.units.find(u => u.under_way), suggested = path.units.find(u => u.suggested);
       if (under && suggested && under !== suggested) both += 1;
       const main = under ?? suggested;
-      expect(filled, name).toEqual(main ? [main.id] : []);
+      if (nextCard(path)) hers += 1;
+      expect(filled, name).toEqual(main && !nextCard(path) ? [main.id] : []);
     }
     expect(both).toBeGreaterThan(0);
+    expect(hers).toBeGreaterThan(0);
   });
 
   it('keeps a unit’s hints closed, and offers none where there are none', () => {

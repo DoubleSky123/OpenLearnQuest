@@ -71,7 +71,10 @@ def _insert_profile(db: Session, user_id: str, module_id: str, scope: str) -> No
 
 def lock_profile(db: Session, user_id: str, module_id: str, scope: str) -> LearnerProfile:
     """The student's profile row for this module and scope, created if needed,
-    locked until the transaction ends."""
+    locked until the transaction ends. What this transaction has already changed is written first:
+    the row is read again from the database, and facts added but not yet written would lose their
+    numbers (`last_seq`) to it."""
+    db.flush()
     row = db.execute(_profile_query(user_id, module_id, scope)).scalar_one_or_none()
     if row is None:
         _insert_profile(db, user_id, module_id, scope)
@@ -150,6 +153,37 @@ def withdrawn(db: Session, user_id: str, module_id: str, scope: str) -> dict[str
         return {}
     return {i: key for i, key in db.execute(select(TeachingInstance.id, TeachingInstance.item_key)
                                             .where(TeachingInstance.id.in_(ids)))}
+
+
+def withdrawn_after(db: Session, user_id: str, module_id: str, scope: str, seq: int) -> set[str]:
+    """The questions found faulty after this point of the record."""
+    return {i for p in db.execute(select(TeachingEvent.payload).where(
+        TeachingEvent.user_id == user_id, TeachingEvent.module_id == module_id, TeachingEvent.scope == scope,
+        TeachingEvent.kind == "evidence_invalidated", TeachingEvent.seq > seq)).scalars()
+        for i in (p or {}).get("instance_ids") or ()}
+
+
+def last_closed(db: Session, run: TeachingRun, until: int, *, whole: bool) -> str | None:
+    """The question closed last by this point of the record, in this plan or in any (`whole`)."""
+    q = select(TeachingEvent.instance_id).where(
+        TeachingEvent.user_id == run.user_id, TeachingEvent.module_id == run.module_id, TeachingEvent.scope == run.scope,
+        TeachingEvent.kind == "item_closed", TeachingEvent.seq <= until)
+    return db.execute((q if whole else q.where(TeachingEvent.run_id == run.id)).order_by(TeachingEvent.seq.desc()).limit(1)).scalar()
+
+
+def instances_of(db: Session, user_id: str, module_id: str, scope: str, seqs) -> set[str]:
+    """The questions these facts are about."""
+    return set(db.execute(select(TeachingEvent.instance_id).where(
+        TeachingEvent.user_id == user_id, TeachingEvent.module_id == module_id, TeachingEvent.scope == scope,
+        TeachingEvent.seq.in_(list(seqs)), TeachingEvent.instance_id.isnot(None))).scalars())
+
+
+def last_correction(db: Session, user_id: str, module_id: str, scope: str) -> int:
+    """The number of the last fact that withdrew a question, 0 without one. Whatever was decided
+    before it may rest on an answer that no longer counts."""
+    return db.execute(select(func.max(TeachingEvent.seq)).where(
+        TeachingEvent.user_id == user_id, TeachingEvent.module_id == module_id, TeachingEvent.scope == scope,
+        TeachingEvent.kind == "evidence_invalidated")).scalar() or 0
 
 
 HELP_KINDS = ("help_requested", "help_delivered", "help_shown", "help_declined")

@@ -695,7 +695,7 @@ def test_what_a_profile_told_goes_on_record_at_most_once_an_hour(agent, monkeypa
     said = dict(told.payload)
     which = {k: said.pop(k) for k in ("receipt", "as_of_seq", "issued_at")}
     assert which["as_of_seq"] == read_at and which["receipt"] and which["issued_at"]
-    assert said == {"placement": "place3", "attempt": page["attempt"], "report": "rp1", "path": "path2",
+    assert said == {"placement": "place3", "attempt": page["attempt"], "report": "rp1", "path": "path4",
                     "explained": ["lab:D2", "pb:P08"], "skills": ["KC03", "KC11"],
                     "suggestion": f"{page['attempt']}:front:mixed"}
     assert told.instance_id is None and told.run_id == run_of(agent).id

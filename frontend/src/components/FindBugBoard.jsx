@@ -112,13 +112,14 @@ export default function FindBugBoard({ question, onComplete, onError, onStateCha
  *   fixOptions  [{ key, label }]; wrongFix the key of the last wrong fix, wrongFixText under them
  *   onLine(line), onFix(key)
  *   fixedText   (optional) the repaired line, shown in its place when done
+ *   over        (optional) no more tries here: nothing is asked for any more (with `disabled`)
  *   listValues  the list drawn under the code; board: isMerge, l1Values, l2Values, goalPattern, cycleTo
  *
  * While the line is looked for, each line is a button (the keyboard can pick one).
  */
 export function FindBugView({ pseudocode, phase, foundLine = null, wrongLine = null, wrongLineText = null,
   fixOptions = [], wrongFix = null, wrongFixText = null, onLine, onFix, disabled = false, fixedText = null,
-  explanation = null, listValues, board }) {
+  explanation = null, over = false, listValues, board }) {
   const isDone = phase === 'done';
   const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600';
 
@@ -127,8 +128,9 @@ export function FindBugView({ pseudocode, phase, foundLine = null, wrongLine = n
       {/* Phase instructions */}
       <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
         <p className="text-amber-800 text-sm font-semibold">
-          {phase === 'identify' && '🐛 Click the line that contains the bug'}
-          {phase === 'fix'      && '🔧 Now choose the correct fix for line ' + (foundLine + 1)}
+          {over && 'This question is over'}
+          {phase === 'identify' && !over && '🐛 Click the line that contains the bug'}
+          {phase === 'fix'      && !over && '🔧 Now choose the correct fix for line ' + (foundLine + 1)}
           {phase === 'done'     && '✅ Bug found and fixed!'}
         </p>
       </div>

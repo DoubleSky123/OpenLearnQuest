@@ -203,7 +203,9 @@ def lesson_view(db: Session, run) -> dict:
     unit = next((u for u in curriculum.UNITS if u.id == (run.focus or {}).get("unit")), None)
     return {"operation": (run.focus or {}).get("operation"),
             "unit": ({"number": curriculum.UNITS.index(unit) + 1, "title": unit.title} if unit else None),
-            "concept_mastery": gm.get_concept_mastery_map(db, run.user_id)}
+            # the game's own percentages count an answer with help like one without. Beside what
+            # Mira says of the same answers (TA6.6 G) they would be a second, other verdict
+            **({} if runtime.path_on() else {"concept_mastery": gm.get_concept_mastery_map(db, run.user_id)})}
 
 
 # ── what the course knows about this lesson so far ─────────────────────────────

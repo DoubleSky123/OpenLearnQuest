@@ -1,0 +1,515 @@
+{
+ "version": "nx1",
+ "status": "draft",
+ "reviewed_by": null,
+ "reviewed_at": null,
+ "note": "TA6.6 Phases E to G. What Mira may suggest next, on the learning map and after each question, and the words the learner reads. Used only while TUTOR_AGENT_PATH=on. Every rule, number and sentence here is a draft until a teacher has read it. Change something only in a new file with a new version: a decision keeps the version it was made with.",
+ "bank": "tb1",
+ "unit_bank": "ub1",
+ "placement_words": "pb1",
+ "units": {
+  "front": {
+   "needs": [],
+   "core": [
+    "KC04",
+    "KC07",
+    "KC08",
+    "KC09"
+   ],
+   "also": [
+    "KC01",
+    "KC02",
+    "KC03"
+   ]
+  },
+  "walk": {
+   "needs": [
+    "KC02",
+    "KC03"
+   ],
+   "core": [
+    "KC03",
+    "KC05",
+    "KC06"
+   ],
+   "also": [
+    "KC04",
+    "KC07",
+    "KC08",
+    "KC09"
+   ]
+  },
+  "sweep": {
+   "needs": [
+    "KC05",
+    "KC07"
+   ],
+   "core": [
+    "KC07",
+    "KC09",
+    "KC11"
+   ],
+   "also": [
+    "KC05"
+   ]
+  },
+  "two_pointers": {
+   "needs": [
+    "KC05",
+    "KC06",
+    "KC07"
+   ],
+   "core": [
+    "KC11",
+    "KC12"
+   ],
+   "also": []
+  },
+  "compose": {
+   "needs": [
+    "KC06",
+    "KC07",
+    "KC11"
+   ],
+   "core": [
+    "KC10",
+    "KC12"
+   ],
+   "also": [
+    "KC11"
+   ]
+  }
+ },
+ "home": {
+  "KC01": "front",
+  "KC02": "front",
+  "KC03": "front",
+  "KC04": "front",
+  "KC05": "walk",
+  "KC06": "walk",
+  "KC07": "front",
+  "KC08": "front",
+  "KC09": "front",
+  "KC10": "compose",
+  "KC11": "sweep",
+  "KC12": "two_pointers"
+ },
+ "foundations": {
+  "KC01": [
+   "ub:U01",
+   "ub:U02"
+  ],
+  "KC02": [
+   "ub:U03",
+   "ub:U04"
+  ],
+  "KC03": [
+   "ub:U05",
+   "ub:U06"
+  ]
+ },
+ "not_for": {
+  "KC08": [
+   "insertIntoEmpty"
+  ]
+ },
+ "follow_up": {
+  "first": {
+   "KC07": {
+    "insertAtHead": [
+     "lab:find"
+    ],
+    "removeAtHead": [
+     "lab:find"
+    ]
+   },
+   "KC03": {
+    "insertAtTail": [
+     "lab:edgeName",
+     "lab:pair"
+    ]
+   },
+   "KC06": {
+    "insertAtTail": [
+     "op:removeAtTail:find_bug"
+    ],
+    "removeAtTail": [
+     "op:insertAtTail:find_bug"
+    ]
+   }
+  },
+  "transfer": {
+   "KC07": [
+    "op:deleteEntireList:fill_blank:line1",
+    "op:deleteEntireList:find_bug"
+   ],
+   "KC06": [
+    "op:insertAtPosition:find_bug",
+    "op:removeAtPosition:find_bug"
+   ],
+   "KC12": [
+    "op:sortList:find_bug",
+    "op:mergeSortedLists:find_bug"
+   ]
+  }
+ },
+ "limits": {
+  "strong_skills": 4,
+  "misses_before_easier": 2,
+  "checks_in_a_row": 1,
+  "checks_per_skill_in_a_lesson": 2,
+  "right_alone_before_a_check": 2,
+  "right_alone_to_leave": 2,
+  "taught_hours": 24,
+  "cards": 10,
+  "same_again_before_a_word": 4,
+  "short_questions_in_a_lesson": 4,
+  "later_skills_settle": 2,
+  "type_offered_again_after": 3
+ },
+ "words": {
+  "intro": {
+   "check": {
+    "title": "Your turn",
+    "text": "Take your time, then choose what you think."
+   },
+   "practice": {
+    "title": "Here is one to practise",
+    "text": "Take your time. There is a hint if you want one."
+   }
+  },
+  "decision": {
+   "continue": {
+    "title": "Keep going",
+    "label": "Next question"
+   },
+   "practice": {
+    "title": "Practise this idea",
+    "label": "Practise it"
+   },
+   "check": {
+    "title": "Try one on your own",
+    "label": "Start the check"
+   },
+   "review": {
+    "title": "Come back to this later",
+    "label": "Next question"
+   },
+   "move_on": {
+    "title": "Time for the next unit?",
+    "label": "Go to Unit {number}"
+   }
+  },
+  "unit_done": {
+   "title": "Unit {number} is done",
+   "stay": "Review Unit {number}",
+   "all": "All five units are done",
+   "map": "Back to the learning path"
+  },
+  "reason": {
+   "next_in_unit": "Next is {activity}.",
+   "start_unit": "Unit {number} is next. You would begin with {activity}.",
+   "after_help": "You had some help in a question that included {about}. One new question without hints shows whether it works on your own too.",
+   "after_help:practice": "You had some help in a question that included {about}. Here is one more, with hints if you want them.",
+   "after_miss": "{mistake} The next question is about {about}, in another place.",
+   "after_miss:practice": "{mistake} Here is another exercise about {about}, with hints if you want them.",
+   "after_miss:practice:same": "{mistake} Here is the same kind of question with a new list, so you can try that step again. Hints are there if you want them.",
+   "same_again": "{mistake} It happened more than once, so the next one is shorter and has hints.",
+   "same_again:practice:whole": "{mistake} It happened more than once, so here is that step again. You can open the hint before you choose.",
+   "need": "{cause} An exercise with hints comes first.",
+   "one_more": "Here is one more short question about {about}, with a hint if you want one.",
+   "uncertain": "{cause} {activity_cap} will show how it goes.",
+   "strong": "Your earlier answers were right on your own, so you can try a question without hints straight away.",
+   "more_than_again": "You have had this kind of question right without help more than once. A new question without hints shows more than another one like it.",
+   "new_kind": "{About} worked on your own before. Try the same idea in another kind of question.",
+   "new_place": "{About} worked on your own before. Try the same idea in a new place.",
+   "time_to_check": "It has been a while since {about} was checked. One new question shows whether it is still there.",
+   "no_new_question": "We have no new question about {about} here, so this one is practice. That is about our questions, not your answers.",
+   "unit_ready": "You did the main ideas of Unit {from_number} on your own. {later}",
+   "wait": "{About} is worth one more look, but not right after you have just seen how it works. It is kept for later.",
+   "you_skipped": "You left the last check about {about}. That is fine: it is kept for later.",
+   "not_yet": "{About} gets one more check later, in an exercise you have not met yet.",
+   "right_many_times": "You have had this kind of question right several times now. You can go on, or choose another unit.",
+   "not_checked": "“{operation}” is done. It is checked when every part was right on your own in a new question. One of those is next, without hints.",
+   "check_again": "“{operation}” was checked before. One new question without hints shows whether it still works on your own.",
+   "check_again:check:skill": "{About} was checked before. One new question without hints shows how it goes now.",
+   "basic": "You have worked on {about}. It is checked when it was right on your own in a few new questions. One of those is next, without hints.",
+   "unit_done": "You put every operation of Unit {from_number} in order without a mistake. Unit {number} is next, and begins with {activity}. {later}",
+   "all_done": "You put every operation in order without a mistake. Your learning path shows what is not checked yet. Every unit stays open for a review."
+  },
+  "cause": {
+   "again": "{About} went wrong in more than one question.",
+   "unclear": "It is not clear yet how {about} goes."
+  },
+  "when": {
+   "fixed": "At first,",
+   "now": "This time,",
+   "before": "In an earlier question,"
+  },
+  "mistake": {
+   "move-before-link": "head moved before the new node was linked, so the old list was lost.",
+   "unlinked-new-node": "the new node was not linked to the rest of the list.",
+   "link-one-too-far": "the new node was linked one node too far along.",
+   "alias-not-new": "no new node was made, so there was nothing new to link in.",
+   "null-head-is-node": "an empty list was treated as if it had a first node.",
+   "free-wrong-node": "the wrong node was deleted.",
+   "free-before-unlink": "a node was deleted while the list still needed its arrow.",
+   "forget-free": "the removed node was not deleted.",
+   "start-past-head": "the walk started one node too late.",
+   "walk-off-end": "the walk went past the last node.",
+   "stop-on-target": "the walk stopped one node too late.",
+   "stop-too-early": "the walk stopped too early.",
+   "double-step": "the walk jumped over a node at each step.",
+   "save-wrong-node": "the wrong node was kept for later.",
+   "move-pointer-not-link": "a pointer moved, but no arrow in the list changed.",
+   "advance-after-free": "a deleted node was used to find the next one.",
+   "overwrite-before-save": "an arrow was changed before the next node was kept.",
+   "tail-not-null": "the new last node still pointed into the list.",
+   "wrong-result-pointer": "the result was read from the wrong pointer.",
+   "guard-slow": "the loop condition looked at the slow pointer, not the fast one.",
+   "meet-check-outside": "slow and fast were compared only after the loop.",
+   "drop-remainder": "the rest of one list was left out.",
+   "missing-base-case": "a list with one node was still split.",
+   "no-cut": "the list was not cut in two."
+  },
+  "missed": {
+   "locate": "another line was picked as the bug.",
+   "repair": "the bug was found, but the fix did not mend it.",
+   "order": "the lines were in an order that does not work.",
+   "fill": "one blank was not right.",
+   "pick": "the answer about this was not right."
+  },
+  "activity": {
+   "practice": "an exercise with hints (“{title}”)",
+   "check": "a short check without hints (“{title}”)",
+   "review": "a short check without hints (“{title}”)",
+   "continue": "“{title}”"
+  },
+  "note": {
+   "check": "A check is one question, one try, no hints. A miss never undoes what you have done.",
+   "foundation": "Practice only: it is not used to check a skill.",
+   "practice": null
+  },
+  "remaining": {
+   "open_check": "Topics still to check on your own: {names}.",
+   "not_seen": "Not looked at yet: {names}.",
+   "no_questions": "Not fully checked yet: {names}. We have too few different questions about this. That is about our questions, not your answers.",
+   "nothing": null
+  },
+  "later": {
+   "some": "Mira will come back to {names} later.",
+   "none": "Come back for a review whenever you like."
+  },
+  "instead": {
+   "check": "Check {operation} instead",
+  "check:basic": "Try one on your own instead",
+   "practice": "Practise with hints instead",
+   "continue": "Go on with the unit instead"
+  },
+  "map": {
+   "lesson": "{reason} This comes from your lessons so far.",
+   "begin": "You would begin with {activity}.",
+   "unsure": "You can start Unit {number} now. If you like, one short check first shows whether it is a good place to begin.",
+   "quick": "Quick check",
+   "left": "Unit {number} is done. Not everything in it is checked yet. You can try one new question without hints, or go through the unit again.",
+   "start": "Start Unit {number}",
+   "follow": "Follow Mira’s suggestion: Unit {suggested}",
+   "changed": "This suggestion has changed since you opened the page. {reason}",
+   "gone": "That suggestion is no longer open. Here is what Mira suggests now.",
+   "changed_title": "Mira has a new suggestion",
+   "instead": "{begin} instead"
+  },
+  "outcome": {
+   "session": {
+    "title": "This lesson",
+    "text": {
+     "none": "No question finished.",
+     "one": "1 question finished.",
+     "many": "{n} questions finished."
+    }
+   },
+   "tutor": {
+    "title": "What Mira suggests"
+   },
+   "course": {
+    "title": "Your progress in the unit",
+    "text": "{done} of {total} operations done."
+   },
+   "verified": {
+    "title": "Checked on your own",
+    "text": {
+     "none": "Nothing in this unit is checked yet. That takes new questions, without hints, in different kinds of exercise.",
+     "some": "Topics checked so far: {names}."
+    }
+   }
+  },
+  "tell": {
+   "lab:move": "p was at 21. The arrow out of 21 leads to 38, so p = p.next puts p at 38.",
+   "lab:pair": "The walk goes from 11 to 32, so the arrow out of 11 has to lead to 32.",
+   "lab:guard": "p is at 10, and the arrow out of 10 leads to 20. So p.next is not NULL, and the loop runs.",
+   "lab:walk": "p moves while there is a next node. After 26 there is none, so p stops at 26.",
+   "lab:loopBug": "p != NULL lets p walk off the end. p.next != NULL looks one arrow ahead, so p stops at 12.",
+   "lab:find": "Line 2 moved head to 9 too early. After that nothing pointed to 22, and line 3 linked 9 to itself.",
+   "lab:fix": "The arrow out of 9 has to lead to 22 while head is still there. Only then can head move to 9.",
+   "lab:order": "The new node has to exist, and curr has to be at 65, before the arrow out of 65 can lead to 69.",
+   "lab:tail": "curr is at 65, the last node. 69 joins the list when the arrow out of 65 changes, and that arrow is curr.next.",
+   "lab:unlink": "28 becomes the last node, so the arrow out of 28 has to lead to NULL. temp still holds 43.",
+   "lab:oneNode": "65 is the only node in the list, so the arrow out of 65 has to lead to 69.",
+   "lab:edgeName": "curr is the node 65. The arrow out of it is curr.next.",
+   "lab:front": "n is the node 6. The arrow out of it is n.next, so n.next = head links 6 to 10."
+  },
+  "checked": {
+   "right": {
+    "title": "On your own",
+    "text": "Right, without a hint. This time {about} worked on your own."
+   },
+   "wrong": {
+    "title": "Not this time",
+    "text": "This check is over, and what you have done stays done. {told}"
+   },
+   "bug_line": "Line {line} does its job. The bug is in line {bug}. {why}",
+   "null": "it needs the {part} of a node, but there is only NULL",
+   "saved": {
+    "title": "Saved",
+    "text": "Your answer is saved."
+   },
+   "bug": {
+    "insertAtHead:bug0-s3": "head.next is the second node, so the arrow out of the new node passes over the first one, and the list loses it.",
+    "insertAtHead:bug1-s1": "The arrow out of the new node leads back to the new node itself, so the rest of the list is never joined to it.",
+    "insertAtHead:bug2-s2": "The arrow out of the new node leads to NULL, so when head moves to the new node, the old list is lost.",
+    "insertAtTail:bug0-s1": "The line puts back what was already there, so no arrow changes and the new node never joins the list.",
+    "insertAtTail:bug1-s2": "The loop goes on until curr is NULL. Then curr is at no node, and there is no arrow to change.",
+    "insertAtTail:bug2-s3": "The loop stops one node too early, so the new node takes the place of the last node, and that one is lost.",
+    "removeAtHead:bug0-s1": "The line leaves head where it is, so the next line deletes the node head still points to.",
+    "removeAtHead:bug1-s2": "head has already moved to the next node, so this deletes the new first node. The node that was removed is never deleted.",
+    "removeAtHead:bug2-s3": "temp has to hold the node that goes away, the first one. Here it holds the second one, so the wrong node is deleted.",
+    "removeAtTail:bug0-s2": "The loop stops at the last node. To take that node out, curr has to stop at the node before it.",
+    "removeAtTail:bug1-s1": "The arrow out of the new last node leads back to the same node. It has to lead to NULL, so that the list ends there.",
+    "removeAtTail:bug2-s3": "After the loop, curr.next is the last node and curr.next.next is NULL. So temp holds no node, and the last node is never deleted.",
+    "insertIntoEmpty:bug0-s1": "This leaves the list empty. head has to point to the new node.",
+    "insertIntoEmpty:bug1-s2": "In an empty list head is NULL, so there is no node whose arrow could change. head itself has to point to the new node.",
+    "insertIntoEmpty:bug2-s3": "The arrow out of the new node leads to NULL, so head becomes NULL and the list stays empty. head has to point to the new node itself.",
+    "deleteEntireList:bug0-s2": "The walk starts at the second node, so the first node is never deleted.",
+    "deleteEntireList:bug1-s1": "The line changes nothing, so head still points to a node that was deleted.",
+    "deleteEntireList:bug2-s3": "After free(curr) the node is gone, and its arrow with it. temp was kept for that moment: it holds the next node.",
+    "insertAtPosition:bug0-s3": "curr is the node before the new one. Its arrow would lead to the new node, and the arrow out of the new node back to it, so the rest of the list is lost.",
+    "insertAtPosition:bug1-s1": "The line puts back what was already there, so no arrow changes and the new node never joins the list.",
+    "insertAtPosition:bug2-s2": "The loop takes one step too many. curr has to stop at the node before the place for the new one.",
+    "removeAtPosition:bug0-s3": "The arrow out of curr leads to temp already, so nothing changes, and temp is still in the list when it is deleted.",
+    "removeAtPosition:bug1-s1": "curr is the node before the one that was taken out, and it is still in the list. The node to delete is in temp.",
+    "removeAtPosition:bug2-s2": "The loop takes one step too many. curr stops at the node to remove, so the node after it is taken out instead.",
+    "reverseList:bug0-s3": "curr.next was changed a moment ago and leads backwards now. temp was kept for this: it holds the next node.",
+    "reverseList:bug1-s1": "After the loop curr is NULL, so the list would be empty. The new first node is in prev.",
+    "reverseList:bug2-s2": "The old first node becomes the last one, so its arrow has to lead to NULL. With prev = head it leads back to the node itself.",
+    "mergeSortedLists:bug0-s2": "The two sides are the wrong way round: when l1 has nodes left, this joins l2, which is empty, and the rest of l1 is lost.",
+    "mergeSortedLists:bug1-s1": "dummy is only a helper node in front of the list. The merged list begins at dummy.next.",
+    "mergeSortedLists:bug2-s3": "With || the loop still runs when one list has no nodes left. Then there is no node to read a value from.",
+    "detectCycle:bug0-s3": "Here fast takes one step at a time, just like slow. They are always at the same node, so they meet in every list, with a cycle or without.",
+    "detectCycle:bug1-s1": "When the two pointers meet, there is a cycle. So the answer at that point has to be true.",
+    "detectCycle:bug2-s2": "In a list with a cycle the loop never ends, so a comparison after it never runs. The pointers have to be compared inside the loop.",
+    "sortList:bug0-s3": "The last node of the first half is also the first node of the second half here, so the two halves share a node.",
+    "sortList:bug1-s1": "The first half is sorted twice, and the second half is left out.",
+    "sortList:bug2-s2": "The list was not cut, so the first half is still the whole list. It never gets shorter, and the sorting never ends."
+   }
+  },
+  "short_wrong": {
+   "title": "Look again",
+   "text": "{told} Try again."
+  },
+  "waiting": {
+   "title": "One moment",
+   "text": "I am looking at what comes next. You can also go on now.",
+   "map": "I am looking at your last answers. You can also open any unit now."
+  },
+  "again": {
+   "title": "Let me choose again",
+   "text": "One of your earlier questions had a mistake in it. It was not your mistake, and your answer there does not count any more. What I said here came from it, so I will choose your next question again.",
+   "label": "Next question"
+  },
+  "stay": "Stay in Unit {number}",
+  "repeat": {
+   "title": "This happened before",
+   "before_after": "Before {line} ran, a walk from {name} reached {before}. After it, the same walk reaches {after}. The same thing happened in an earlier question. You need a way to reach {node} while you change the links.",
+   "nothing": "no node"
+  },
+  "lost": {
+   "move": "When you moved {name}, it began pointing to {now}.",
+   "move_null": "When you moved {name}, it became NULL.",
+   "link": "When you changed the arrow out of {node}, it began leading to {now}.",
+   "link_null": "When you changed the arrow out of {node}, it began leading to NULL.",
+   "free": "When you deleted {node}, its arrow was gone too.",
+   "loop": "The next line used that new value, so {now} now points to itself.",
+   "loop_later": "A later line used that new value, so {now} now points to itself.",
+   "end": "The old chain still exists. You need a way to reach its first node while you change the links.",
+   "end_one": "The node {node} still exists. You need a way to reach it while you change the links.",
+   "end_rest": "The rest of the list still exists. You need a way to reach it while you change the links."
+  },
+  "leave": "Choose another unit"
+ },
+ "waits_for_the_teacher": [
+  {
+   "about": "Which skills must a unit show before Mira suggests the next one? They were read from what each unit's questions ask, not from a syllabus (`units.core`).",
+   "now": "Unit 1: a new node, keeping the rest of the list, linking in, taking out. Unit 2: pointer or arrow, walking, where to stop. Unit 3: keeping the rest, taking out, two pointers. Unit 4: two pointers, every node in the right list. Unit 5: the smallest lists, every node in the right list."
+  },
+  {
+   "about": "Which earlier skills make a unit a fair place to start (`units.needs`)?",
+   "now": "Unit 1: none. Unit 2: moving a pointer, pointer or arrow. Unit 3: walking, keeping the rest. Unit 4: walking, where to stop, keeping the rest. Unit 5: where to stop, keeping the rest, two pointers. The learner may open any unit all the same."
+  },
+  {
+   "about": "When does a learner count as strong enough to start with a check instead of practice (`limits.strong_skills`)?",
+   "now": "Four skills shown on their own, and none that clearly needs practice. Where the answers were mixed, that learner gets a check without hints first."
+  },
+  {
+   "about": "After how many mistakes on one skill should the next question be shorter (`limits.misses_before_easier`)?",
+   "now": "After the second question missed on it: a question with two blanks, with hints. Where two blanks cannot ask that line, the same three blanks again."
+  },
+  {
+   "about": "Which question checks a skill after a mistake, and where is the same idea tried in a new place (`follow_up`)?",
+   "now": "For the lost list (KC07): the diagram question with a new list and new names, later the first line of deleting the whole list. That order is the plan's own example. For the others: another kind of question, and another operation where the bank has one."
+  },
+  {
+   "about": "Are the six new questions for Unit 1 right, and may they count as evidence (`unit1_bank.v1.json`)?",
+   "now": "They are practice only. Nothing answered there can verify a skill."
+  },
+  {
+   "about": "When may Mira suggest the next unit (`limits.right_alone_to_leave`)?",
+   "now": "When every main skill of the unit was right without help in two kinds of question (in fewer when there are not two), and nothing is open that could still be checked. A skill that was missed, was right again since, and has no new question left in the bank does not keep the learner there: she says she will come back to it. She never calls the unit mastered, and no number of finished questions is enough by itself."
+  },
+  {
+   "about": "When does Mira ask for what an operation still needs to be checked, and when does she send a learner to the next unit (reasons `not_checked` and `unit_done`)?",
+   "now": "An operation is done after an ordering without a mistake. From then on one new question without hints comes between the course's own questions, until every step, the smallest lists and the whole operation were right on one's own. When the whole unit is done, the next unit comes first and those questions wait: beside it, on the map, and first once nothing else is left. What is still open after a mistake or after help comes before both."
+  },
+  {
+   "about": "When does Mira say that this kind of question has come right often enough (`limits.same_again_before_a_word`)?",
+   "now": "When the last four questions about one skill were right without help and no new check is left to put in between. She says it once in a lesson, and the learner decides."
+  },
+  {
+   "about": "Are Mira's sentences right for your students (`words`)? After a missed check on a diagram she gives the answer (`words.tell`), and after a line that lost a part of the list she says what that line did (`words.lost`).",
+   "now": "Every sentence is a draft and is used as it stands. A question whose answer was given is never a check again."
+  },
+  {
+   "about": "How many short questions about arrows should come before code, for a learner who missed them at the start (`limits.short_questions_in_a_lesson`)? And when is that need over (`limits.later_skills_settle`)?",
+   "now": "Up to four in one lesson, one after the other. It is over when one of them was right at the first try without a hint, when both about a skill were done, or when two later skills that rest on it were right on their own."
+  },
+  {
+   "about": "Reading an arrow (KC01), moving a pointer (KC02) and making a new node (KC04) are basics that no operation shows by itself, so 13 small questions about a diagram were written for them (`check_bank.v1.json`, N1 to N13). Are they right, and may they count?",
+   "now": "They count, as a draft. A learner who missed such a basic at the start, or worked on it, gets one of them between the course's own questions once an operation of Unit 1 is done, until three kinds were right on their own (reason `basic`)."
+  },
+  {
+   "about": "Does the empty list (KC10) belong to the main skills of Unit 1? Insert into Empty List is one of its operations.",
+   "now": "No. It is a main skill of Unit 5 only."
+  },
+  {
+   "about": "Two of the short questions (U05 and U06) show the line newNode.next = head, which is a blank in Insert at Head. Is an answer to that blank still the learner's own right after them?",
+   "now": "Yes. The short questions are not counted as help for later questions."
+  },
+  {
+   "about": "Where should a learner begin who got every question at the start right: with one check in the hardest unit, with a check in Unit 1, or with Unit 5 from its start?",
+   "now": "With one check without hints in Unit 5, the unit the profile names. Every other unit can be opened as well."
+  },
+  {
+   "about": "Insert into Empty List asks about linking a new node in (KC08), but its right line only moves head. Should that question count for this skill?",
+   "now": "Its mapping is left as it is, so an answer there still counts. Mira does not choose it to practise or check linking (`not_for`)."
+  }
+ ]
+}

@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from app.config import settings
 from app.models import User
 from app.models.teaching import TeachingDecision, TeachingEvent
-from app.services.teaching import teacher
+from app.services.teaching import check_bank, teacher
 
 from test_teaching_events import _keys, _script, agent, answer  # noqa: F401  (agent is a fixture)
 from test_teaching_policy import pick, start_tail
@@ -215,6 +215,8 @@ def test_every_rule_the_policies_can_name_has_teacher_words():
                         names.add(v.value)
     names.discard(None)
     assert names, "no rule names found"
+    from app.services.teaching import tutoring
+    names |= {f"mira.{k}" for k in tutoring.LINE_KINDS}            # Mira's own lines in Group B
     assert names <= set(teacher.RULE_WORDS), sorted(names - set(teacher.RULE_WORDS))
 
 
@@ -276,6 +278,10 @@ def test_the_teachers_sheet_holds_every_line_a_student_can_see(tmp_path):
     assert len(new) == 12
     want += [x for it in new.values() for x in (it["task"]["title"], it["task"]["prompt"],
                                                 *(o["label"] for o in it["options"] if "label" in o))]
+    from app.services.teaching import next_rules                                  # what comes next (TA6.6 E to G)
+    want += [t for _, _, t in next_rules.texts()]
+    says = [r for r in rows if r["key"].startswith(("next:reason", "next:mistake", "next:tell", "next:lost", "next:outcome"))]
+    assert len(says) > 60 and all(r["risk"] == "high" for r in says)
     assert not [w for w in want if w not in texts]
     assert all(r["why"] for r in rows if r["risk"] == "high")
     assert [r["risk"] for r in rows] == sorted((r["risk"] for r in rows), key=lambda x: x != "high")   # high first
@@ -287,14 +293,16 @@ def test_the_teachers_sheet_holds_every_line_a_student_can_see(tmp_path):
     assert teaching_tool.lines_cmd(sheet) == 0
     from openpyxl import load_workbook
     wb = load_workbook(sheet)
-    assert wb.sheetnames == ["Read me", "Lines", "Misconceptions", "Decisions"]
+    assert wb.sheetnames == ["Read me", "Lines", "Check questions", "Misconceptions", "Decisions"]
+    asked = list(wb["Check questions"].iter_rows(min_row=2, values_only=True))
+    assert len(asked) == len(check_bank.items()) and all(all(r[k] not in (None, "") for k in (1, 2, 3, 4, 5, 6, 8, 10)) for r in asked)
     assert any("Not on that sheet" in str(c.value) for c in wb["Read me"]["A"])     # it does not claim to be everything
     assert wb["Lines"].max_row == len(rows) + 1 and wb["Misconceptions"].max_row == len(mc.CATALOG) + 1
     # what a teacher still has to decide about the starting point, the profile and the map (TA6.6)
     todo = teaching_tool.open_decisions()
     assert wb["Decisions"].max_row == len(todo) + 1 and all(d["about"] and d["now"] for d in todo)
     asked = {d["about"] for d in todo}
-    for file in (placement_engine.load(), said):
+    for file in (placement_engine.load(), said, next_rules.load()):
         assert {d["about"] for d in file["waits_for_the_teacher"]} <= asked
 
 
@@ -302,6 +310,6 @@ def test_the_tool_says_what_no_teacher_has_read_yet(agent, capsys):
     import teaching_tool
     teaching_tool.status(agent.db)
     said = capsys.readouterr().out
-    for what in ("questions pb1", "rules pr1", "words rp1"):
+    for what in ("questions pb1", "rules pr1", "words rp1", "next steps nx1", "Unit 1 short questions ub1"):
         assert f"{what}: DRAFT, not reviewed by a teacher" in said
 

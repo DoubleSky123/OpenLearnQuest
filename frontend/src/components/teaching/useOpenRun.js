@@ -8,17 +8,19 @@ import { useTransport } from './transport';
  * holds the state, opener.js sends the requests): a question of the server's or a problem is
  * shown there, and the next page starts with its first screen ready. `onOpened(view)`.
  * `receipt`: from the learning map, the one of the page on screen
- * (teachingApi.lessonBody).
+ * (teachingApi.lessonBody). `onChanged()`: the suggestion that was pressed is gone, so the page it
+ * stood on is read again behind the server's question.
  */
-export function useOpenRun(onOpened, receipt = null) {
+export function useOpenRun(onOpened, receipt = null, onChanged = null) {
   const { sendMove, readRun } = useTransport();
   const [state, send] = useReducer(openReducer, IDLE);
   const requests = useMemo(() => createOpener({ sendMove, readRun }, send), [sendMove, readRun]);
   useEffect(() => () => requests.stop(), [requests]);
 
-  const open = (move, at) => requests.open(move, at, receipt, onOpened);
-  const choose = chosen => requests.choose(chosen, state, receipt, onOpened);
-  const retry = () => requests.retry(state, onOpened);
+  const after = async sent => { if (await sent === 'changed') onChanged?.(); };
+  const open = (move, at) => after(requests.open(move, at, receipt, onOpened));
+  const choose = chosen => after(requests.choose(chosen, state, receipt, onOpened));
+  const retry = () => after(requests.retry(state, onOpened));
 
   /** Back: whatever was on its way is let go. */
   const close = useCallback(() => {

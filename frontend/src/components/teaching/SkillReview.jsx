@@ -23,9 +23,9 @@ export default function SkillReview({ onChallenge }) {
       <h2>Your skills across practice sessions</h2>
       {skills.map(skill =>
         <details key={skill.id}>
-          <summary>{skill.name}{skill.status === 'verified' && ' · Verified'}</summary>
+          <summary>{skill.name}{skill.status === 'verified' && ' · Checked'}</summary>
           <p>{skill.says}</p>
-          {skill.checked_on && <p>Last verified · <span className="ta-day">{skill.checked_on}</span></p>}
+          {skill.checked_on && <p>Last checked · <span className="ta-day">{skill.checked_on}</span></p>}
           {skill.sources?.length > 0 && <>
             <h3>Independent work</h3>
             <ul>{skill.sources.map((source, i) => <li key={i}>{sourceName(source)}

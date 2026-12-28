@@ -75,14 +75,15 @@ export function bugListValues(task, done) {
 /**
  * The ordering board: the blocks placed (in order) and the ones left in the pool.
  * `placed` = block ids the student put down (the page's selection). On the result
- * screen the selection is spent: the order shown is the one the server accepted
- * (`result.choice`, one line per block).
+ * screen the selection is spent: the order shown is the one the server accepted, or the one
+ * a check without hints was missed with (`result.choice`, one line per block; `over`: no more tries).
  */
 export function orderBoard(task, placed, result) {
   const blocks = task.blocks || [];
   const byId = Object.fromEntries(blocks.map(b => [b.id, b]));
   const slots = task.slots ?? 0;
-  if (result?.outcome === 'correct' && result.complete && typeof result.choice === 'string') {
+  if (result?.complete && typeof result.choice === 'string') {
+    const right = result.outcome === 'correct';
     const lines = result.choice.split('\n');
     const left = [...blocks];
     for (const line of lines) {
@@ -90,7 +91,7 @@ export function orderBoard(task, placed, result) {
       if (i >= 0) left.splice(i, 1);
     }
     return { placed: lines.map((label, i) => ({ id: 'accepted' + i, label })), pool: left, full: true,
-      wrong: false, correct: true };
+      wrong: !right, correct: right, ...(right ? {} : { over: true }) };
   }
   const ids = (placed || []).filter(id => byId[id]);
   const full = slots > 0 && ids.length === slots;
@@ -134,7 +135,10 @@ export function lessonTurn(view) {
   const t = view.teacher_turn;
   if (!t?.text || (t.instance_id ?? null) !== (view.task?.instance_id ?? null)) return null;
   const key = String(t.turn_id || '').replace(/^tt\d+-/, '');
-  const buttons = (t.buttons || []).filter(b => (view.actions || []).includes(b.action));
+  const advised = adviceOf(view);
+  const said = (t.buttons || []).filter(b => (view.actions || []).includes(b.action));
+  // the way on stands with her advice, once; without its button her line stays up all the same
+  const buttons = advised ? said.filter(b => b.action !== 'next') : said;
   return {
     id: t.turn_id,
     rev: t.revision ?? null,
@@ -151,7 +155,62 @@ export function lessonTurn(view) {
     answersQuestion: !!t.answers_question,
     praise: t.intent === 'praise',
     source: 'server',
+    ...(t.video ? { video: t.video } : {}),
+    // what Mira teaches in a conversation is there until something new happens: it is read beside
+    // the board, line by line, and a timer would take it away in the middle
+    ...(buttons.length < said.length || (converses(view) && TEACHES.has(key)) ? { stays: true } : {}),
   };
+}
+
+// ── a conversation with Mira (Group B on a lesson question: the server then sends `thread`) ─────
+
+const TEACHES = new Set(['game_teach', 'game_ask', 'game_answer', 'game_solution', 'game_back']);
+/** Does Mira talk this exercise through with the student? The server says so by sending what was said. */
+export const converses = view => Array.isArray(view.thread);
+
+const YOUTUBE = new Set(['www.youtube.com', 'youtube.com', 'm.youtube.com', 'youtu.be']);
+/** The video under her words: only a YouTube page over https, whatever was sent. `focus`: what to
+ * look for in it, unless her words say it already. Null when there is none to open. */
+export function videoCard(turn) {
+  const video = turn?.video;
+  if (!video) return null;
+  let url;
+  try { url = new URL(video.url); } catch { return null; }
+  if (url.protocol !== 'https:' || !YOUTUBE.has(url.hostname)) return null;
+  const said = video.focus && (turn.text || '').toLowerCase().includes(video.focus.toLowerCase());
+  return { url: url.href, title: video.title || 'A short video', focus: said ? null : video.focus ?? null, helpId: video.help_id ?? null };
+}
+
+/** The whole solution's card: null, on offer, or open with what the server worked out. */
+export function solutionOf(view) {
+  const s = view.solution;
+  if (!s?.available) return null;
+  return s.opened && Array.isArray(s.steps) ? { ...s, open: true, helpId: s.help_id ?? null }
+    : view.actions.includes('solution') ? { open: false } : null;
+}
+
+const TRIED = { fill_blank: 'You tried', find_bug: 'You picked', ordering: 'You put the lines in an order' };
+/**
+ * What was said on this exercise before the line on screen, oldest first: { id, who, text, code,
+ * verdict, title, video }. The server keeps no word a student typed. `said` holds them for as long
+ * as this page is open ({ revision: words }), and after a refresh the row says only that they asked.
+ * `asked`: the question shown over her answer already, which is then not repeated here.
+ */
+export function earlierRows(view, said = {}, asked = null) {
+  if (!converses(view)) return [];
+  const rows = view.thread.map((e, i) => {
+    const id = `${e.rev}-${e.who}-${i}`;
+    if (e.who === 'mira') return { id, rev: e.rev, who: 'mira', title: e.title ?? null, text: e.text, asks: e.asks ?? null, video: videoCard({ video: e.video }) };
+    if (e.did === 'answered') {
+      const one = view.task?.kind !== 'ordering' && e.choice && !e.choice.includes('\n');
+      return { id, rev: e.rev, who: 'student', text: TRIED[view.task?.kind] ?? 'You answered', code: one ? e.choice : null,
+        verdict: e.outcome === 'correct' ? 'right' : 'not quite' };
+    }
+    if (e.did === 'asked') return { id, rev: e.rev, who: 'student', asked: true, text: said[e.rev] ?? 'You asked Mira a question.', own: !!said[e.rev] };
+    return { id, rev: e.rev, who: 'student', text: `You ${e.did}.` };
+  });
+  const last = rows.findLastIndex(r => r.asked);
+  return asked && last >= 0 ? rows.filter((_, i) => i !== last) : rows;
 }
 
 // Praise is said once per turn (TA6.5 §8: dedupe praise by the turn's stable identity
@@ -207,7 +266,8 @@ export function thinkingLine(view) {
 export function askedAbove(asked, view, turn) {
   if (!asked?.inTurn || !asked.question) return null;
   if (view.pending?.about === 'question' && (view.revision ?? -1) === asked.rev) return asked.question;
-  if (turn?.answersQuestion && turn.rev != null && asked.rev != null && turn.rev > asked.rev) return asked.question;
+  // at the same revision when nobody had to be waited for (the model is switched off)
+  if (turn?.answersQuestion && turn.rev != null && asked.rev != null && turn.rev >= asked.rev) return asked.question;
   return null;
 }
 
@@ -226,6 +286,63 @@ export function resultMoves(view) {
   return out;
 }
 
+// ── what comes next (TA6.6 E-G; the server sends none of it while its path is off) ─────
+
+/** Was this finished question missed? Only a check without hints ends that way: any other
+ * question goes on until it is right. */
+export const missedCheck = view => view.screen === 'result' && view.result?.outcome === 'wrong';
+
+/** Mira's advice on a finished question, or null when she gives none: `waiting` while it is still
+ * being chosen. Every word of it is the server's. */
+export function adviceOf(view) {
+  const advice = view.screen === 'result' ? view.advice : null;
+  return advice && (advice.waiting || advice.kind) ? advice : null;
+}
+
+/**
+ * The buttons with her advice, the main one first. An `action` is a move of this lesson; `open` is
+ * the next unit, opened like one on the map. Only what the screen accepts, and until she has
+ * chosen (or if she does not) the way on is what it always was.
+ */
+export function adviceMoves(view) {
+  const advice = adviceOf(view);
+  if (!advice || advice.waiting) return resultMoves(view);
+  const can = action => view.actions.includes(action);
+  const { go, stay, instead, leave } = advice;
+  const out = [];
+  if (go?.do === 'unit' && go.operation) out.push({ open: { do: 'lesson', operation: go.operation, choice: 'move_on' }, label: go.label, primary: true });
+  else if (go?.do === 'map') out.push({ leave: true, label: go.label, primary: true });      // every unit is done: the way on is the map
+  else if (can('next')) out.push({ action: 'next', label: go?.label ?? nextLabel(view), primary: true });
+  if (stay && can('next')) out.push({ action: 'next', label: stay.label, primary: false });
+  if (instead && can('instead')) out.push({ action: 'instead', label: instead.label, primary: false, quiet: true });
+  if (leave) out.push({ leave: true, label: leave.label, primary: false, quiet: true });
+  return out.length ? out : resultMoves(view);
+}
+
+/** A diagram question of the lab inside a lesson: a short exercise with hints, or a check without
+ * them. (The warm-up's are `warmUpOf`.) Null on anything else. */
+export function shortQuestionOf(view) {
+  const { task, screen, activity } = view;
+  if (task?.kind !== 'lab' || task.purpose === 'diagnose' || !['task', 'result'].includes(screen)) return null;
+  const check = activity?.kind === 'check' || ['challenge', 'transfer'].includes(task.purpose);
+  return { check, submit: check ? 'Submit my answer' : 'Check my answer' };
+}
+
+// the lab's one ordering exercise takes four of its five lines, and does not say so in a field
+const LAB_LINES = 4;
+/** Is the answer to a diagram question whole, so that it can be sent? */
+export function labWhole(task, answer) {
+  return labReady(answer) && (task.pick !== 'order' || answer.blocks?.length === (task.slots ?? LAB_LINES));
+}
+
+/** Help on a diagram question of a lesson: its hint in words, or the line to watch run. Null on
+ * the warm-up's own example, which stands before any question. */
+export function shortHelpOf(view) {
+  if (view.screen !== 'help' || !view.task || view.task.purpose === 'diagnose' || !view.help) return null;
+  return { demo: view.help.demo ?? null, text: view.help.text ?? null, helpId: view.help.help_id ?? null,
+    back: view.actions.includes('continue') ? labelFor(view, 'continue', 'Back to the question') : null };
+}
+
 // The banners of the game (AgenticSession): why this question comes now.
 export const BANNER_ICON = { review: '🔁', detour: '🔀', remediate: '🎯' };
 export const BANNER_STYLE = {
@@ -235,13 +352,16 @@ export const BANNER_STYLE = {
 };
 
 /** What the page confirms it showed (POST /shown), each once it was visible. */
-export function lessonShownIds(view, { animationOpen = false, miraSeen = false } = {}) {
+export function lessonShownIds(view, { animationOpen = false, miraSeen = false, solutionOpen = false } = {}) {
   const out = {};
   if (view.screen === 'task' && view.task?.instance_id) out.task = view.task.instance_id;
   if (view.screen === 'help' && view.help?.help_id) out.help = view.help.help_id;      // the warm-up's example
   if (miraSeen && view.teacher_turn?.help_id && (view.teacher_turn.instance_id ?? null) === (view.task?.instance_id ?? null)) {
-    out.mira = view.teacher_turn.help_id;
+    if (view.teacher_turn.help_id !== view.solution?.help_id) out.mira = view.teacher_turn.help_id;
+    if (view.teacher_turn.video?.help_id) out.video = view.teacher_turn.video.help_id;
   }
+  // her line about the whole solution is not the solution: that is on screen when its card is
+  if (solutionOpen && view.solution?.help_id) out.solution = view.solution.help_id;
   if (animationOpen && view.effect?.help_id) out.animation = view.effect.help_id;
   if (view.final_hint?.answer && view.final_hint.help_id) out.finalHint = view.final_hint.help_id;
   return out;
@@ -324,3 +444,16 @@ export function canAskLesson(view) {
   if (!['task', 'result'].includes(view.screen)) return false;
   return ['practice', 'review'].includes(view.task?.purpose);
 }
+
+/**
+ * May the question box stay open while Mira is thinking? Yes while a decision about this very
+ * question is on its way: a learner who has begun to write keeps the box, the words and the focus.
+ * (canAskLesson says when a question starts from a quiet screen.)
+ */
+export function canWriteLesson(view) {
+  return canAskLesson(view) || (!!THINKING_LINE[view.pending?.about] && canAskLesson({ ...view, pending: null }));
+}
+
+/** Is Mira busy with something the learner asked for (help, a question)? A second question waits
+ * for that. An explanation nobody asked for gives way: the server drops it for the question. */
+export const answeringLearner = view => ['help', 'question'].includes(view.pending?.about);

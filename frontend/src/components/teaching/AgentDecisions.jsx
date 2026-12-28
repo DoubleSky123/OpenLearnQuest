@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import {
   adminTeachingDecision, adminTeachingDecisions, adminTeachingRuns, adminTeachingStudent,
 } from '../../services/teachingApi';
-import { latestFirst } from './studio';
-import { DecisionDetail, StudentSummary } from './TeacherDetail';
+import { aboutNext, capital, didWords, latestFirst, proposerOf, sourceOf, triggerWords, whoDecided } from './studio';
+import { DecisionDetail, StudentPath, StudentSummary } from './TeacherDetail';
+import { SourceBadge } from './TeacherPath.jsx';
 
 // The teacher's view of the Tutor Agent (admin only, UI doc 7.1, design doc 8.3): where
 // the student stands, a student's plans and, for one plan, every decision in plain
@@ -11,12 +12,10 @@ import { DecisionDetail, StudentSummary } from './TeacherDetail';
 // whether it was allowed, the rule's choice beside it. A row opens to the detail: the
 // goal then, what the student did, the evidence for and against, what was missing,
 // the guesses, the options and what happened next. Read-only; the student's page
-// never loads this.
+// never loads this. Who decided is a badge in words (studio.SOURCES): a real model, a
+// fake one, the demo's stand-in, the rule, a fallback, shadow and the learner's own
+// choice never look alike. The way from the starting point to now is StudentPath (TA6.6 H).
 
-const TRIGGER = {
-  start: 'The plan started', item_done: 'An exercise was finished', wrong_answer: 'A wrong answer',
-  probe_answered: 'A prediction was answered', guided_answered: 'A side task was answered', demo_done: 'A demo was watched',
-};
 const STATUS = {
   executed: 'Done', stale: 'Dropped: the student moved first', superseded: 'Not ready in time: the rule decided',
   requested: 'Waiting for the model', calling: 'Waiting for the model', shadow: 'Shadow: being logged',
@@ -33,34 +32,39 @@ function DetailLoader({ id, version }) {
       .catch(e => { if (!controller.signal.aborted) setState(s => ({ ...s, id, error: e.message })); });
     return () => controller.abort();
   }, [id, version]);
-  if (state.id !== id) return <p className="mt-2 text-slate-400">Reading the detail…</p>;
+  if (state.id !== id) return <p className="mt-2 text-slate-500">Reading the detail…</p>;
   if (state.error && !state.detail) return <p className="mt-2 text-rose-700">{state.error}</p>;
   return <DecisionDetail d={state.detail} />;
 }
 
 export function Decision({ d, version, open, onToggle, detail }) {
-  const who = d.executor === 'agent' ? 'the model' : d.executor === 'rule' ? 'the rule' : null;
+  const source = sourceOf(d);
+  const shadow = source === 'shadow';
+  const proposer = capital(proposerOf(d));
   const differs = d.rule_would && d.rule_would !== d.did;
   return (
     <li className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
       <div className="flex flex-wrap items-baseline gap-2">
-        <span className="font-mono text-xs text-slate-400">r{d.revision}</span>
-        <span className="font-semibold text-slate-700">{TRIGGER[d.trigger] ?? d.trigger}</span>
-        <span className="text-xs text-slate-500">· {STATUS[d.status] ?? d.status}{who ? ' · chosen by ' + who : ''}</span>
+        <span className="font-mono text-xs text-slate-500">r{d.revision}</span>
+        <span className="font-semibold text-slate-700">{triggerWords(d)}</span>
+        <SourceBadge source={source} />
+        <span className="text-xs text-slate-500">{STATUS[d.status] ?? d.status}{d.executor && !shadow ? ' · chosen by ' + whoDecided(source) : ''}</span>
       </div>
-      <p className="mt-1 text-slate-800">{d.did || '(nothing ran)'}</p>
-      {d.why && <p className="text-slate-500">Why, as the student reads it: {d.why}</p>}
+      <p className="mt-1 text-slate-800">{didWords(d.did) || (shadow ? 'This one did not act: it was only logged.' : '(nothing ran)')}</p>
+      {/* what the student reads about a next step is with the step itself (StudentPath), not in `why` */}
+      {d.why && !aboutNext(d) && <p className="text-slate-500">Why, as the student reads it: {d.why}</p>}
       {d.model_proposed && <p className="mt-1 text-slate-600">
-        Model proposed: {d.model_proposed}{' '}
+        {proposer} proposed: {didWords(d.model_proposed)}{' '}
         <span className={d.allowed ? 'text-emerald-700' : 'text-rose-700'}>
           ({d.allowed ? 'allowed' : 'refused: ' + (d.refused_says ?? d.refused_because ?? 'unknown')})
         </span>
       </p>}
-      {d.model_reason && <p className="text-slate-500">Model’s reason (never shown to the student): {d.model_reason}</p>}
-      {d.model_read && <p className="text-slate-500">The model’s read of the student: {d.model_read}</p>}
-      {differs && <p className="text-slate-500">The rule would have: {d.rule_would}</p>}
+      {d.allowed && d.adjusted?.length > 0 && <p className="text-slate-500">Put right before the student saw it: {d.adjusted.join('; ')}</p>}
+      {d.model_reason && <p className="text-slate-500">The reason it gave (never shown to the student): {d.model_reason}</p>}
+      {d.model_read && <p className="text-slate-500">Its read of the student: {d.model_read}</p>}
+      {differs && <p className="text-slate-500">The rule {shadow ? 'chose' : 'would have'}: {didWords(d.rule_would)}</p>}
       {d.fallback && <p className="text-amber-700">The rule ran instead: {d.fallback_says ?? d.fallback}</p>}
-      {d.latency_ms != null && d.model && <p className="text-xs text-slate-400">
+      {d.latency_ms != null && d.model && <p className="text-xs text-slate-500">
         {d.model} · {d.latency_ms} ms{d.usage?.output_tokens != null ? ' · ' + d.usage.output_tokens + ' tokens out' : ''}
       </p>}
       {onToggle && <button className="mt-1 text-xs font-semibold text-sky-700 underline" aria-expanded={open}
@@ -135,6 +139,7 @@ export default function AgentDecisions({ student, switches }) {
           The model is switched off (TUTOR_AGENT_MODEL=off): the rule decides every step until it is
           switched back on. In a plan given to the model, each of those decisions shows as a fallback.</p>}
       {summary?.id === student.id && <div className="mb-3"><StudentSummary s={summary.value} /></div>}
+      <StudentPath student={student} version={version} />
       {runs === undefined && <p className="rounded-lg bg-white p-4 text-sm text-slate-600">Reading plans…</p>}
       {runs?.length === 0 && <p className="rounded-lg bg-white p-4 text-sm text-slate-600">{error || 'No Tutor Agent plans yet.'}</p>}
       {runs?.length > 0 && <>

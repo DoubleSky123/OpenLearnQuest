@@ -96,13 +96,21 @@ LINES: dict[str, tuple[str, str, tuple[tuple[str, str], ...]]] = {
     "game_done": ("praise", "", (("next", "Next"),)),
     "game_chosen": ("listen", "", (("next", "Next"),)),
     "game_final": ("explain", "", ()),
+    "game_solution": ("explain", "", ()),                      # the whole solution is open (solution.py)
     "game_hint": ("explain", "", ()),
     # Group B on a lesson question (the planner's checked words, or Group A's in their place)
     "game_teach": ("explain", "", ()),
     "game_ask": ("ask", "", ()),
     "game_answer": ("explain", "", ()),
     "game_offer": ("offer", "", (("accept", "Show me"), ("decline", "I'll keep going"))),
+    "game_back": ("listen", "", ()),                         # opened again after a break: where it stands (Group B)
+    "game_wait": ("listen", "", ()),                         # they go on alone, or have got it: she steps back (Group B)
     "game_quiet": ("feedback", "", ()),
+    # a question Mira put in, and how a check ended (TA6.6 E and F: next_rules' words)
+    "path_intro": ("intro", "", ()),
+    "path_check": ("praise", "", (("next", "Next"),)),
+    "path_missed": ("explain", "", (("next", "Next"),)),
+    "short_wrong": ("explain", "", ()),
     # the first lesson's warm-up (placement.py says the words; the page's card holds the moves)
     "placement_welcome": ("greet", "", ()),
     "placement_intro": ("intro", "", ()),
@@ -159,12 +167,13 @@ def why(code: str | None) -> dict | None:
 
 def set_turn(state: dict, key: str, revision: int, *, ref: str | None = None, text: str | None = None,
              title: str | None = None, buttons: list | None = None, help_id: str | None = None,
-             question: str | None = None) -> None:
+             question: str | None = None, video: dict | None = None) -> None:
     """Record what the teacher says now (the view composes it). `text` for a line
     whose words are built (the intro's reviewed `why` sentence, a game question's
     lines); `buttons` = [action, label] pairs that replace the line's own;
     `help_id` = the help this line delivers (the page confirms it was shown);
-    `question` = the one question Group B's line ends on."""
+    `question` = the one question Group B's line ends on; `video` = the one the server put with it
+    ({id, title, url, focus, help_id}: tutoring.library, never a link a model wrote)."""
     state["turn"] = {"key": key, "rev": revision, "ref": ref, "text": text}
     if title:
         state["turn"]["title"] = title
@@ -174,6 +183,8 @@ def set_turn(state: dict, key: str, revision: int, *, ref: str | None = None, te
         state["turn"]["help_id"] = help_id
     if question:
         state["turn"]["question"] = question
+    if video:
+        state["turn"]["video"] = video
 
 
 def _anchor(view_task: dict | None) -> dict | None:
@@ -219,6 +230,8 @@ def compose(state: dict, view: dict) -> dict | None:
         out["help_id"] = t["help_id"]
     if t.get("question"):
         out["question"] = t["question"]
+    if t.get("video"):
+        out["video"] = {k: t["video"].get(k) for k in ("id", "title", "url", "focus", "help_id")}
     if t.get("asked"):                             # Group B's answer to a typed question (lesson)
         out["answers_question"] = True
     return out

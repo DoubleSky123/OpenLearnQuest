@@ -23,6 +23,8 @@ model.
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -30,13 +32,18 @@ from ...models.teaching import (LearnerProfile, LearningEpisode, LearningEvidenc
                                 TeachingInstance, TeachingRun)
 from .. import curriculum
 from .. import misconceptions as mc
-from . import assessment, catalog, cost, decisions, placement_first, tasks, turns
+from . import assessment, catalog, cost, decisions, placement_first, projection, tasks, turns
 from .contracts import DEFAULT_SCOPE
 
 ANSWERS = ("answer_graded", "probe_answered", "repair_performed")
 # What the student DID (a closure follows from an answer; it is not a move of theirs).
 STUDENT_FACTS = ANSWERS + ("help_requested", "help_declined", "skipped", "paused", "resumed", "run_started",
                            "navigated", "level_chosen", "question_asked", "unit_chosen")
+# What they said of an explanation, and how it had been explained (memory.how_to_explain reads the same facts).
+REACTION_WORDS = {"still_confused": "was still confused after", "reports_understanding": "said they understood after",
+                  "unknown": "went on alone, without saying whether it had helped, after"}
+METHOD_WORDS = {"definition": "in words", "example": "a small example with other numbers", "board": "on their own list",
+                "contrast": "two things that look alike", "picture": "an everyday picture"}
 # A typed question's class (questions.CLASSES): the text itself is never kept.
 QUESTION_WORDS = {"how_to": "how this kind of exercise is answered", "why_task": "why this exercise comes now",
                   "content_help": "help with the content", "self_explanation": "what they think",
@@ -93,9 +100,48 @@ RULE_WORDS = {
     # Group B on a lesson question (TA6.5 phase C): Group A's move for the same moment, as its fallback
     "baseline.hint": "The student asked for help: Mira says the step's hint (the game's rule).",
     "baseline.reply": "A typed question: the reviewed reply; help asked for in words gets the step's hint.",
+    "baseline.question_hint": "A typed question about this exercise, on the path: the step's hint, not a general reply.",
+    "unit_bank.tell": "A short question of Unit 1, answered wrong: what that choice missed, then another try.",
+    # what comes next (TA6.6 E to G: next_step.py), inside a lesson ...
+    "path.continue": "Nothing is open that can be asked now: the unit's own next question.",
+    "path.practice": "Something went wrong, or needs practice: another exercise on that idea, with hints.",
+    "path.check": "An idea came right with help or was missed before: one new question on it, without hints.",
+    "path.unannounced": "The student went on before Mira's line was there. A check is never opened without a word first, so the next "
+                        "choice on the list came.",
+    "path.review": "Something is still open, but it was just explained: it is kept for a later day, and the unit goes on.",
+    "path.move_on": "The main ideas of this unit were right on their own: a word about the next unit. The student may stay.",
+    # ... opened by the student ...
+    "path.suggestion": "The student followed the suggestion on the map: the lesson opens with that exercise.",
+    "path.quick_check": "The student asked for a quick check before this unit: one question without hints.",
+    "path.instead": "The student took the other way on, offered beside the suggestion.",
+    # ... and on the map
+    "map.continue": "On the map: the unit to go on with, or to begin.",
+    "map.practice": "On the map: an exercise with hints for an idea that needs practice.",
+    "map.check": "On the map: one question without hints, for an idea that is not certain or came right with help.",
     "lesson.declined": "The student said they would fix this step themselves: a plain line, no help, the model "
                        "not asked.",
     "lesson.accepted": "The student took the help Mira offered.",
+    "lesson.final_hint": "The student opened the answer for this step.",
+    "lesson.solution": "The student opened the whole solution, after several tries in practice.",
+    # Mira's own teaching in Group B without a usable model line (tutoring.teach): one per kind of reply
+    "mira.effect": "A wrong answer, no usable model line: what that answer does on this list, why it is a problem and what the step is for.",
+    "mira.step": "Help was asked for, no usable model line: where the list stands and what this step has to bring about, or the next way to see it.",
+    "mira.lost": "The student did not know or did not understand, no usable model line: smaller pieces, or another explanation than before.",
+    "mira.definition": "A question about a word, no usable model line: what it means, at once.",
+    "mira.concept": "A question about an idea, no usable model line: the answer, and where it is on this list.",
+    "mira.example": "An example was asked for, no usable model line: a tiny list that was run, one change at a time.",
+    "mira.claim": "The student said what they think, no usable model line: whether it is so, and why.",
+    "mira.idea": "The student named an option, no usable model line: it was run on this list.",
+    "mira.line": "A question about one line while the bug is looked for, no usable model line: what that line does.",
+    "mira.understood": "The student said they understand, no usable model line: a word of thanks and back to the step.",
+    "mira.wait": "The student wanted to go on alone, or only said hello: Mira stepped back. No help, no model call.",
+    "mira.why_wrong": "Why an answer is wrong was asked, no usable model line: what it did on this list.",
+    "mira.demand": "The answer was asked for, no usable model line: not given yet; what decides it was explained.",
+    "mira.solution": "The answer was asked for after several tries, no usable model line: the whole solution can be opened.",
+    "mira.video": "A video was asked for, or did not open, no usable model line: one from the library, or the idea without it.",
+    "mira.back": "The student came back and asked where they were, no usable model line: the step, their last try and what was explained.",
+    "mira.over": "A question about a finished exercise, no usable model line: the idea explained.",
+    "mira.held": "Mira's own line was held back by the checks: only where the list stands and what the step is for.",
     "placement.next": "The first lesson's warm-up: the starting-point lab's next diagram question for the answers "
                       "so far (the same in every group; no model).",
     "placement.route": "Finding a starting point: the next question of its route for the answers so far (the same "
@@ -128,6 +174,17 @@ SEEN_BEFORE_WORDS = {
 }
 
 
+def answers_now(db: Session, user_id: str, module_id: str, scope: str) -> list[SimpleNamespace]:
+    """What every answer says about its main skill as it is read now, in the order of the answers.
+    From the facts, not from the stored rows: those are never rewritten, so an answer whose question
+    was withdrawn since, or that came after a profile confirmed late, still says there what was
+    thought at the time."""
+    profile = db.execute(select(LearnerProfile).where(LearnerProfile.user_id == user_id, LearnerProfile.module_id == module_id,
+                                                      LearnerProfile.scope == scope)).scalar_one_or_none()
+    rows = projection.rebuild(db, profile)[1] if profile is not None else []
+    return [SimpleNamespace(**r) for r in rows if r["is_primary"]]
+
+
 def class_words(cls: str | None, why_not: str | None = None) -> str | None:
     """An answer's class in a teacher's words, the first-try case said apart."""
     if cls is None:
@@ -145,6 +202,7 @@ REASON_WORDS = {
     "seen_before": "they had seen this exercise before",
     "not_first_attempt": "not the first try",
     "after_example": "less than a day after an example of the same kind",
+    "after_profile": "less than a day after reading about this skill in the profile or in Mira's explanation",
     "one_sample_per_item": "this exercise already gave one sample of the skill",
     "family_already_sampled": "an exercise of the same kind already counted in the last 24 hours",
     "item_invalidated": "the exercise was later marked faulty",
@@ -291,6 +349,9 @@ def fact_words(e: TeachingEvent, titles: dict[str, str]) -> str:
         "resumed": "came back to the plan",
         "item_closed": f"{title}: finished ({p.get('how') or 'closed'})",
         "run_started": ("opened the questions that find a starting point" if p.get("placement") else "started the plan"),
+        "suggestion_dropped": "what had been chosen for next was dropped before it was on screen",
+        "explanation_feedback": (f"{title}: {REACTION_WORDS.get(p.get('reaction'), 'spoke of')} Mira’s explanation of a {p.get('topic')} "
+                                 f"({METHOD_WORDS.get(p.get('method'), p.get('method'))})"),
         "unit_chosen": f"chose {_unit_words(p.get('unit'))} on the map",
         "profile_shown": "had their learning profile on screen",       # the page said so: nothing the student did
         "navigated": NAV_WORDS.get(p.get("action"), "moved on").format(title=title),
@@ -347,6 +408,11 @@ def _missing(db: Session, user_id: str, kc: str | None, cut: int, run: TeachingR
             "still_needed": words, "codes": [m["code"] for m in a["missing_requirements"]]}
 
 
+def _next_card(row: TeachingDecision) -> dict | None:
+    """The next step a decision is about (TA6.6 E to G), when it is about one."""
+    return ((row.executed or row.rule_proposal or {}).get("basis") or {}).get("path")
+
+
 def decision_detail(db: Session, decision_id: str) -> dict:
     row = db.get(TeachingDecision, decision_id) if decision_id and len(decision_id) <= 40 else None
     if row is None:
@@ -363,15 +429,12 @@ def decision_detail(db: Session, decision_id: str) -> dict:
     inst = db.get(TeachingInstance, row.instance_id) if row.instance_id else None
     titles = _titles(db, [e.instance_id for e in (did, then, last_answer) if e is not None])
 
-    goal = _goal_of(last_answer if row.kind == "in_item" else None, row, inst)
+    card = _next_card(row)
+    goal = (card.get("skill") if card is not None else None) or _goal_of(last_answer if row.kind == "in_item" else None, row, inst)
     names = {k: v.get("name") for k, v in catalog.kcs().items()}
     evidence = {"for": [], "against": []}
     if goal:
-        rows = list(db.execute(select(LearningEvidence).where(
-            LearningEvidence.user_id == row.user_id, LearningEvidence.module_id == row.module_id,
-            LearningEvidence.scope == row.scope, LearningEvidence.kc_id == goal,
-            LearningEvidence.is_primary.is_(True), LearningEvidence.seq <= cut)
-            .order_by(LearningEvidence.seq.desc())).scalars())[:8]
+        rows = [r for r in answers_now(db, row.user_id, row.module_id, row.scope) if r.kc_id == goal and r.seq <= cut][::-1][:8]
         more = _titles(db, [r.instance_id for r in rows])
         for r in rows:
             if r.direction == 0:
@@ -427,14 +490,15 @@ SOURCE_WORDS = {
     "fallback": "the rule's move ran in the model's place",
     "shadow": "shadow: the rule's move ran; the model's proposal was only logged",
     "rule": "the rule decided (no model was asked)",
+    "learner": "the learner chose this exercise themselves",
     "waiting": "not decided yet",
-    "stale": "nothing ran: the student moved first",
+    "stale": "nothing ran: the student moved first, or a question it rested on was withdrawn",
 }
 
 HELP_WORDS = {"hint": "the step's hint", "explanation": "Mira's explanation", "question": "Mira's question",
               "example": "a smaller example", "animation": "the animation", "final_hint": "the final hint",
               "demo": "a worked example", "compare": "their line next to the finished program", "video": "a video",
-              "consequence": "what their answer does"}
+              "consequence": "what their answer does", "solution": "the whole solution"}
 
 SEEN_WORDS = {"yes": "the page confirmed it was shown", "not_confirmed": "the page has not confirmed it was shown",
               "no_confirmation": "a line without help: the page does not confirm these"}
@@ -540,21 +604,25 @@ def record(db: Session, row: TeachingDecision, run: TeachingRun, facts: list, in
     trace = row.trace or {}
     aliases = trace.get("aliases") or {}
     cited = []
+    skill_rows = {s["id"]: s["name"] for s in (row.input or {}).get("skills") or [] if isinstance(s, dict) and s.get("id")}
     for a in (prop.get("evidence_ids") or []):
+        if a in skill_rows:                                       # what comes next: a row about one skill
+            cited.append({"alias": a, "ref": a, "in_context": True, "says": f"what was known about {skill_rows[a]}"})
+            continue
         ref = aliases.get(a, a if a in (trace.get("included_ids") or []) else None)
         cited.append({"alias": a, "ref": ref, "in_context": ref is not None, "says": _ref_words(db, ref, titles)})
     inp = row.input or {}
     why = {
         "assigned_policy": run.assigned_policy, "policy_version": run.policy_version, "mode": row.mode,
         "trigger": row.trigger, "decided_by": row.executor,
-        "eligible_actions": list(inp.get("allowed_actions") or []),
+        "eligible_actions": list(inp.get("allowed_actions") or inp.get("allowed_decisions") or []),
         "options": [o["id"] for o in options],
         "hypotheses": guesses,
         "cited": cited,
         "strategy": prop.get("strategy") or ran.get("strategy"),
         "diagnosis": prop.get("diagnosis"),
         "rationale": prop.get("reason") or ran.get("reason") or rule_p.get("reason"),
-        "expected": prop.get("expected_observation") or None,
+        "expected": ((ran.get("basis") or {}).get("path") or {}).get("expect") or prop.get("expected_observation") or None,
     }
 
     # 3. what Mira did: proposed, rendered, seen; an offer taken or not; checked, fallback
@@ -593,11 +661,11 @@ def record(db: Session, row: TeachingDecision, run: TeachingRun, facts: list, in
     v = row.verdict or {}
     said = prop.get("delivery") if isinstance(prop.get("delivery"), dict) else None
     mira = {
-        "proposed": ({"action": prop.get("action"), "option": prop.get("candidate_id"),
+        "proposed": ({"action": prop.get("action") or prop.get("decision"), "option": prop.get("candidate_id"),
                       "title": (said or {}).get("title") or None, "text": (said or {}).get("text") or None,
                       "question": (said or {}).get("question") or None} if prop else None),
         "rule_would": {"action": rule_p.get("action"), "rule": rule_p.get("rule")} if rule_p else None,
-        "executed": {"action": ran.get("action"), "option": ran.get("candidate") or ran.get("ref"),
+        "executed": {"action": (_next_card(row) or ran).get("for") or ran.get("action"), "option": ran.get("candidate") or ran.get("ref"),
                      "by": row.executor} if ran else None,
         "rendered": _turn_words(rendered) if rendered else None,
         "rendered_screen": rendered.get("screen"),
@@ -617,10 +685,9 @@ def record(db: Session, row: TeachingDecision, run: TeachingRun, facts: list, in
     nxt_answer = next((f for f in later if f.kind in ANSWERS and on_id and f.instance_id == on_id), None)
     cls = why_not = None
     if nxt_answer is not None:
-        ev = db.execute(select(LearningEvidence.classification, LearningEvidence.exclusion_reason).where(
-            LearningEvidence.event_id == nxt_answer.id, LearningEvidence.is_primary.is_(True))).first()
-        if ev is not None:
-            cls, why_not = ev
+        read = next((r for r in answers_now(db, row.user_id, row.module_id, row.scope) if r.event_id == nxt_answer.id), None)
+        if read is not None:
+            cls, why_not = read.classification, read.exclusion_reason
     closed = next((f for f in later if f.kind == "item_closed" and on_id and f.instance_id == on_id), None)
     until = closed.seq if closed is not None else (later[-1].seq if later else done_at)
     help_after = [f for f in later if f.kind == "help_delivered" and f.instance_id == on_id and f.seq <= until]
@@ -708,7 +775,7 @@ def student_summary(db: Session, user_id: str, *, module_id: str = "singly", sco
         ms.append({"id": mid, "belief": m.belief if m is not None else mid, "status": status,
                    "status_says": M_WORDS.get(status, status),
                    "picks": len((v or {}).get("support") or []),
-                   "counters": len((v or {}).get("counter") or [])})
+                   "counters": projection.counters(v)})
     episodes = {"open": 0, "resolved": 0, "unresolved": 0, "interrupted": 0}
     for status, in db.execute(select(LearningEpisode.status).where(LearningEpisode.user_id == user_id,
                                                                    LearningEpisode.module_id == module_id,

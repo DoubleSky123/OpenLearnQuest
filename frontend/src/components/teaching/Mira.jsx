@@ -15,9 +15,11 @@ import './mira.css';
 //   onSummon    clicking Mira with the box closed: show the last message and open the box
 //   summoned    the box is open; clicking Mira again closes it (onDismiss) and Mira goes quiet
 //   cue         { idle, open } labels under Mira
+//   before      what stands over the message in the bubble (what was said earlier), outside the
+//               status region: it is not read out again with every new line
 export default function Mira({
   title, text, pose = '', quiet = false, hold = false, children, reviewRef,
-  turnKey, dismissMs = 6000, busy = false, onSummon, summoned = false, onDismiss, cue, className = '',
+  turnKey, dismissMs = 6000, busy = false, onSummon, summoned = false, onDismiss, cue, className = '', before = null,
 }) {
   const id = useId();
   // A new turnKey speaks again: the state set for an older key no longer counts.
@@ -33,6 +35,9 @@ export default function Mira({
   // seconds unless the focus is inside, so a keyboard user could never reach its buttons.
   const bubble = useRef(null);
   const focusIn = useRef(false);
+  // a new message is read from its first line, however far the last one was scrolled
+  const words = useRef(null);
+  useEffect(() => { if (words.current) words.current.scrollTop = 0; }, [turnKey]);
   useEffect(() => {
     if (idle || !focusIn.current) return;
     focusIn.current = false;
@@ -102,7 +107,8 @@ export default function Mira({
         <svg className="mira-tail" viewBox="0 0 40 29" fill="white" aria-hidden="true">
           <path d="M1 1Q8 18 33 27Q24 14 27 1" stroke="#bbd7ce" strokeWidth="1.5" strokeLinejoin="round" />
         </svg>
-        <div role="status" aria-atomic="true" aria-busy={busy || undefined}>
+        {before}
+        <div ref={words} role="status" aria-atomic="true" aria-busy={busy || undefined}>
           {title ? <strong>{title}</strong> : null}
           <p>{text}</p>
         </div>

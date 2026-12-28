@@ -26,6 +26,7 @@ EVENT_KINDS = (
     "candidate_prepared", "item_issued", "item_shown", "item_closed",
     "answer_graded", "probe_answered", "repair_performed",
     "help_requested", "help_delivered", "help_shown", "help_declined",
+    "help_opened",                               # a video that was on screen: they opened it, or say they watched it
     "skipped", "paused", "resumed", "restarted", "navigated",
     "decision_requested", "action_executed", "action_rejected", "fallback_used",
     "assessment_recorded", "evidence_invalidated", "invalid_item",
@@ -34,6 +35,11 @@ EVENT_KINDS = (
     "placement_ended",                           # TA6.5 D: the first lesson's warm-up ended (placement.py);
                                                  # TA6.6 B: an attempt at finding a starting point (placement_first.py)
     "unit_chosen",                               # TA6.6 B: a placement-first run goes on as this unit's lesson
+    "path_decided",                              # TA6.6 E: what the learning map suggests now, and who chose it
+    "suggestion_dropped",                        # TA6.6 F: what was chosen ahead did not reach the learner, and why
+                                                 # (an answer it rested on was withdrawn, or it asks nothing new any more)
+    "explanation_feedback",                      # TA6.6: what they said of Mira's last explanation of an idea: which one it was, how it
+                                                 # was explained, and still_confused | reports_understanding | unknown. Never their words
     "profile_shown",                             # TA6.6 C: the learning profile was on screen, and what it explained
 )
 
@@ -49,9 +55,14 @@ LEFT = ("stopped", "chose_unit")
 # accept = take what the teacher offered; explain = say why the solved scenario works.
 # A lesson question (TA6.5): reveal = open the final hint, animate = the animation button,
 # advance / stay = the answer to a newly open question type.
+# instead (TA6.6 E) = the other way on that stands beside what Mira suggests next.
+# solution = open the whole solution of the exercise, after several tries at it (Group B, practice).
 STUDENT_ACTIONS = ("start", "submit", "help", "accept", "decline", "continue", "retry", "next",
-                   "skip", "pause", "resume", "finish", "explain", "reveal", "animate", "advance", "stay")
+                   "skip", "pause", "resume", "finish", "explain", "reveal", "animate", "advance", "stay", "instead", "solution")
 
+
+# A typed question may be this long (the page's box holds as much: GameMira.jsx, Mira.jsx).
+QUESTION_CHARS = 500
 
 # Instance ids the old game routes refuse: an agent item is recorded here, never
 # also in the course (attempts, mastery, mistakes, misconception evidence).
@@ -155,6 +166,21 @@ class CreateRun(_Strict):
     # it (receipts.py, learning_path.chosen). It says what was suggested there. For the record
     # only: it decides nothing, and one the server did not make is kept as not known
     receipt: str | None = Field(None, min_length=4, max_length=4000)
+    # How a unit was opened from the map (TA6.6 E, TUTOR_AGENT_PATH=on). `suggestion` = the
+    # exercise Mira named there (`card`, its id on that page), `quick_check` = one check without
+    # hints first: the lesson then opens with that very question. `start` = the unit's own first
+    # screen; `review` = the same in a unit that is done; `move_on` = the same, from a lesson whose
+    # result suggested it. The server looks the
+    # exercise up again: one that is not to be had any more is a 409 (code `changed`) with what
+    # there is now, and nothing was opened. With the switch off these are left alone
+    choice: Literal["start", "suggestion", "quick_check", "move_on", "review"] | None = None
+    card: str | None = Field(None, max_length=49, pattern=r"^c-[0-9a-f]{16}$")
+
+
+class PathAsk(_Strict):
+    """A learner is back on a map that has no decision for the answers there are now (TA6.6 E):
+    ask Group B's planner. The server checks that itself; asking twice is asking once."""
+    request_id: str = Field(min_length=8, max_length=40)
 
 
 class ActionRequest(_Strict):
@@ -167,9 +193,12 @@ class ActionRequest(_Strict):
 
 
 class ShownRequest(_Strict):
-    """The page confirms it showed what the server sent (an item or a help)."""
+    """The page confirms it showed what the server sent (an item or a help). `what`: for a video, that
+    the student opened it, or says to have watched it. The three are told apart on record: a video
+    that was recommended is not one that was seen."""
     request_id: str = Field(min_length=8, max_length=40)
     shown_id: str = Field(min_length=1, max_length=40)      # an instance id or a help id
+    what: Literal["shown", "opened", "watched"] = "shown"
 
 
 class ProfileShown(_Strict):
@@ -202,19 +231,23 @@ class PreviewMove(_Strict):
     pick: str | None = Field(None, max_length=40)
     right: bool | None = None
     order: Literal["alt"] | None = None
-    text: str | None = Field(None, max_length=300)
+    text: str | None = Field(None, max_length=QUESTION_CHARS)
     days: int | None = Field(None, ge=0, le=30)
     goal: str | None = Field(None, pattern=r"^KC\d{2}$")
     operation: str | None = Field(None, min_length=3, max_length=32, pattern=r"^[A-Za-z]+$")   # a lesson's
+    unit: str | None = Field(None, max_length=20, pattern=r"^[a-z_]+$")      # a unit's card on the map (TA6.6)
+    choice: Literal["start", "quick_check", "other"] | None = None          # which of its buttons (other: Mira's second suggestion)
     on: PreviewOn | None = None                      # the board a clicked answer belongs to
     was: Literal["correct", "wrong", "unsure"] | None = None   # how it was judged there
 
 
 class PreviewRequest(_Strict):
-    """The demo sandbox: a script and/or moves (at most 100), and who decides."""
-    script: str | None = Field(None, pattern=r"^S\d{2}$")
+    """The demo sandbox: a script and/or moves (at most 100), and who decides. `path`: the moves
+    are on the TA6.6 path (an N script always is); `stand_in_run`, the memory ablation, only there."""
+    script: str | None = Field(None, pattern=r"^[SN]\d{2}$")
+    path: bool = False
     moves: list[PreviewMove] | None = Field(None, max_length=100)
-    planner: Literal["rule", "stand_in", "down"] = "rule"
+    planner: Literal["rule", "stand_in", "stand_in_run", "down"] = "rule"
 
 
 class AskRequest(_Strict):
@@ -222,4 +255,4 @@ class AskRequest(_Strict):
     request_id: str = Field(min_length=8, max_length=40)
     revision: int = Field(ge=0)
     instance_id: str | None = Field(None, max_length=40)
-    text: str = Field(min_length=1, max_length=300)
+    text: str = Field(min_length=1, max_length=QUESTION_CHARS)

@@ -332,7 +332,7 @@ export default function App() {
     return (
       <ScreenBoundary key="profile" onBack={toPath}>
         <Suspense fallback={<ScreenLoading />}>
-          <LearningProfile xp={user.xp} onMap={toPath} />
+          <LearningProfile xp={user.xp} onMap={toPath} onOpened={showOpened} />
         </Suspense>
       </ScreenBoundary>
     );

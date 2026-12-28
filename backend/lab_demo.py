@@ -36,7 +36,8 @@ def create_demo(dist: Path | None = None):
 
     @app.get("/teaching/sandbox")
     def teaching_scripts():
-        return {"scripts": sandbox.scripts(), "planners": list(sandbox.PLANNERS), "limit": sandbox.LIMIT}
+        return {"scripts": sandbox.scripts(), "planners": list(sandbox.PLANNERS), "limit": sandbox.LIMIT,
+                "path": {"scripts": sandbox.scripts(path=True), "planners": list(sandbox.PATH_PLANNERS)}}
 
     @app.post("/teaching/preview")
     def teaching_preview(body: PreviewRequest):
@@ -44,7 +45,7 @@ def create_demo(dist: Path | None = None):
             raise HTTPException(422, "Give a script or some moves.")
         try:
             return sandbox.preview([m.model_dump(exclude_none=True) for m in body.moves] if body.moves else None,
-                                   script=body.script, planner_kind=body.planner)
+                                   script=body.script, planner_kind=body.planner, path=body.path)
         except sandbox.SandboxError as exc:
             raise HTTPException(422, str(exc)) from exc
 

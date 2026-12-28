@@ -139,7 +139,8 @@ def test_checked_is_said_of_one_operation_and_not_of_a_unit():
     assert front["progress"]["state"] == "done"                                       # and one of its three is not checked
     assert [(o["operation"], o["state"], o["verified"]) for o in front["operations"]] == [
         ("insertAtHead", "done", True), ("removeAtHead", "done", False), ("insertIntoEmpty", "done", True)]
-    assert front["verified"] == {"count": 2, "text": "Checked: Insert at Head, Insert into Empty List"}
+    assert front["verified"] == {
+        "count": 2, "text": "Checked: Insert at Head, Insert into Empty List", "left": "Not checked yet: Remove at Head"}
     assert not any(o["verified"] for u in p["units"][1:] for o in u["operations"])
 
 

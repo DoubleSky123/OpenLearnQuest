@@ -1,8 +1,9 @@
 /* The new learning path (TA6.6 C, D): the map (lm-), the placement pages and the learning
    profile. The path page's colours (UnitPath's C) and the lesson page's cards and buttons.
-   Nothing here touches the path page or the lesson page without the map. */
+   Nothing here touches the path page or the lesson page without the map. The lesson page has
+   four parts of its own at the end of this file (TA6.6 E-G): they too come only with the map's path. */
 
-.lm-map,.lm-page,.lm-dialog {
+.lm-map,.lm-page,.lm-dialog,.lm-advice,.lm-outcomes,.lm-quiz {
   --lm-ink:#1e1b4b; --lm-text:#374151; --lm-quiet:#5b6473; --lm-line:#e5e7eb;
   --lm-violet:#7c3aed; --lm-indigo:#4f46e5; --lm-violet-ink:#5b21b6;
 }
@@ -25,7 +26,7 @@
 }
 .lm-link:hover { text-decoration:underline; text-underline-offset:3px }
 .lm-link:disabled,.lm-link[aria-disabled=true] { opacity:.55; cursor:default; text-decoration:none }
-:is(.lm-map,.lm-page,.lm-dialog) :is(button,summary,a):focus-visible { outline:3px solid #8056ed; outline-offset:3px }
+:is(.lm-map,.lm-page,.lm-dialog,.lm-advice,.lm-outcomes,.lm-quiz) :is(button,summary,a):focus-visible { outline:3px solid #8056ed; outline-offset:3px }
 
 .lm-tag {
   display:inline-flex; align-items:center; gap:5px; padding:2px 10px; border-radius:999px; white-space:nowrap;
@@ -33,6 +34,8 @@
 }
 .lm-tag.is-open { color:#3730a3; background:#e0e7ff }
 .lm-problem { font-size:14px; line-height:1.5; color:#1f2937 }
+.lm-small { font-size:13px; line-height:1.5; color:#4b5563 }
+.lm-small ul { padding-left:17px; list-style:disc }
 
 /* ── the map ────────────────────────────────────────────────────────────────────────── */
 .lm-map { color:var(--lm-text) }
@@ -46,7 +49,7 @@
 .lm-entry .mira-bubble p:empty { display:none }   /* all of it is on the card under her */
 
 .lm-next { padding:20px 22px 18px; border-radius:18px; background:white; border:1px solid var(--lm-line); box-shadow:0 4px 18px #1e1b4b0f }
-.lm-next h3 { font-size:19px; font-weight:800; line-height:1.3; color:var(--lm-ink) }
+.lm-next h3 { font-size:19px; font-weight:800; line-height:1.3; color:var(--lm-ink); outline:none }
 .lm-moves { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
 .lm-next .lm-moves { margin-top:16px }
 .lm-title { outline:none; text-wrap:balance }
@@ -95,6 +98,11 @@
 .lm-watch { margin:0 0 8px; padding-left:19px; list-style:disc; font-size:13.5px; line-height:1.6; color:#4b5563 }
 .lm-watch li + li { margin-top:3px }
 .lm-locked { margin-left:auto; font-size:13.5px; color:#4b5563 }
+/* the ways into a unit Mira did not suggest: in the card, where its button was */
+.lm-ways { margin:12px 0 8px; padding:13px 16px 15px; border-radius:14px; background:#f5f3ff; outline:none; scroll-margin:92px 0 16px }
+.lm-ways > p:first-child { font-size:14.5px; line-height:1.5; color:#312e81 }
+.lm-ways .lm-moves { margin-top:12px }
+.lm-card footer:empty { display:none }
 @media (min-width:640px) {
   .lm-card footer:has(> .lm-btn:only-child) { margin-top:-36px }   /* no hints in it: the button stands beside the procedures */
 }
@@ -187,6 +195,7 @@
 .lm-start > p { margin-top:9px; font-size:14.5px; line-height:1.55 }
 .lm-start h2 { margin-top:8px }
 .lm-start .lm-practises { margin-top:2px; font-size:14px; font-weight:600; color:#4b5563 }
+.lm-start .lm-moves { margin-top:14px }
 .lm-start .lm-preferred { padding-top:9px; border-top:1px solid #f0f1f4 }
 .lm-go .lm-btn { width:100% }
 .lm-coverage li { display:flex; justify-content:space-between; gap:14px; padding:8px 0; border-top:1px solid #f0f1f4; font-size:13.5px; line-height:1.45 }
@@ -213,6 +222,28 @@
 .lm-unknown p { font-size:14px; color:#4b5563 }
 .lm-unknown ul { display:flex; flex-wrap:wrap; gap:7px; margin-top:8px }
 .lm-unknown li { padding:4px 12px; border-radius:999px; border:1px solid var(--lm-line); background:#f9fafb; font-size:13px; font-weight:600; color:#4b5563 }
+
+/* then and now: a row for each topic, its steps side by side (under each other on a phone) */
+.lm-group h3 { font-size:16px; font-weight:800; line-height:1.35; color:var(--lm-ink) }
+.lm-since { padding-top:20px }
+.lm-since > h2 { padding-bottom:10px }
+.lm-since > h3 { padding:12px 0 9px; border-top:1px solid #f0f1f4; font-size:14.5px }
+.lm-topic { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px }
+.lm-topic b { font-size:15px; font-weight:700; line-height:1.4; color:#1f2937 }
+.lm-better { display:inline-flex; align-items:center; gap:5px; padding:1px 10px; border-radius:999px; font-size:12px; font-weight:700; line-height:1.7; color:#0f766e; background:#e3f3f0 }
+.lm-better.is-some { color:#475569; background:#eef2f7 }
+.lm-left { margin-top:6px }
+.lm-steps { display:flex; align-items:center; gap:10px; margin:9px 0 7px }
+.lm-steps > svg { flex:none; color:#9ca3af }
+.lm-steps > div { flex:1 1 0; min-width:0; padding:7px 12px 8px; border-radius:11px; background:#f5f6fa }
+.lm-steps dt { font-size:12px; font-weight:650; color:var(--lm-quiet) }
+.lm-steps dd { display:flex; align-items:center; gap:5px; font-size:14px; font-weight:650; line-height:1.4; color:#1f2937 }
+.lm-steps dd svg { flex:none; color:#6d28d9 }
+.is-better .is-now { background:#e9f6f3 }
+.lm-since-also { display:flex; align-items:flex-start; gap:7px; padding:12px 0 10px; border-top:1px solid #f0f1f4; font-size:14px; line-height:1.5; color:#374151 }
+.lm-since-also svg { flex:none; margin-top:2px; color:#6d28d9 }
+.lm-baseline { margin:12px 4px 0 }
+.lm-baseline p { margin-top:3px; font-size:14px; line-height:1.55; color:#4b5563 }
 
 @media (min-width:840px) {
   .lm-columns { display:grid; grid-template-columns:minmax(0,1fr) 264px; align-items:start; gap:24px; padding:28px 24px 56px }
@@ -282,6 +313,10 @@
   .lm-foot .lm-link { margin:0 0 -6px -10px }
   .lm-group { padding:16px 18px 8px }
   .lm-item { grid-template-columns:minmax(0,1fr) }
+  .lm-steps { flex-direction:column; align-items:stretch; gap:6px }
+  .lm-steps > svg { display:none }
+  .lm-steps > div { display:flex; flex:none; align-items:baseline; justify-content:space-between; gap:12px }
+  .lm-steps dd { text-align:right }
   .lm-next { padding:17px 17px 15px }
   .lm-report { display:grid; grid-template-columns:18px minmax(0,1fr); gap:0 11px; padding:12px 16px 3px }
   .lm-report .lm-link { grid-column:2; justify-self:start; margin-left:-10px }
@@ -306,4 +341,45 @@
 }
 @media (max-width:389px) {
   .lm-page .ta-lab .overflow-x-auto span > button { height:40px; min-width:40px; padding-inline:6px }
+}
+
+/* ── the lesson page: what comes next (TA6.6 E-G) ───────────────────────────────────── */
+/* a finished question: solved or not, Mira's advice, the way on. Without advice it is the game's bar */
+.lm-advice { scroll-margin:92px 0 16px; display:flex; flex-direction:column; gap:9px; padding:13px 16px 15px; border-radius:14px; border:1px solid #a7f3d0; background:#f3fcf8; color:var(--lm-text) }
+.lm-advice.is-missed { border-color:#d5d9e2; background:#f8f9fb }
+.lm-advice.is-plain { flex-flow:row wrap; align-items:center; gap:8px 12px; padding:9px 16px }
+.lm-advice.is-plain .lm-moves { margin-left:auto }
+.lm-advice-mark { font-size:14px; font-weight:700; color:#047857 }
+.is-missed .lm-advice-mark { color:#374151 }
+.lm-advice-says { display:flex; align-items:flex-start; gap:11px }
+.lm-advice-says:empty { display:none }
+.lm-advice-says.is-waiting { min-height:76px }     /* about the room her advice will take: the button moves little */
+.lm-advice-says p { font-size:14.5px; line-height:1.5 }
+.lm-advice-says .lm-advice-title { font-size:16px; font-weight:800; color:var(--lm-ink) }
+.lm-advice-who { flex:none; width:38px; height:38px; padding:2px; border-radius:50%; border:1.5px solid #cfe2db; background:white; line-height:0; overflow:hidden }
+.lm-advice-who svg { width:100%; height:auto }
+.lm-advice-who :is(.hand,.pointing,.smile,.spark,.curious) { display:none }
+.lm-advice .lm-moves { margin-top:2px }
+:is(.lm-advice,.lm-outcomes) :is(.lm-btn,.lm-link)[aria-disabled=true] { transition:opacity .2s ease .2s }
+
+/* one of the lab's diagram questions in a lesson */
+.lm-quiz .ta-caption:empty { display:none }
+.lm-quiz .ta-exercise > p { margin-top:10px; font-size:14.5px }
+.lm-quiz .ta-options:empty { display:none }
+
+/* the end of a lesson: four statements, each its own */
+.lm-outcomes { display:grid; gap:11px; color:var(--lm-text) }
+.lm-outcomes h2 { font-size:15px; font-weight:750; line-height:1.4; color:var(--lm-ink) }
+.lm-outcomes section > p,.lm-outcomes [role=status] p { margin-top:2px; font-size:14.5px; line-height:1.5 }
+.lm-outcomes .lm-practises { font-weight:600; color:#4b5563 }
+.lm-outcomes .lm-small { font-size:13px }
+.lm-outcome-next:has(h2) { padding:14px 16px 16px; border-radius:14px; background:#f5f3ff }
+.lm-outcome-next:has(h2) .lm-moves { margin-top:13px }
+
+/* a check that was missed: its board stays as it was left, and takes no more answers */
+.is-over button:disabled { cursor:default }
+
+@media (max-width:560px) {
+  .lm-advice .lm-link { margin-left:-10px }
+  .lm-advice:not(.is-plain) .lm-moves { gap:7px 10px }
 }

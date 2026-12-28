@@ -13,6 +13,7 @@ How a step expands (the one place this rule lives):
   find_bug finding line i      -> step i's skill, family '<step family>.find'
   ordering                     -> the operation's ordering entry
   lab task                     -> the task's entry
+  check bank question          -> its own entry (check_bank.py): the step it shows, or a family of its own
 Context skills are the operation's context minus the primary skill: touched, never
 evidence. check() is run at startup whenever the tutor agent is not off.
 """
@@ -36,7 +37,7 @@ class StepMap:
     kc: str
     family: str
     context: tuple[str, ...]
-    measure: str            # step | find | order | lab
+    measure: str            # step | find | order | lab | check
 
 
 @lru_cache(maxsize=4)
@@ -70,6 +71,11 @@ def target_map(item_key: str, target: str | None, *, step: int | None = None,
     except ValueError:
         return None
     data = load(version)["items"]
+    if source == "ck":
+        from . import check_bank
+        e = check_bank.items()[item_key]
+        also = () if e["shows"].get("skill") else data["operations"][e["operation"]]["context"]      # a board shows its whole situation
+        return StepMap(e["skill"], e["family"], tuple(k for k in also if k != e["skill"]), "check")
     if source == "lab":
         e = data["lab"].get(a)
         return StepMap(e["kc"], e["family"], tuple(e.get("context") or ()), "lab") if e else None
@@ -176,16 +182,19 @@ def startup_check() -> None:
     """Refuse to start an agent on a catalog, or a mastery rubric, that does not hold
     together. While any part of the TA6.6 path is on (finding a starting point before a unit, or
     its map and the profile), the placement's questions, its rules and the words of the profile
-    must hold too: every choice of every question is run."""
+    must hold too: every choice of every question is run. While Mira's next steps are on, so must
+    their rules, their words and Unit 1's short questions."""
     from ...config import settings
-    from . import placement_bank, placement_engine, placement_report, runtime
+    from . import check_bank, next_rules, placement_bank, placement_engine, placement_report, runtime, unit_bank
     from .assessment import rubric_check
     if settings.tutor_agent_mode == "off":
         return
-    problems = check() or rubric_check()
+    problems = check() or rubric_check() or check_bank.check()
     if not problems and runtime.ta66():
         problems = [p for v in placement_bank.FILES for p in placement_bank.check(v)]
         problems += [p for v in placement_engine.FILES for p in placement_engine.check(v)]
         problems += [p for v in placement_bank.FILES for p in placement_report.check(v)]
+    if not problems and runtime.path_on():
+        problems = unit_bank.check() + next_rules.check()
     if problems:
         raise CatalogError("Tutor agent catalog: " + "; ".join(problems[:10]))

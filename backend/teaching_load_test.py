@@ -14,7 +14,7 @@ From backend/:
 
     d:/openLearnquest/venv/Scripts/python.exe teaching_load_test.py
         [--students 30] [--phases healthy:45,outage:45,healthy:60] [--policy agent_memory]
-        [--pace stress|class] [--mode lesson|practice] [--placement on|off]
+        [--pace stress|class] [--mode lesson|practice] [--placement on|off] [--path off|on]
 
 Mode: lesson (default) = what a student does today: the Stress-Free unit card opens
 the unit 1 lesson (intent "lesson", Insert at Head's unit): the warm-up first
@@ -24,6 +24,11 @@ after a summary the card opens the next lesson. --policy rule = Group A (the tes
 fails if any model call is made); agent_memory = Group B (the model words Mira's
 help after a wrong answer, a "Show me a hint" or a typed question; when it fails,
 Group A's move runs). practice = the TA5 practice plans this test drove before.
+
+--path on = Mira's next steps (TA6.6 phases E to G): every student first finds a starting
+point, then goes from the learning map into units (her suggestion, the card's choices or a
+unit of their own), and from a result to what she suggests or the other way on. Group B's
+planner then also chooses what comes next (contract v3).
 
 Pace: stress (default) = a move every 0.5-2.5 s, far faster than a class, to find
 the limits; class = 4-15 s to answer, 2-6 s to read anything else, for the
@@ -104,7 +109,7 @@ from app.models.mastery import Mastery
 from app.models.question_attempt import QuestionAttempt
 from app.models.teaching import LearnerProfile, TeachingDecision, TeachingEvent, TeachingInstance, TeachingRun
 from app.services import auth
-from app.services.teaching import assessment, course, decisions, lesson_teacher, memory, planner, sandbox
+from app.services.teaching import assessment, course, decisions, lesson_teacher, memory, planner, sandbox, teacher_path
 from app.services.teaching import projection as proj
 
 DB_NAME = "openlearnquest_teachingload"
@@ -148,7 +153,8 @@ class FakePlanner:
         lesson = shown.get("contract") == lesson_teacher.CONTRACT
         with self.lock:
             self.calls[phase] += 1
-            self.kinds["lesson question" if lesson else str(shown.get("kind"))] += 1
+            self.kinds["lesson question" if lesson else "what comes next" if "allowed_decisions" in shown
+                       else str(shown.get("kind"))] += 1
         timeout = float(kw.get("timeout") or planner.BUDGET_S)
         req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
         roll = random.random()
@@ -164,7 +170,8 @@ class FakePlanner:
             time.sleep(timeout)
             raise anthropic.APITimeoutError(request=req)
         time.sleep(latency)
-        out = lesson_teacher.stand_in(shown) if lesson else sandbox.stand_in(shown)
+        out = (lesson_teacher.stand_in(shown) if lesson else sandbox.next_choice(shown) if "allowed_decisions" in shown
+               else sandbox.stand_in(shown))
         reply = json.dumps(out)
         # made-up counts, estimated from the text (~3.5 characters a token, plus a guess
         # for low-effort thinking): a projection for the cost report, never a measurement
@@ -251,9 +258,9 @@ PACES = {"stress": {"task": (0.5, 2.5), "other": (0.5, 2.5)},
 
 class Student:
     def __init__(self, base: str, user_id: str, token: str, stop: dict, stats: Stats, seed: int,
-                 pace: str = "stress", mode: str = "lesson", phase=lambda: ""):
+                 pace: str = "stress", mode: str = "lesson", phase=lambda: "", path: bool = False):
         self.pace = PACES[pace]
-        self.mode, self.phase = mode, phase
+        self.mode, self.phase, self.path, self.placed = mode, phase, path, False
         self.user_id = user_id
         self.http = httpx.Client(base_url=base, timeout=60, headers={"Authorization": f"Bearer {token}"})
         self.stop, self.stats = stop, stats
@@ -283,6 +290,44 @@ class Student:
         if self.mode == "lesson" and key == "open":      # the unit card; a resume is the page's plain open
             body.update(intent="lesson", focus={"operation": LESSON_OPERATION})
         r = self.call(key, "POST", "/api/teaching/runs", body)
+        if r is not None and r.status_code < 400:
+            self.view = r.json()
+
+    # ── Mira's next steps: from the learning map ──
+    def find_a_start(self) -> None:
+        self.placed = True
+        r = self.call("open", "POST", "/api/teaching/runs", {"request_id": _rid(), "intent": "placement"})
+        if r is not None and r.status_code < 400:
+            self.view = r.json()
+
+    def from_the_map(self, step: dict | None = None) -> None:
+        """Read the map (Group B's planner is asked when nobody was), then follow her suggestion,
+        a card's choice or a unit of their own. `step`: a move that was already on the page."""
+        r = self.call("map", "GET", "/api/teaching/me/path")
+        if r is None or r.status_code >= 400:
+            return
+        page = r.json()
+        if (page.get("next") or {}).get("ask"):
+            self.stats.count("map_asked")
+            self.call("map_ask", "POST", "/api/teaching/me/path/ask", {"request_id": _rid()})
+        t0 = time.monotonic()
+        while ((page.get("next") or {}).get("waiting") or (page.get("next") or {}).get("ask")) and time.monotonic() - t0 < 6:
+            time.sleep(0.6)
+            r = self.call("map", "GET", "/api/teaching/me/path")
+            if r is None or r.status_code >= 400:
+                return
+            page = r.json()
+        if step is None:
+            hers = [m for m in page["mira"]["moves"] if m.get("choice") == "suggestion"]
+            own = [m for u in page["units"] for m in [u["open"], *((u.get("choices") or {}).get("moves") or [])]]
+            step = self.rng.choice(hers) if hers and self.rng.random() < 0.6 else self.rng.choice(own)
+        body = {"request_id": _rid(), "intent": "lesson", "focus": {"operation": step["operation"]}, "receipt": page["receipt"],
+                **{k: step[k] for k in ("choice", "card") if step.get(k)}}
+        self.stats.count(f"map:{step.get('choice') or 'unit'}")
+        r = self.call("open", "POST", "/api/teaching/runs", body)
+        if r is not None and r.status_code == 409 and r.json().get("code") == "unfinished":
+            send = r.json()["choices"]["go"]["send"]
+            r = self.call("open", "POST", "/api/teaching/runs", {**body, "request_id": _rid(), **send})
         if r is not None and r.status_code < 400:
             self.view = r.json()
 
@@ -391,6 +436,8 @@ class Student:
                     return a, None
         if "explain" in acts and rng.random() < 0.3:
             return "explain", None
+        if "instead" in acts and rng.random() < 0.25:
+            return "instead", None                       # the other way on
         for a in ("continue", "next", "retry", "resume", "finish"):
             if a in acts:
                 return a, None
@@ -462,6 +509,32 @@ class Student:
                 and isinstance(b, dict) else "?"
             self.stats.error(f"{kind} differs: {first.status_code} vs {other.status_code}, fields {keys}")
 
+    def _on_the_path(self) -> bool:
+        """What only a learner on the path does: go to the map when a lesson or the questions are
+        over (or, now and then, in the middle), read her advice, go on to the unit she names."""
+        v = self.view
+        advice = v.get("advice") or {}
+        if advice.get("waiting") and self.rng.random() < 0.7:            # reads the page while she chooses
+            t0 = time.monotonic()
+            while (self.view.get("advice") or {}).get("waiting") and time.monotonic() - t0 < 6:
+                time.sleep(0.6)
+                self.reread()
+            self.stats.add("advice_wait", time.monotonic() - t0)
+            return True
+        over = v.get("screen") in ("summary", "ended") or not v.get("actions")
+        away = v.get("screen") == "result" and self.rng.random() < 0.08
+        go = advice.get("go") or {}
+        if go.get("do") == "unit" and self.rng.random() < 0.6:
+            self.stats.count("went_to_the_next_unit")
+            self.from_the_map({"operation": go["operation"], "choice": "move_on"})
+        elif over or away:
+            self.stats.count("plans_finished" if over else "left_a_lesson")
+            self.from_the_map()
+        else:
+            return False
+        self.read_welcome()
+        return True
+
     def read_welcome(self) -> None:
         # a plan opens on its welcome page: a student reads it before pressing Start
         # (pressing at once leaves the first decision no time: the rule takes it)
@@ -471,13 +544,15 @@ class Student:
     def run(self) -> None:
         try:
             time.sleep(self.rng.uniform(0, 3))
-            self.open()
+            self.find_a_start() if self.path else self.open()
             self.read_welcome()
             while time.monotonic() < self.stop["at"] and self.view:
                 if self.view.get("pending"):
                     self.wait_for_decision()
                     continue
                 self.confirm()
+                if self.path and self._on_the_path():
+                    continue
                 if self.view.get("screen") in ("summary", "ended") and not set(self.view.get("actions") or []) \
                         - {"finish"}:
                     if "finish" in (self.view.get("actions") or []):
@@ -644,6 +719,16 @@ def _lesson_checks(students: list[tuple[str, str]]) -> tuple[list[str], Counter]
         db.close()
 
 
+def _named_checks(students: list[tuple[str, str]]) -> list[str]:
+    """Mira's next steps: the question on screen is the one her decision named, for everybody."""
+    db = database.SessionLocal()
+    try:
+        return [f"{uid}: {x['id']} served {x['served']['differs']}" for uid, _ in students
+                for x in teacher_path.read(db, uid, most=10**6)["steps"] if x["served"] and x["served"]["as_named"] is False]
+    finally:
+        db.close()
+
+
 def _with_model() -> int:
     db = database.SessionLocal()
     try:
@@ -662,6 +747,7 @@ def main() -> int:
     ap.add_argument("--pace", default="stress", choices=sorted(PACES))
     ap.add_argument("--mode", default="lesson", choices=("lesson", "practice"))
     ap.add_argument("--placement", default="on", choices=("on", "off"))
+    ap.add_argument("--path", default="off", choices=("off", "on"))
     args = ap.parse_args()
     phases = []
     for part in args.phases.split(","):
@@ -677,7 +763,8 @@ def main() -> int:
     settings.adaptive_lab_pilot = False
     settings.tutor_agent_memory_summary = "off"
     settings.tutor_agent_model = "on"                   # the fake model answers (the .env's switch is not this test's)
-    settings.tutor_agent_placement = args.placement
+    settings.tutor_agent_placement = "first" if args.path == "on" else args.placement
+    settings.tutor_agent_map, settings.tutor_agent_path = ("open" if args.path == "on" else "ordered"), args.path
     settings.unlock_all_units_for = ""                  # the .env's testing accounts are not this test's
     fake = FakePlanner()
     decisions.make_client = lambda: fake
@@ -696,13 +783,13 @@ def main() -> int:
     stop = {"at": time.monotonic() + total}
     marks: list[tuple[str, datetime]] = []
     crowd = [Student(base, uid, tok, stop, stats, seed=i, pace=args.pace, mode=args.mode,
-                     phase=lambda: marks[-1][0] if marks else "")
+                     phase=lambda: marks[-1][0] if marks else "", path=args.path == "on")
              for i, (uid, tok) in enumerate(students[:-1])]
     threads = [threading.Thread(target=s.run) for s in crowd]
     probe_stop = {"at": float("inf")}
     probe = threading.Thread(target=_probe, args=(base, students[-1][1], probe_stop, stats))
     print(f"{args.students} students, {args.mode}s, pace {args.pace}, policy {args.policy}, "
-          f"placement {args.placement}, phases " + ", ".join(f"{n} {s}s" for n, s in phases) + " ...")
+          f"placement {settings.tutor_agent_placement}, path {args.path}, phases " + ", ".join(f"{n} {s}s" for n, s in phases) + " ...")
     probe.start()
     for t in threads:
         t.start()
@@ -728,7 +815,7 @@ def main() -> int:
     probe.join()
 
     print(f"\n{'request':<20}{'n':>7}{'p50':>8}{'p95':>8}{'max':>8}   (seconds)")
-    for key in ("open", "resume", "act_200", "grading", "act_202", "ask", "get_run", "shown", "seen",
+    for key in ("open", "resume", "map", "map_ask", "advice_wait", "act_200", "grading", "act_202", "ask", "get_run", "shown", "seen",
                 "decision_wait", "decision_wait_left", "decision_wait_moved", "probe",
                 *[f"decision_wait@{label}" for label, _ in marks]):
         xs = stats.samples.get(key, [])
@@ -794,6 +881,11 @@ def main() -> int:
     }
     if args.policy == "rule":
         checks["Group A makes no model call"] = made == 0
+    if args.path == "on":
+        wrong_one = _named_checks(students[:-1])
+        for p in wrong_one[:6]:
+            print(f"  PATH: {p}")
+        checks["every question put on screen is the one that was chosen"] = not wrong_one
     if args.mode == "lesson":
         checks["one game attempt per closed question, mastery counted once"] = not game and \
             game_counts["attempts"] > 0

@@ -110,6 +110,18 @@ class Settings(BaseSettings):
     # TUTOR_AGENT_PLACEMENT=first. A lesson opened while it was open goes on, is graded and
     # counts after a switch back.
     tutor_agent_map: str = "ordered"
+    # What Mira suggests next (TA6.6 Phases E to G, services/teaching/next_step.py):
+    #   off — the map suggests the place the starting-point questions gave, and a lesson
+    #         goes on in the course's own order (default)
+    #   on  — the map's suggestion is one exercise chosen from everything on record, a mistake
+    #         or an answer with help is followed by a new question on the same idea, and after
+    #         each question Mira says what she suggests next. Group A gets a fixed rule. An
+    #         agent policy's planner chooses from the same list (never while the model is off)
+    # Has an effect only while a part of TA6.6 is on (TUTOR_AGENT_MAP=open or
+    # TUTOR_AGENT_PLACEMENT=first). It is read at every step, so an open lesson
+    # follows it too: what was on screen stays, and the next step is the course's own when it is
+    # off. Its rules and words are unreviewed drafts: do not open it to students.
+    tutor_agent_path: str = "off"
 
     @field_validator("tutor_agent_mode")
     @classmethod
@@ -149,6 +161,14 @@ class Settings(BaseSettings):
         v = (v or "ordered").strip().lower()
         if v not in ("ordered", "open"):
             raise ValueError(f"TUTOR_AGENT_MAP must be 'ordered' or 'open', not {v!r}")
+        return v
+
+    @field_validator("tutor_agent_path")
+    @classmethod
+    def _known_tutor_agent_path(cls, v: str) -> str:
+        v = (v or "off").strip().lower()
+        if v not in ("off", "on"):
+            raise ValueError(f"TUTOR_AGENT_PATH must be 'off' or 'on', not {v!r}")
         return v
 
     @field_validator("tutor_agent_memory_summary")

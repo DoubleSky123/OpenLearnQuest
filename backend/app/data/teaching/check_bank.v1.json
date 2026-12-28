@@ -1,0 +1,4885 @@
+{
+ "version": "ck1",
+ "status": "draft",
+ "reviewed_by": null,
+ "reviewed_at": null,
+ "note": "TA6.6. New questions for what the lessons' own questions could not check: the smallest lists and first positions of each operation (`shows.case`), the steps that had no question of their own for a check, so that hints on the lessons' questions could use up all there was (`shows.line`), and the whole operation written another way (`shows.whole`). They are asked only as a check: one question, one try, no hints. Unlike the short questions of Unit 1 an answer COUNTS as evidence, under the draft rubric that names this file (rubric.v2.json), so a teacher has to read them before students do. check_bank.py runs every choice: exactly one makes a program that is right on the list shown and on every other list. `does` and `works` are what a learner reads after a miss. Change a question only in a new file with a new version.",
+ "items": {
+  "ck:R1": {
+   "version": 1,
+   "kind": "line",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC09",
+   "family": "remove.free_saved",
+   "facet": "construct",
+   "shows": {
+    "line": 2,
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "One node, three lines",
+   "prompt": "This program removes the first node. The list has only one node. Which line belongs in line 2? It has to work for longer lists too.",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       7
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "rest = head.next;",
+    "___",
+    "head = rest;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "free(head);",
+     "right": true
+    },
+    {
+     "id": "frees_next",
+     "code": "free(rest);",
+     "does": "rest is what comes after 7. Here that is NULL, so 7 is never deleted, and nothing leads to it any more."
+    },
+    {
+     "id": "lets_go",
+     "code": "head = NULL;",
+     "does": "head lets go of 7 before 7 is deleted. 7 stays in memory, and nothing leads to it any more."
+    },
+    {
+     "id": "goes_back",
+     "code": "rest = head;",
+     "does": "rest is 7 again, so line 3 leaves head on 7. Nothing was removed."
+    }
+   ],
+   "works": "free(head) deletes 7 while head still leads to it. rest already has what comes after 7. Here that is NULL, so head becomes NULL and the list is empty."
+  },
+  "ck:R2": {
+   "version": 1,
+   "kind": "line",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC10",
+   "family": "small.remove_only_node",
+   "facet": "construct",
+   "shows": {
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "When the last node goes",
+   "prompt": "This program removes the first node. It treats a list with one node as a case of its own. What should head become in that case?",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       16
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "temp = head;",
+    "if (head.next == NULL) head = ___; else head = head.next;",
+    "free(temp);"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "NULL",
+     "right": true
+    },
+    {
+     "id": "stays",
+     "code": "temp",
+     "does": "head stays on 16, and then 16 is deleted. head leads to a deleted node."
+    },
+    {
+     "id": "too_far",
+     "code": "temp.next.next",
+     "does": "temp.next is already NULL. NULL is no node, so it has no next, and the program stops with an error."
+    },
+    {
+     "id": "new_node",
+     "code": "createNode(0)",
+     "does": "That puts a new node into the list. After removing the only node, the list should be empty."
+    }
+   ],
+   "works": "With one node there is nothing after it. head becomes NULL, which is an empty list, and temp still leads to 16, so it can be deleted."
+  },
+  "ck:R3": {
+   "version": 1,
+   "kind": "order",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC07",
+   "family": "order.removeAtHead",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Remove the first node, step by step",
+   "prompt": "Remove 5. This program also takes 5 out of the list completely before it deletes it. Put four of the five lines in order.",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       5,
+       19,
+       23
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "front = head;",
+    "head = front.next;",
+    "front.next = NULL;",
+    "free(front);"
+   ],
+   "extra": [
+    "free(head);"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3
+    ]
+   ],
+   "works": "front keeps 5, head moves on to 19, the arrow out of 5 is cut, and then 5 is deleted. head must move on before that arrow is cut: it is the only way to 19."
+  },
+  "ck:R4": {
+   "version": 1,
+   "kind": "line",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC07",
+   "family": "remove.save_old_head",
+   "facet": "construct",
+   "shows": {
+    "line": 0
+   },
+   "review": "unreviewed",
+   "title": "The first line",
+   "prompt": "This program removes the first node. It also takes that node out of the list completely before it deletes it. Which line has to come first?",
+   "caption": "The first node goes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       9,
+       14,
+       26
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "___",
+    "head = head.next;",
+    "gone.next = NULL;",
+    "free(gone);"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "gone = head;",
+     "right": true
+    },
+    {
+     "id": "second",
+     "code": "gone = head.next;",
+     "does": "gone leads to 14, and head moves to 14 too. Then 14 is deleted: head leads to a deleted node, and 26 is lost."
+    },
+    {
+     "id": "backwards",
+     "code": "head = gone;",
+     "does": "gone was never given a node, so this line stops the program with an error. Nothing is removed."
+    },
+    {
+     "id": "nothing",
+     "code": "gone = NULL;",
+     "does": "gone leads to no node. Once head has moved, nothing leads to 9, and NULL has no next, so the program stops with an error."
+    }
+   ],
+   "works": "Once head has moved, only gone still leads to 9. So gone has to take hold of 9 before head moves."
+  },
+  "ck:R5": {
+   "version": 1,
+   "kind": "line",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC09",
+   "family": "remove.advance_head",
+   "facet": "construct",
+   "shows": {
+    "line": 1
+   },
+   "review": "unreviewed",
+   "title": "After the arrow is taken away",
+   "prompt": "This program removes the first node. The arrow out of that node is taken away before head moves. Which line belongs in line 4?",
+   "caption": "The first node goes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       3,
+       17,
+       24
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "temp = head;",
+    "second = temp.next;",
+    "temp.next = NULL;",
+    "___",
+    "free(temp);"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "head = second;",
+     "right": true
+    },
+    {
+     "id": "empty_arrow",
+     "code": "head = head.next;",
+     "does": "The arrow out of 3 is already NULL. head becomes NULL, so the list is empty, and 17 and 24 are lost."
+    },
+    {
+     "id": "moves_temp",
+     "code": "temp = second;",
+     "does": "temp leads to 17 now, so 17 is deleted instead of 3. head never moved."
+    },
+    {
+     "id": "puts_back",
+     "code": "head.next = second;",
+     "does": "That puts the arrow out of 3 back. head stays on 3, and then 3 is deleted."
+    }
+   ],
+   "works": "second was kept before the arrow was taken away. It leads to 17, and that is where head has to go."
+  },
+  "ck:R6": {
+   "version": 1,
+   "kind": "order",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC07",
+   "family": "order.removeAtHead",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Remove the first node with rest",
+   "prompt": "Remove 11. This program uses two more names, old and rest. Put four of the five lines in order.",
+   "caption": "The first node goes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       11,
+       16,
+       28
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "old = head;",
+    "rest = old.next;",
+    "free(old);",
+    "head = rest;"
+   ],
+   "extra": [
+    "free(rest);"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     0,
+     1,
+     3,
+     2
+    ]
+   ],
+   "works": "old stays on 11, and rest keeps the way to 16. After that 11 can be deleted, and head goes to rest."
+  },
+  "ck:H1": {
+   "version": 1,
+   "kind": "order",
+   "operation": "insertAtHead",
+   "unit": "front",
+   "skill": "KC07",
+   "family": "order.insertAtHead",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Insert at the front, another way",
+   "prompt": "Put 8 at the front of the list. This program uses the name old, and has no newNode. Put three of the four lines in order.",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       13,
+       27
+      ]
+     ]
+    ],
+    "value": 8
+   },
+   "lines": [
+    "old = head;",
+    "head = createNode({value});",
+    "head.next = old;"
+   ],
+   "extra": [
+    "old.next = head;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2
+    ]
+   ],
+   "works": "old keeps the way to 13 before head moves. Then head goes to the new node, and the new node’s arrow leads to old."
+  },
+  "ck:H2": {
+   "version": 1,
+   "kind": "line",
+   "operation": "insertAtHead",
+   "unit": "front",
+   "skill": "KC04",
+   "family": "create.new_node",
+   "facet": "construct",
+   "shows": {
+    "line": 0
+   },
+   "review": "unreviewed",
+   "title": "A node for the new value",
+   "prompt": "Put 4 at the front of the list. Which line is missing?",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       12,
+       25
+      ]
+     ]
+    ],
+    "value": 4
+   },
+   "code": [
+    "rest = head;",
+    "___",
+    "node.next = rest;",
+    "head = node;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "node = createNode({value});",
+     "right": true
+    },
+    {
+     "id": "into_head",
+     "code": "head = createNode({value});",
+     "does": "The new node is there, but only head leads to it. node leads to nothing, so node.next stops the program with an error."
+    },
+    {
+     "id": "no_node",
+     "code": "node = head;",
+     "does": "That makes no new node. node is 12, and its arrow is turned back to 12 itself."
+    },
+    {
+     "id": "only_value",
+     "code": "node.value = {value};",
+     "does": "There is no node yet that could take the value. The program stops with an error."
+    }
+   ],
+   "works": "createNode makes the node with its value, and node has to keep hold of it for the next two lines."
+  },
+  "ck:H3": {
+   "version": 1,
+   "kind": "line",
+   "operation": "insertAtHead",
+   "unit": "front",
+   "skill": "KC08",
+   "family": "insert.move_head",
+   "facet": "construct",
+   "shows": {
+    "line": 2
+   },
+   "review": "unreviewed",
+   "title": "One line is missing",
+   "prompt": "Put 2 at the front of the list. Which line is missing?",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       18,
+       30
+      ]
+     ]
+    ],
+    "value": 2
+   },
+   "code": [
+    "old = head;",
+    "first = createNode({value});",
+    "___",
+    "head.next = old;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "head = first;",
+     "right": true
+    },
+    {
+     "id": "links_early",
+     "code": "first.next = head;",
+     "does": "head is still on 18. Line 4 then turns the arrow out of 18 back to 18 itself."
+    },
+    {
+     "id": "moves_rest",
+     "code": "old = first;",
+     "does": "old leads to the new node now, and head is still on 18. 30 is lost, and the new node comes after 18."
+    },
+    {
+     "id": "wrong_way",
+     "code": "first = head;",
+     "does": "first lets go of the new node, so nothing leads to it. Then 18 leads to itself."
+    }
+   ],
+   "works": "The new node is the first one now, so head has to lead to it. old kept the old list for line 4."
+  },
+  "ck:Z1": {
+   "version": 1,
+   "kind": "order",
+   "operation": "insertIntoEmpty",
+   "unit": "front",
+   "skill": "KC04",
+   "family": "order.insertIntoEmpty",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "The first node, without a helper",
+   "prompt": "The list is empty. Make 4 its only node, without using newNode. createNode has already set the arrow to NULL, and this program writes it down once more. Put two of the three lines in order.",
+   "caption": "An empty list",
+   "board": {
+    "lists": [
+     [
+      "head",
+      []
+     ]
+    ],
+    "value": 4
+   },
+   "lines": [
+    "head = createNode({value});",
+    "head.next = NULL;"
+   ],
+   "extra": [
+    "head.next = head;"
+   ],
+   "orders": [
+    [
+     0,
+     1
+    ]
+   ],
+   "works": "head leads to the new node, and its arrow leads to NULL: it is the only node. An arrow back to the same node would make a loop."
+  },
+  "ck:Z2": {
+   "version": 1,
+   "kind": "order",
+   "operation": "insertIntoEmpty",
+   "unit": "front",
+   "skill": "KC04",
+   "family": "order.insertIntoEmpty",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "A program for every list",
+   "prompt": "Make 9 the first node. The list is empty, and the same program works for a list with nodes. Put three of the four lines in order.",
+   "caption": "An empty list",
+   "board": {
+    "lists": [
+     [
+      "head",
+      []
+     ]
+    ],
+    "value": 9
+   },
+   "lines": [
+    "node = createNode({value});",
+    "node.next = head;",
+    "head = node;"
+   ],
+   "extra": [
+    "head.next = node;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2
+    ]
+   ],
+   "works": "The new node takes over what head leads to. Here that is NULL, so it is also the last node. Then head goes to the new node."
+  },
+  "ck:T1": {
+   "version": 1,
+   "kind": "line",
+   "operation": "insertAtTail",
+   "unit": "walk",
+   "skill": "KC10",
+   "family": "small.insert_after_only_node",
+   "facet": "debug",
+   "shows": {
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "It works, except for one node",
+   "prompt": "This program adds 9 at the end. It works for longer lists, and stops with an error when the list has one node. Which change makes it work for every list that has a node?",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       65
+      ]
+     ]
+    ],
+    "value": 9
+   },
+   "code": [
+    "curr = head.next;",
+    "while (curr.next != NULL) curr = curr.next;",
+    "curr.next = createNode({value});"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "curr = head;",
+     "right": true,
+     "line": 0
+    },
+    {
+     "id": "walk_off",
+     "code": "while (curr != NULL) curr = curr.next;",
+     "does": "The walk now runs past the last node. curr is NULL when line 3 needs a node to change.",
+     "line": 1
+    },
+    {
+     "id": "only_last",
+     "code": "head.next = createNode({value});",
+     "does": "Line 2 comes first, and with one node curr is NULL there. The program still stops with an error.",
+     "line": 2
+    },
+    {
+     "id": "further",
+     "code": "curr = head.next.next;",
+     "does": "That starts even further along. With one node, head.next is NULL, and NULL has no next.",
+     "line": 0
+    }
+   ],
+   "works": "With one node, head.next is NULL, so the walk has no node to start from. Starting on head works for one node too: curr is already on the last node."
+  },
+  "ck:T2": {
+   "version": 1,
+   "kind": "order",
+   "operation": "insertAtTail",
+   "unit": "walk",
+   "skill": "KC08",
+   "family": "order.insertAtTail",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Insert at the end with two pointers",
+   "prompt": "Add 31 at the end. Here prev is always on the node before curr. Put four of the five lines in order.",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       10,
+       22,
+       28
+      ]
+     ]
+    ],
+    "value": 31
+   },
+   "lines": [
+    "prev = head;",
+    "curr = head.next;",
+    "while (curr != NULL) { prev = curr; curr = curr.next; }",
+    "prev.next = createNode({value});"
+   ],
+   "extra": [
+    "curr = createNode({value});"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     0,
+     2,
+     3
+    ]
+   ],
+   "works": "curr walks until there is no node left. prev stays on the node before it, so it ends on the last node. The new node goes after prev."
+  },
+  "ck:T3": {
+   "version": 1,
+   "kind": "line",
+   "operation": "insertAtTail",
+   "unit": "walk",
+   "skill": "KC05",
+   "family": "walk.start_at_head",
+   "facet": "construct",
+   "shows": {
+    "line": 0
+   },
+   "review": "unreviewed",
+   "title": "Where the walk begins",
+   "prompt": "Add 35 after the last node. Which line has to come first? It has to work for every list that has a node.",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       6,
+       17,
+       21
+      ]
+     ]
+    ],
+    "value": 35
+   },
+   "code": [
+    "___",
+    "while (end.next != NULL) end = end.next;",
+    "end.next = createNode({value});"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "end = head;",
+     "right": true
+    },
+    {
+     "id": "skips_first",
+     "code": "end = head.next;",
+     "does": "This works here. With only one node head.next is NULL, and NULL has no next, so the program stops with an error."
+    },
+    {
+     "id": "nowhere",
+     "code": "end = NULL;",
+     "does": "end leads to no node, and NULL has no next. The program stops with an error."
+    },
+    {
+     "id": "new_node",
+     "code": "end = createNode({value});",
+     "does": "end begins on a new node outside the list. The walk never gets into the list."
+    }
+   ],
+   "works": "head is the only way into the list, so the walk begins there. Then it goes on to the last node."
+  },
+  "ck:T4": {
+   "version": 1,
+   "kind": "line",
+   "operation": "insertAtTail",
+   "unit": "walk",
+   "skill": "KC04",
+   "family": "create.new_node",
+   "facet": "construct",
+   "shows": {
+    "line": 2
+   },
+   "review": "unreviewed",
+   "title": "The node to add",
+   "prompt": "Add 14 at the end. tail has walked to the last node. Which line is missing?",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       24,
+       8
+      ]
+     ]
+    ],
+    "value": 14
+   },
+   "code": [
+    "tail = head;",
+    "while (tail.next != NULL) tail = tail.next;",
+    "___",
+    "tail.next = node;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "node = createNode({value});",
+     "right": true
+    },
+    {
+     "id": "moves_last",
+     "code": "tail = createNode({value});",
+     "does": "That moves tail away from the list. node was never given a node, so the last line stops the program with an error."
+    },
+    {
+     "id": "same_node",
+     "code": "node = tail;",
+     "does": "That makes no new node. node is 8, and its arrow is turned back to 8 itself."
+    },
+    {
+     "id": "nothing_there",
+     "code": "node = tail.next;",
+     "does": "After the last node there is only NULL. The last line sets that arrow to NULL again, and nothing is added."
+    }
+   ],
+   "works": "createNode makes the node with its value, and node keeps hold of it until the last line links it."
+  },
+  "ck:E1": {
+   "version": 1,
+   "kind": "line",
+   "operation": "removeAtTail",
+   "unit": "walk",
+   "skill": "KC06",
+   "family": "walk.stop_before_last",
+   "facet": "construct",
+   "shows": {
+    "line": 1,
+    "case": "two_nodes"
+   },
+   "review": "unreviewed",
+   "title": "When curr has to stop",
+   "prompt": "This program finds the last node first. Then curr has to stop on the node before it. The list has two nodes. Which condition works here and for longer lists?",
+   "caption": "A list with two nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       12,
+       30
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "last = head;",
+    "while (last.next != NULL) last = last.next;",
+    "curr = head;",
+    "while (___) curr = curr.next;",
+    "curr.next = NULL;",
+    "free(last);"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "curr.next != last",
+     "right": true
+    },
+    {
+     "id": "on_last",
+     "code": "curr != last",
+     "does": "curr walks on to 30 itself. The arrow from 12 still leads to 30 when 30 is deleted."
+    },
+    {
+     "id": "to_the_end",
+     "code": "curr.next != NULL",
+     "does": "That stops on the last node, not before it. The arrow from 12 still leads to 30 when 30 is deleted."
+    },
+    {
+     "id": "too_early",
+     "code": "curr.next.next != last",
+     "does": "With two nodes this walks past the end: curr reaches 30, and there is no node after it to look at."
+    }
+   ],
+   "works": "curr has to stop when its next node is the last one. With two nodes that is true at once, so curr stays on 12."
+  },
+  "ck:E2": {
+   "version": 1,
+   "kind": "line",
+   "operation": "removeAtTail",
+   "unit": "walk",
+   "skill": "KC03",
+   "family": "link.cut_tail",
+   "facet": "construct",
+   "shows": {
+    "line": 3,
+    "case": "two_nodes"
+   },
+   "review": "unreviewed",
+   "title": "After the last node is gone",
+   "prompt": "This program deletes the last node in line 3. The list has two nodes. Which line has to come last?",
+   "caption": "A list with two nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       17,
+       44
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "stop = head;",
+    "while (stop.next.next != NULL) stop = stop.next;",
+    "free(stop.next);",
+    "___"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "stop.next = NULL;",
+     "right": true
+    },
+    {
+     "id": "moves_curr",
+     "code": "stop = NULL;",
+     "does": "That only moves stop. The arrow out of 17 still leads to the deleted node."
+    },
+    {
+     "id": "reads_deleted",
+     "code": "stop.next = stop.next.next;",
+     "does": "That reads the arrow of 44, and 44 has just been deleted."
+    },
+    {
+     "id": "drops_list",
+     "code": "head = NULL;",
+     "does": "Now 17 cannot be reached either. The list should still have 17 in it."
+    }
+   ],
+   "works": "stop is on 17. Its arrow is what still leads to the deleted node, so that arrow has to lead to NULL."
+  },
+  "ck:E3": {
+   "version": 1,
+   "kind": "order",
+   "operation": "removeAtTail",
+   "unit": "walk",
+   "skill": "KC09",
+   "family": "order.removeAtTail",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Remove the last node with two pointers",
+   "prompt": "Remove 26. Here prev is always on the node before last. Put five of the six lines in order.",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       9,
+       14,
+       26
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "prev = head;",
+    "last = head.next;",
+    "while (last.next != NULL) { prev = last; last = last.next; }",
+    "prev.next = NULL;",
+    "free(last);"
+   ],
+   "extra": [
+    "last = NULL;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     0,
+     1,
+     2,
+     4,
+     3
+    ],
+    [
+     1,
+     0,
+     2,
+     3,
+     4
+    ],
+    [
+     1,
+     0,
+     2,
+     4,
+     3
+    ]
+   ],
+   "works": "last walks to the last node, and prev stays on the node before it. Then the arrow out of prev is cut, and last is deleted."
+  },
+  "ck:E4": {
+   "version": 1,
+   "kind": "order",
+   "operation": "removeAtTail",
+   "unit": "walk",
+   "skill": "KC09",
+   "family": "order.removeAtTail",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Remove the last node, without temp",
+   "prompt": "Remove 27. This program has no name for the last node. Put four of the five lines in order.",
+   "caption": "The last node goes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       5,
+       13,
+       27
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "curr = head;",
+    "while (curr.next.next != NULL) curr = curr.next;",
+    "free(curr.next);",
+    "curr.next = NULL;"
+   ],
+   "extra": [
+    "free(curr);"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3
+    ]
+   ],
+   "works": "curr stops on the node before the last one. The node after curr is deleted while curr still leads to it, and then the arrow out of curr is cut."
+  },
+  "ck:I1": {
+   "version": 1,
+   "kind": "line",
+   "operation": "insertAtPosition",
+   "unit": "walk",
+   "skill": "KC06",
+   "family": "walk.stop_before_index",
+   "facet": "construct",
+   "shows": {
+    "line": 1,
+    "case": "after_head"
+   },
+   "review": "unreviewed",
+   "title": "How far to walk",
+   "prompt": "Insert 6 at position 1, right after the first node: index is 1. Which condition stops curr in the right place, here and for every later position?",
+   "caption": "index is 1",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       4,
+       11
+      ]
+     ]
+    ],
+    "value": 6,
+    "index": 1
+   },
+   "code": [
+    "curr = head;",
+    "i = 1;",
+    "while (___) { curr = curr.next; i = i + 1; }",
+    "newNode = createNode({value});",
+    "newNode.next = curr.next;",
+    "curr.next = newNode;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "i < index",
+     "right": true
+    },
+    {
+     "id": "one_more",
+     "code": "i <= index",
+     "does": "That takes one step too many. curr goes on to 11, and 6 ends up after it."
+    },
+    {
+     "id": "one_less",
+     "code": "i < index - 1",
+     "does": "For position 1 this happens to be right. For later positions curr stops one node too early."
+    },
+    {
+     "id": "to_the_end",
+     "code": "curr.next != NULL",
+     "does": "That walks to the last node, whatever index is. 6 ends up at the end."
+    }
+   ],
+   "works": "curr has to stop on the node before the new place. For position 1 that is the first node, so the loop must not run at all."
+  },
+  "ck:I2": {
+   "version": 1,
+   "kind": "line",
+   "operation": "insertAtPosition",
+   "unit": "walk",
+   "skill": "KC08",
+   "family": "insertAtPosition.link_new_to_rest",
+   "facet": "construct",
+   "shows": {
+    "line": 3,
+    "case": "after_head"
+   },
+   "review": "unreviewed",
+   "title": "Link the rest back in",
+   "prompt": "Insert 20 at position 1, right after the first node: index is 1. The new node is linked in first, and after keeps the node that was there. Which line is still missing?",
+   "caption": "index is 1",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       12,
+       31
+      ]
+     ]
+    ],
+    "value": 20,
+    "index": 1
+   },
+   "code": [
+    "curr = head;",
+    "for (int i = 0; i < index-1; i++) curr = curr.next;",
+    "after = curr.next;",
+    "curr.next = createNode({value});",
+    "___"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "curr.next.next = after;",
+     "right": true
+    },
+    {
+     "id": "undoes_it",
+     "code": "curr.next = after;",
+     "does": "That turns the arrow out of 12 back to 31. The new node is out of the list again."
+    },
+    {
+     "id": "wrong_way",
+     "code": "after.next = curr.next;",
+     "does": "Now 31 leads to the new node, and a walk from head never reaches 31."
+    },
+    {
+     "id": "moves_rest",
+     "code": "after = curr.next.next;",
+     "does": "That only moves after. 31 is no longer in the list, and nothing leads to it."
+    }
+   ],
+   "works": "curr.next is the new node. Its own arrow has to lead to after, and then the list is whole again: 12, 20, 31."
+  },
+  "ck:I3": {
+   "version": 1,
+   "kind": "order",
+   "operation": "insertAtPosition",
+   "unit": "walk",
+   "skill": "KC08",
+   "family": "order.insertAtPosition",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Insert in the middle with two pointers",
+   "prompt": "Insert 15 at position 2: index is 2. Here prev and curr walk together. Put five of the six lines in order.",
+   "caption": "index is 2",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       3,
+       8,
+       24
+      ]
+     ]
+    ],
+    "value": 15,
+    "index": 2
+   },
+   "lines": [
+    "prev = head;",
+    "curr = head.next;",
+    "for (int i = 1; i < index; i++) { prev = curr; curr = curr.next; }",
+    "prev.next = createNode({value});",
+    "prev.next.next = curr;"
+   ],
+   "extra": [
+    "curr.next = prev.next;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     1,
+     0,
+     2,
+     3,
+     4
+    ]
+   ],
+   "works": "The new node goes between prev and curr: the arrow out of prev leads to it, and its own arrow leads to curr."
+  },
+  "ck:I4": {
+   "version": 1,
+   "kind": "line",
+   "operation": "insertAtPosition",
+   "unit": "walk",
+   "skill": "KC03",
+   "family": "link.insert_middle",
+   "facet": "construct",
+   "shows": {
+    "line": 4
+   },
+   "review": "unreviewed",
+   "title": "The last arrow",
+   "prompt": "Insert 15 at position 2: index is 2. The new node already leads to the rest of the list. Which line is still missing?",
+   "caption": "index is 2",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       5,
+       12,
+       18
+      ]
+     ]
+    ],
+    "value": 15,
+    "index": 2
+   },
+   "code": [
+    "curr = head;",
+    "for (int i = 0; i < index-1; i++) curr = curr.next;",
+    "rest = curr.next;",
+    "node = createNode({value});",
+    "node.next = rest;",
+    "___"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "curr.next = node;",
+     "right": true
+    },
+    {
+     "id": "from_head",
+     "code": "head.next = node;",
+     "does": "The arrow out of 5 now leads to the new node, and 12 is lost."
+    },
+    {
+     "id": "only_moves",
+     "code": "curr = node;",
+     "does": "That only moves curr. No node in the list leads to the new node."
+    },
+    {
+     "id": "circle",
+     "code": "rest.next = node;",
+     "does": "18 leads to the new node, and the new node leads back to 18. A walk from head never ends."
+    }
+   ],
+   "works": "curr is the node before the place, here 12. Its arrow has to lead to the new node."
+  },
+  "ck:I5": {
+   "version": 1,
+   "kind": "order",
+   "operation": "insertAtPosition",
+   "unit": "walk",
+   "skill": "KC08",
+   "family": "order.insertAtPosition",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Insert in the middle with rest",
+   "prompt": "Insert 19 at position 2: index is 2. Here rest keeps what comes after the place. Put five of the six lines in order.",
+   "caption": "index is 2",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       6,
+       14,
+       23
+      ]
+     ]
+    ],
+    "value": 19,
+    "index": 2
+   },
+   "lines": [
+    "curr = head;",
+    "for (int i = 1; i < index; i++) curr = curr.next;",
+    "rest = curr.next;",
+    "curr.next = createNode({value});",
+    "curr.next.next = rest;"
+   ],
+   "extra": [
+    "rest.next = curr.next;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   ],
+   "works": "curr stops on the node before the place, and rest keeps 23. Then the arrow out of curr leads to the new node, and the new node’s arrow leads to rest."
+  },
+  "ck:P1": {
+   "version": 1,
+   "kind": "line",
+   "operation": "removeAtPosition",
+   "unit": "walk",
+   "skill": "KC09",
+   "family": "removeAtPosition.bypass",
+   "facet": "construct",
+   "shows": {
+    "line": 3,
+    "case": "after_head"
+   },
+   "review": "unreviewed",
+   "title": "Close the gap",
+   "prompt": "Remove the node at position 1, right after the first node: index is 1. Here it is deleted before the gap is closed. Which line is still missing?",
+   "caption": "index is 1",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       8,
+       15,
+       22
+      ]
+     ]
+    ],
+    "index": 1
+   },
+   "code": [
+    "curr = head;",
+    "for (int i = 0; i < index-1; i++) curr = curr.next;",
+    "temp = curr.next;",
+    "after = temp.next;",
+    "free(temp);",
+    "___"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "curr.next = after;",
+     "right": true
+    },
+    {
+     "id": "reads_deleted",
+     "code": "curr.next = temp.next;",
+     "does": "15 has been deleted by now, so its arrow cannot be read any more."
+    },
+    {
+     "id": "moves_curr",
+     "code": "curr = after;",
+     "does": "That only moves curr. The arrow out of 8 still leads to the deleted node."
+    },
+    {
+     "id": "drops_first",
+     "code": "head = after;",
+     "does": "Now the list begins at 22, and 8 cannot be reached any more."
+    }
+   ],
+   "works": "after kept the way to 22 before 15 was deleted. The arrow out of 8 has to lead there."
+  },
+  "ck:P2": {
+   "version": 1,
+   "kind": "line",
+   "operation": "removeAtPosition",
+   "unit": "walk",
+   "skill": "KC07",
+   "family": "remove.save_target",
+   "facet": "construct",
+   "shows": {
+    "line": 2,
+    "case": "after_head"
+   },
+   "review": "unreviewed",
+   "title": "Before the arrow changes",
+   "prompt": "Remove the node at position 1, right after the first node: index is 1. Which line has to come before the arrow is changed?",
+   "caption": "index is 1",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       3,
+       13,
+       21
+      ]
+     ]
+    ],
+    "index": 1
+   },
+   "code": [
+    "curr = head;",
+    "for (int i = 0; i < index-1; i++) curr = curr.next;",
+    "___",
+    "curr.next = curr.next.next;",
+    "free(gone);"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "gone = curr.next;",
+     "right": true
+    },
+    {
+     "id": "before_it",
+     "code": "gone = curr;",
+     "does": "gone holds 3, the node before. 3 is deleted, and it should stay."
+    },
+    {
+     "id": "after_it",
+     "code": "gone = curr.next.next;",
+     "does": "gone holds 21, the node after. 21 is deleted, and it should stay."
+    },
+    {
+     "id": "nothing",
+     "code": "gone = NULL;",
+     "does": "13 is out of the list, but nothing leads to it any more, so it is never deleted."
+    }
+   ],
+   "works": "After line 4 no arrow leads to 13. gone has to hold 13 before that, so that it can still be deleted."
+  },
+  "ck:P3": {
+   "version": 1,
+   "kind": "order",
+   "operation": "removeAtPosition",
+   "unit": "walk",
+   "skill": "KC09",
+   "family": "order.removeAtPosition",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Remove from the middle with two pointers",
+   "prompt": "Remove the node at position 2: index is 2. Here prev and gone walk together. Put five of the six lines in order.",
+   "caption": "index is 2",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       7,
+       12,
+       18,
+       29
+      ]
+     ]
+    ],
+    "index": 2
+   },
+   "lines": [
+    "prev = head;",
+    "gone = head.next;",
+    "for (int i = 1; i < index; i++) { prev = gone; gone = gone.next; }",
+    "prev.next = gone.next;",
+    "free(gone);"
+   ],
+   "extra": [
+    "prev = gone.next;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     1,
+     0,
+     2,
+     3,
+     4
+    ]
+   ],
+   "works": "gone stops on the node to remove, and prev on the one before it. The arrow out of prev goes past gone, and then gone is deleted."
+  },
+  "ck:P4": {
+   "version": 1,
+   "kind": "order",
+   "operation": "removeAtPosition",
+   "unit": "walk",
+   "skill": "KC09",
+   "family": "order.removeAtPosition",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Remove in the middle with rest",
+   "prompt": "Remove the node at position 2: index is 2. Here rest keeps what comes after it. Put five of the six lines in order.",
+   "caption": "index is 2",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       4,
+       10,
+       21,
+       32
+      ]
+     ]
+    ],
+    "index": 2
+   },
+   "lines": [
+    "curr = head;",
+    "for (int i = 1; i < index; i++) curr = curr.next;",
+    "rest = curr.next.next;",
+    "free(curr.next);",
+    "curr.next = rest;"
+   ],
+   "extra": [
+    "curr = rest;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   ],
+   "works": "curr stops on the node before 21, and rest keeps 32. Then 21 is deleted, and the arrow out of curr leads to rest."
+  },
+  "ck:L1": {
+   "version": 1,
+   "kind": "line",
+   "operation": "deleteEntireList",
+   "unit": "sweep",
+   "skill": "KC07",
+   "family": "free.save_next_then_free",
+   "facet": "construct",
+   "shows": {
+    "line": 1,
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "Delete with head itself",
+   "prompt": "This program deletes the whole list and uses head to walk. The list has one node. What is missing in the loop? It has to work for longer lists too.",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       42
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "while (head != NULL) { ___ free(head); head = rest; }"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "rest = head.next;",
+     "right": true
+    },
+    {
+     "id": "same_node",
+     "code": "rest = head;",
+     "does": "rest is 42 itself. After 42 is deleted head goes back to it, and the loop tries to delete it again."
+    },
+    {
+     "id": "nothing",
+     "code": "rest = NULL;",
+     "does": "With one node nothing goes wrong. In a longer list every node after the first is lost and never deleted."
+    },
+    {
+     "id": "too_far",
+     "code": "rest = head.next.next;",
+     "does": "With one node, head.next is NULL, and NULL has no next. The program stops with an error."
+    }
+   ],
+   "works": "rest has to keep what comes next before head is deleted. Here that is NULL, so head becomes NULL and the loop ends."
+  },
+  "ck:L2": {
+   "version": 1,
+   "kind": "line",
+   "operation": "deleteEntireList",
+   "unit": "sweep",
+   "skill": "KC09",
+   "family": "free.clear_head",
+   "facet": "construct",
+   "shows": {
+    "line": 2,
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "After every node is deleted",
+   "prompt": "The loop in this program deletes every node. The list has one node. Which line has to come last? It has to work for longer lists too.",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       18
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "curr = head;",
+    "while (curr != NULL) { temp = curr.next; free(curr); curr = temp; }",
+    "___"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "head = curr;",
+     "right": true
+    },
+    {
+     "id": "other_way",
+     "code": "curr = head;",
+     "does": "That only moves curr. head still leads to 18, which has been deleted."
+    },
+    {
+     "id": "twice",
+     "code": "free(head);",
+     "does": "The loop has deleted 18 already. head still leads there, and a node cannot be deleted twice."
+    },
+    {
+     "id": "reads_deleted",
+     "code": "head = head.next;",
+     "does": "That reads the arrow of 18, and 18 has just been deleted."
+    }
+   ],
+   "works": "The loop ends when curr has no node left, so curr is NULL. head has to become NULL too: that is an empty list."
+  },
+  "ck:L3": {
+   "version": 1,
+   "kind": "order",
+   "operation": "deleteEntireList",
+   "unit": "sweep",
+   "skill": "KC07",
+   "family": "order.deleteEntireList",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Delete the list with head.next",
+   "prompt": "Delete every node. Here head stays on the first node while the loop runs. Put three of the four lines in order.",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       6,
+       17,
+       20
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "while (head.next != NULL) { temp = head.next; head.next = temp.next; free(temp); }",
+    "free(head);",
+    "head = NULL;"
+   ],
+   "extra": [
+    "free(head.next);"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2
+    ]
+   ],
+   "works": "The loop deletes the node after head until none is left. Then the first node is deleted, and head becomes NULL."
+  },
+  "ck:L4": {
+   "version": 1,
+   "kind": "order",
+   "operation": "deleteEntireList",
+   "unit": "sweep",
+   "skill": "KC07",
+   "family": "order.deleteEntireList",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Delete the list in two parts",
+   "prompt": "Delete every node. The first node is deleted outside the loop. Put four of the five lines in order.",
+   "caption": "Every node goes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       5,
+       9,
+       30
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "curr = head.next;",
+    "free(head);",
+    "head = NULL;",
+    "while (curr != NULL) { rest = curr.next; free(curr); curr = rest; }"
+   ],
+   "extra": [
+    "free(curr);"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     0,
+     1,
+     3,
+     2
+    ],
+    [
+     0,
+     3,
+     1,
+     2
+    ]
+   ],
+   "works": "curr keeps the way to the rest before the first node is deleted. The loop deletes the rest, and head has to become NULL."
+  },
+  "ck:L5": {
+   "version": 1,
+   "kind": "line",
+   "operation": "deleteEntireList",
+   "unit": "sweep",
+   "skill": "KC05",
+   "family": "walk.start_at_head",
+   "facet": "construct",
+   "shows": {
+    "line": 0
+   },
+   "review": "unreviewed",
+   "title": "Where the deleting begins",
+   "prompt": "This program deletes every node. Which line has to come first?",
+   "caption": "Every node goes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       16,
+       3,
+       25
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "___",
+    "while (node != NULL) { rest = node.next; free(node); node = rest; }",
+    "head = NULL;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "node = head;",
+     "right": true
+    },
+    {
+     "id": "skips_first",
+     "code": "node = head.next;",
+     "does": "The loop begins on 3, so 16 is never deleted. After the last line nothing leads to it any more."
+    },
+    {
+     "id": "wrong_name",
+     "code": "rest = head;",
+     "does": "node still leads nowhere, and the loop looks at node first. The program stops with an error."
+    },
+    {
+     "id": "wrong_way",
+     "code": "head = node;",
+     "does": "node was never given a node, so this line stops the program with an error. Nothing is deleted."
+    }
+   ],
+   "works": "The walk has to begin on the first node, and head is the only way to it."
+  },
+  "ck:V1": {
+   "version": 1,
+   "kind": "line",
+   "operation": "reverseList",
+   "unit": "sweep",
+   "skill": "KC11",
+   "family": "reverse.init_prev",
+   "facet": "construct",
+   "shows": {
+    "line": 0,
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "Before the loop",
+   "prompt": "This program turns the list around by moving each node to the front. The list has one node. Which line belongs in line 2? It has to work for longer lists too.",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       6
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "last = head; rest = head.next;",
+    "___",
+    "while (rest != NULL) { temp = rest.next; rest.next = head; head = rest; rest = temp; }"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "last.next = NULL;",
+     "right": true
+    },
+    {
+     "id": "no_rest",
+     "code": "rest = NULL;",
+     "does": "With one node nothing goes wrong. In a longer list the loop never runs, and the list stays as it was."
+    },
+    {
+     "id": "lets_go",
+     "code": "last = NULL;",
+     "does": "With one node nothing goes wrong. In a longer list the arrow out of the first node is never cut, and the list goes round in a circle."
+    },
+    {
+     "id": "to_itself",
+     "code": "last.next = head;",
+     "does": "The arrow out of 6 leads back to 6. A walk through this list never ends."
+    }
+   ],
+   "works": "last is on 6, and 6 will be the end of the list, so its arrow has to lead to NULL. rest has kept the way to the other nodes."
+  },
+  "ck:V2": {
+   "version": 1,
+   "kind": "line",
+   "operation": "reverseList",
+   "unit": "sweep",
+   "skill": "KC11",
+   "family": "reverse.loop_body",
+   "facet": "construct",
+   "shows": {
+    "line": 2,
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "What is missing in the loop",
+   "prompt": "This program turns the list around. The list has one node. What is missing in the loop? It has to work for longer lists too.",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       11
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "back = NULL; curr = head;",
+    "while (curr != NULL) { temp = curr.next; ___ back = curr; curr = temp; }",
+    "head = back;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "curr.next = back;",
+     "right": true
+    },
+    {
+     "id": "no_turn",
+     "code": "curr.next = temp;",
+     "does": "That leaves the arrow as it was. With one node nothing goes wrong, but a longer list is not turned around, and head ends on its last node."
+    },
+    {
+     "id": "from_prev",
+     "code": "back.next = curr;",
+     "does": "back is NULL at the first node, and NULL has no next. The program stops with an error."
+    },
+    {
+     "id": "from_temp",
+     "code": "temp.next = curr;",
+     "does": "temp is what comes after 11. Here that is NULL, and NULL has no next. The program stops with an error."
+    }
+   ],
+   "works": "The arrow out of curr has to lead to the node before it. At the first node that is NULL, so it becomes the end of the list."
+  },
+  "ck:V3": {
+   "version": 1,
+   "kind": "order",
+   "operation": "reverseList",
+   "unit": "sweep",
+   "skill": "KC11",
+   "family": "order.reverseList",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Turn the list around with head",
+   "prompt": "Turn the list around. Here head itself walks along the list. Put three of the four lines in order.",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       2,
+       14,
+       25
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "turned = NULL;",
+    "while (head != NULL) { temp = head.next; head.next = turned; turned = head; head = temp; }",
+    "head = turned;"
+   ],
+   "extra": [
+    "head = temp;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2
+    ]
+   ],
+   "works": "head walks off the end of the list and turns each arrow on its way. turned is then on the last node, which is the new first one."
+  },
+  "ck:V4": {
+   "version": 1,
+   "kind": "line",
+   "operation": "reverseList",
+   "unit": "sweep",
+   "skill": "KC11",
+   "family": "reverse.new_head",
+   "facet": "construct",
+   "shows": {
+    "line": 3
+   },
+   "review": "unreviewed",
+   "title": "After the loop",
+   "prompt": "This program turns the list around, and head itself walks through it. Which line has to come last?",
+   "caption": "head walks",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       2,
+       13,
+       20
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "prev = NULL;",
+    "while (head != NULL) { rest = head.next; head.next = prev; prev = head; head = rest; }",
+    "___"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "head = prev;",
+     "right": true
+    },
+    {
+     "id": "rest",
+     "code": "head = rest;",
+     "does": "rest is NULL after the last node. head leads to nothing, and the whole list is lost."
+    },
+    {
+     "id": "one_off",
+     "code": "head = prev.next;",
+     "does": "prev is on 20, the new first node. This begins one node later, so 20 is lost."
+    },
+    {
+     "id": "wrong_way",
+     "code": "prev = head;",
+     "does": "head is NULL after the loop. Now prev is NULL too, and the whole list is lost."
+    }
+   ],
+   "works": "After the loop head is NULL, and prev is on the node that was last. The turned list begins there."
+  },
+  "ck:V5": {
+   "version": 1,
+   "kind": "order",
+   "operation": "reverseList",
+   "unit": "sweep",
+   "skill": "KC11",
+   "family": "order.reverseList",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Turn the list around, node by node",
+   "prompt": "Turn the list around. This program takes one node after the other and puts it at the front. Put three of the four lines in order.",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       3,
+       12,
+       26
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "rest = head.next;",
+    "head.next = NULL;",
+    "while (rest != NULL) { temp = rest.next; rest.next = head; head = rest; rest = temp; }"
+   ],
+   "extra": [
+    "head = rest;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2
+    ]
+   ],
+   "works": "rest keeps the way to 12. 3 becomes the last node, so its arrow leads to NULL. Then each of the other nodes becomes the first one in its turn."
+  },
+  "ck:D1": {
+   "version": 1,
+   "kind": "line",
+   "operation": "detectCycle",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "cycle.start",
+   "facet": "construct",
+   "shows": {
+    "line": 0,
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "Where fast begins",
+   "prompt": "This program looks for a loop, and it compares the two pointers before they move. The list has one node and no loop. Where should fast begin? It has to work for every list that has a node.",
+   "caption": "One node, no loop",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       5
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "slow = head;",
+    "___",
+    "while (fast != NULL && fast.next != NULL) { if (slow == fast) return true; slow = slow.next; fast = fast.next.next; }",
+    "return false;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "fast = head.next;",
+     "right": true
+    },
+    {
+     "id": "together",
+     "code": "fast = head;",
+     "does": "For this list the answer is still right. In a longer list both begin on the same node, so the program finds a loop that is not there."
+    },
+    {
+     "id": "too_far",
+     "code": "fast = head.next.next;",
+     "does": "With one node, head.next is NULL, and NULL has no next. The program stops with an error."
+    },
+    {
+     "id": "nowhere",
+     "code": "fast = NULL;",
+     "does": "The loop then never runs. For this list the answer is still right, but a real loop is never found."
+    }
+   ],
+   "works": "The two pointers are compared before they move, so they must not begin on the same node. With one node, fast is NULL at once, and the answer is false."
+  },
+  "ck:D2": {
+   "version": 1,
+   "kind": "line",
+   "operation": "detectCycle",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "cycle.result",
+   "facet": "construct",
+   "shows": {
+    "line": 2,
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "When there is no loop",
+   "prompt": "This program runs until the two pointers meet. The list has one node and no loop, so they never do. Which line belongs in the loop?",
+   "caption": "One node, no loop",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       14
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "x = head;",
+    "y = head.next;",
+    "while (x != y) { ___ x = x.next; y = y.next.next; }",
+    "return true;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "if (y == NULL || y.next == NULL) return false;",
+     "right": true
+    },
+    {
+     "id": "both",
+     "code": "if (y == NULL && y.next == NULL) return false;",
+     "does": "When y is NULL, this still looks at y.next. NULL has no next, so the program stops with an error."
+    },
+    {
+     "id": "slow_only",
+     "code": "if (x == NULL) return false;",
+     "does": "x is on 14, so the program goes on. y is NULL, and NULL has no next. The program stops with an error."
+    },
+    {
+     "id": "wrong_answer",
+     "code": "if (y == NULL || y.next == NULL) return true;",
+     "does": "y has reached the end, so there is no loop. This says there is one."
+    }
+   ],
+   "works": "If y is NULL, or has no node after it, the list has an end, so there is no loop. The program has to say false before it moves on."
+  },
+  "ck:D3": {
+   "version": 1,
+   "kind": "order",
+   "operation": "detectCycle",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "order.detectCycle",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Find a loop, one answer at the end",
+   "prompt": "Does the list have a loop? This program gives its answer in the last line. Put four of the five lines in order.",
+   "caption": "The list",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       4,
+       9,
+       16
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "p = head;",
+    "q = head.next;",
+    "while (q != NULL && q.next != NULL && q != p) { p = p.next; q = q.next.next; }",
+    "return q == p;"
+   ],
+   "extra": [
+    "return true;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     0,
+     2,
+     3
+    ]
+   ],
+   "works": "The walk ends when q reaches the end or meets p. Only when they met is there a loop."
+  },
+  "ck:D4": {
+   "version": 1,
+   "kind": "line",
+   "operation": "detectCycle",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "cycle.loop",
+   "facet": "construct",
+   "shows": {
+    "line": 1
+   },
+   "review": "unreviewed",
+   "title": "How hare moves",
+   "prompt": "This program looks for a loop. The list has two nodes and no loop. Which line is missing? It has to work for every list, with a loop or without one.",
+   "caption": "Two nodes, no loop",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       12,
+       20
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "turtle = head; hare = head;",
+    "while (hare != NULL && hare.next != NULL) { turtle = turtle.next; ___ if (turtle == hare) return true; }",
+    "return false;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "hare = hare.next.next;",
+     "right": true
+    },
+    {
+     "id": "same_speed",
+     "code": "hare = hare.next;",
+     "does": "turtle and hare move together, so they are always on the same node. The program says there is a loop, and there is none."
+    },
+    {
+     "id": "one_ahead",
+     "code": "hare = turtle.next;",
+     "does": "This works here. In a longer list with a loop hare always stays one node ahead of turtle, so they never meet and the program never ends."
+    },
+    {
+     "id": "three",
+     "code": "hare = hare.next.next.next;",
+     "does": "hare.next.next is NULL here, and NULL has no next. The program stops with an error."
+    }
+   ],
+   "works": "hare has to gain one node on turtle in every round, and two arrows at a time do that. The condition makes sure that both arrows can be followed. The second one may lead to NULL, and then the list has an end."
+  },
+  "ck:D5": {
+   "version": 1,
+   "kind": "line",
+   "operation": "detectCycle",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "cycle.start",
+   "facet": "construct",
+   "shows": {
+    "line": 0
+   },
+   "review": "unreviewed",
+   "title": "Where walker begins",
+   "prompt": "This program looks for a loop. The list has two nodes and no loop. Which line belongs in line 2? It has to work for every list.",
+   "caption": "Two nodes, no loop",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       8,
+       15
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "runner = head;",
+    "___",
+    "while (runner != NULL && runner.next != NULL) { walker = walker.next; runner = runner.next.next; if (walker == runner) return true; }",
+    "return false;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "walker = head;",
+     "right": true
+    },
+    {
+     "id": "one_on",
+     "code": "walker = head.next;",
+     "does": "Both pointers run off the end in the same step here. Both are NULL then, so the program says there is a loop, and there is none."
+    },
+    {
+     "id": "nowhere",
+     "code": "walker = NULL;",
+     "does": "walker leads to no node, and NULL has no next. The program stops with an error."
+    },
+    {
+     "id": "moves_fast",
+     "code": "runner = head.next;",
+     "does": "The loop does not run here, so nothing goes wrong. In a longer list walker still leads nowhere, and walker.next stops the program with an error."
+    }
+   ],
+   "works": "Both pointers begin on the first node. Then runner gains one node in every step, and it only meets walker again when there is a loop."
+  },
+  "ck:D6": {
+   "version": 1,
+   "kind": "line",
+   "operation": "detectCycle",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "cycle.result",
+   "facet": "construct",
+   "shows": {
+    "line": 2,
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "What the end means",
+   "prompt": "This program looks for a loop. The list has one node and no loop, so the walk is over at once. What should line 3 give back? It has to work for every list.",
+   "caption": "One node, no loop",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       11
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "slow = head; fast = head;",
+    "while (fast != NULL && fast.next != NULL) { slow = slow.next; fast = fast.next.next; if (slow == fast) return true; }",
+    "return ___;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "false",
+     "right": true
+    },
+    {
+     "id": "same_node",
+     "code": "slow == fast",
+     "does": "Both pointers are still on 11, where they began. That says there is a loop, and there is none."
+    },
+    {
+     "id": "next_is_null",
+     "code": "fast.next == NULL",
+     "does": "11 has no node after it, so this is true. It says there is a loop, and there is none."
+    },
+    {
+     "id": "fast_there",
+     "code": "fast != NULL",
+     "does": "fast is still on 11, so this is true. It says there is a loop, and there is none."
+    }
+   ],
+   "works": "The program only gets to line 3 when fast has come to the end of the list. A list that has an end has no loop."
+  },
+  "ck:D7": {
+   "version": 1,
+   "kind": "order",
+   "operation": "detectCycle",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "order.detectCycle",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Find a loop, until they meet",
+   "prompt": "Does the list have a loop? The loop in this program only ends when both pointers meet. Put four of the five lines in order.",
+   "caption": "No loop here",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       7,
+       12,
+       31
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "p = head;",
+    "q = head.next;",
+    "while (p != q) { if (q == NULL) return false; if (q.next == NULL) return false; p = p.next; q = q.next.next; }",
+    "return true;"
+   ],
+   "extra": [
+    "return false;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     0,
+     2,
+     3
+    ]
+   ],
+   "works": "Inside the loop the program says false when q gets to the end. After the loop p and q have met, so there is a loop."
+  },
+  "ck:M1": {
+   "version": 1,
+   "kind": "line",
+   "operation": "mergeSortedLists",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "merge.dummy_head",
+   "facet": "construct",
+   "shows": {
+    "line": 0,
+    "case": "one_empty"
+   },
+   "review": "unreviewed",
+   "title": "Start the new list",
+   "prompt": "This program joins two sorted lists. The first list is empty. How should the new list begin? It has to work for every pair of lists.",
+   "caption": "l1 is empty",
+   "board": {
+    "lists": [
+     [
+      "l1",
+      []
+     ],
+     [
+      "l2",
+      [
+       4,
+       9
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "___",
+    "while (l1 != NULL && l2 != NULL) { if (l1.value <= l2.value) { tail.next = l1; l1 = l1.next; } else { tail.next = l2; l2 = l2.next; } tail = tail.next; }",
+    "tail.next = (l1 != NULL) ? l1 : l2;",
+    "return start.next;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "start = createNode(0); tail = start;",
+     "right": true
+    },
+    {
+     "id": "on_l1",
+     "code": "start = l1; tail = l1;",
+     "does": "l1 is empty, so tail is NULL. Line 3 needs a node to link the rest to, and the program stops with an error."
+    },
+    {
+     "id": "tail_elsewhere",
+     "code": "start = createNode(0); tail = l2;",
+     "does": "start is a new node, but tail is on a node of l2. start.next stays NULL, so the result is empty."
+    },
+    {
+     "id": "nothing",
+     "code": "start = NULL; tail = NULL;",
+     "does": "There is no node for the first arrow. The program stops with an error."
+    }
+   ],
+   "works": "A helper node gives tail a place to stand, even when a list is empty. The real list begins after it, at start.next."
+  },
+  "ck:M2": {
+   "version": 1,
+   "kind": "line",
+   "operation": "mergeSortedLists",
+   "unit": "two_pointers",
+   "skill": "KC10",
+   "family": "small.merge_with_empty_list",
+   "facet": "construct",
+   "shows": {
+    "case": "one_empty"
+   },
+   "review": "unreviewed",
+   "title": "One list has run out",
+   "prompt": "This program joins two sorted lists. The second list is empty. Which condition links the right rest? It has to work for every pair of lists.",
+   "caption": "l2 is empty",
+   "board": {
+    "lists": [
+     [
+      "l1",
+      [
+       3,
+       8
+      ]
+     ],
+     [
+      "l2",
+      []
+     ]
+    ]
+   },
+   "code": [
+    "dummy = createNode(0); curr = dummy;",
+    "while (l1 != NULL && l2 != NULL) { if (l1.value <= l2.value) { curr.next = l1; l1 = l1.next; } else { curr.next = l2; l2 = l2.next; } curr = curr.next; }",
+    "if (___) curr.next = l2; else curr.next = l1;",
+    "return dummy.next;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "l1 == NULL",
+     "right": true
+    },
+    {
+     "id": "other_list",
+     "code": "l2 == NULL",
+     "does": "l2 is empty, so this links the empty list, and 3 and 8 are lost."
+    },
+    {
+     "id": "the_wrong_way",
+     "code": "l1 != NULL",
+     "does": "l1 still has nodes, and this links l2 instead. 3 and 8 are lost."
+    },
+    {
+     "id": "never",
+     "code": "curr == NULL",
+     "does": "That is never true, so l1 is always linked. Here that is right, but when l1 runs out first, the rest of l2 is lost."
+    }
+   ],
+   "works": "l2 may only be linked when l1 has nothing left. Here l1 still has 3 and 8, so they are linked."
+  },
+  "ck:M3": {
+   "version": 1,
+   "kind": "order",
+   "operation": "mergeSortedLists",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "order.mergeSortedLists",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Join two lists, with a plain if",
+   "prompt": "Join the two sorted lists into one. Put five of the six lines in order.",
+   "caption": "Two sorted lists",
+   "board": {
+    "lists": [
+     [
+      "l1",
+      [
+       2,
+       7
+      ]
+     ],
+     [
+      "l2",
+      [
+       5,
+       6,
+       10
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "helper = createNode(0);",
+    "last = helper;",
+    "while (l1 != NULL && l2 != NULL) { if (l1.value <= l2.value) { last.next = l1; l1 = l1.next; } else { last.next = l2; l2 = l2.next; } last = last.next; }",
+    "if (l1 == NULL) last.next = l2; else last.next = l1;",
+    "return helper.next;"
+   ],
+   "extra": [
+    "return helper;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   ],
+   "works": "The helper node comes first and last stands on it. The loop takes the smaller node each time, the rest is linked, and the real list begins after the helper."
+  },
+  "ck:M4": {
+   "version": 1,
+   "kind": "line",
+   "operation": "mergeSortedLists",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "merge.loop",
+   "facet": "construct",
+   "shows": {
+    "line": 1
+   },
+   "review": "unreviewed",
+   "title": "After a node is taken",
+   "prompt": "This program joins two sorted lists. Which line is missing at the end of the loop?",
+   "caption": "Two sorted lists",
+   "board": {
+    "lists": [
+     [
+      "l1",
+      [
+       2,
+       8
+      ]
+     ],
+     [
+      "l2",
+      [
+       5,
+       11
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "start = createNode(0); end = start;",
+    "while (l1 != NULL && l2 != NULL) { if (l1.value <= l2.value) { end.next = l1; l1 = l1.next; } else { end.next = l2; l2 = l2.next; } ___ }",
+    "end.next = (l2 == NULL) ? l1 : l2;",
+    "return start.next;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "end = end.next;",
+     "right": true
+    },
+    {
+     "id": "back",
+     "code": "end = start;",
+     "does": "end goes back to the helper node each time, so every node takes the place of the one before it. Most of them are lost."
+    },
+    {
+     "id": "onto_l1",
+     "code": "end = l1;",
+     "does": "l1 has already moved on, so end stands one node too far. Soon a node is linked to itself, and the program never ends."
+    },
+    {
+     "id": "moves_start",
+     "code": "start = end.next;",
+     "does": "start leads to the node that was just taken, and end never moves. Nodes are lost."
+    }
+   ],
+   "works": "end has to stand on the last node of the new list, so that the next node is linked after it."
+  },
+  "ck:M5": {
+   "version": 1,
+   "kind": "line",
+   "operation": "mergeSortedLists",
+   "unit": "two_pointers",
+   "skill": "KC12",
+   "family": "merge.attach_rest",
+   "facet": "construct",
+   "shows": {
+    "line": 2
+   },
+   "review": "unreviewed",
+   "title": "What is left over",
+   "prompt": "This program joins two sorted lists. The loop ends when one list has run out. Which line belongs in line 3? It has to work for every pair of lists.",
+   "caption": "Two sorted lists",
+   "board": {
+    "lists": [
+     [
+      "l1",
+      [
+       3,
+       5
+      ]
+     ],
+     [
+      "l2",
+      [
+       4,
+       8,
+       10
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "helper = createNode(0); last = helper;",
+    "while (l1 != NULL && l2 != NULL) { if (l1.value <= l2.value) { last.next = l1; l1 = l1.next; } else { last.next = l2; l2 = l2.next; } last = last.next; }",
+    "___",
+    "return helper.next;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "if (l2 == NULL) last.next = l1; else last.next = l2;",
+     "right": true
+    },
+    {
+     "id": "other_way",
+     "code": "if (l1 == NULL) last.next = l1; else last.next = l2;",
+     "does": "Here l1 has run out, so this links NULL to the end of the list. 8 and 10 are lost."
+    },
+    {
+     "id": "one_only",
+     "code": "last.next = l1;",
+     "does": "That is right only when l1 has nodes left. Here l1 has run out, and 8 and 10 are lost."
+    },
+    {
+     "id": "too_far",
+     "code": "last.next = l2.next;",
+     "does": "That begins one node too late. 8 is lost."
+    }
+   ],
+   "works": "One of the two lists still has nodes, and they are already sorted. If l2 has run out, l1 is what is left. If not, it is l2."
+  },
+  "ck:M6": {
+   "version": 1,
+   "kind": "line",
+   "operation": "mergeSortedLists",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "merge.result",
+   "facet": "construct",
+   "shows": {
+    "line": 3
+   },
+   "review": "unreviewed",
+   "title": "What to give back",
+   "prompt": "This program joins two sorted lists, and it deletes the helper node at the end. What should first be?",
+   "caption": "Two sorted lists",
+   "board": {
+    "lists": [
+     [
+      "l1",
+      [
+       1,
+       6
+      ]
+     ],
+     [
+      "l2",
+      [
+       2,
+       9
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "helper = createNode(0); last = helper;",
+    "while (l1 != NULL && l2 != NULL) { if (l1.value <= l2.value) { last.next = l1; l1 = l1.next; } else { last.next = l2; l2 = l2.next; } last = last.next; }",
+    "last.next = (l2 == NULL) ? l1 : l2;",
+    "first = ___;",
+    "free(helper);",
+    "return first;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "helper.next",
+     "right": true
+    },
+    {
+     "id": "helper",
+     "code": "helper",
+     "does": "That is the helper node. It is deleted in the next line, and its 0 does not belong in the list."
+    },
+    {
+     "id": "last",
+     "code": "last",
+     "does": "last stands near the end of the new list, so the nodes before it are missing."
+    },
+    {
+     "id": "used_up",
+     "code": "l1",
+     "does": "l1 has run out by now. It is NULL, so the answer would be an empty list."
+    }
+   ],
+   "works": "The helper node was only there to begin with. The first real node comes after it: helper.next."
+  },
+  "ck:M7": {
+   "version": 1,
+   "kind": "line",
+   "operation": "mergeSortedLists",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "merge.dummy_head",
+   "facet": "construct",
+   "shows": {
+    "line": 0
+   },
+   "review": "unreviewed",
+   "title": "Where back begins",
+   "prompt": "This program joins two sorted lists. Which line belongs in line 2?",
+   "caption": "Two sorted lists",
+   "board": {
+    "lists": [
+     [
+      "l1",
+      [
+       4,
+       7
+      ]
+     ],
+     [
+      "l2",
+      [
+       6,
+       13
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "front = createNode(0);",
+    "___",
+    "while (l1 != NULL && l2 != NULL) { if (l1.value <= l2.value) { back.next = l1; l1 = l1.next; } else { back.next = l2; l2 = l2.next; } back = back.next; }",
+    "back.next = (l2 == NULL) ? l1 : l2;",
+    "return front.next;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "back = front;",
+     "right": true
+    },
+    {
+     "id": "on_l1",
+     "code": "back = l1;",
+     "does": "back is on 4, and 4 is also the first node that is taken. It is linked to itself, and the program never ends."
+    },
+    {
+     "id": "after",
+     "code": "back = front.next;",
+     "does": "There is nothing after the helper node yet, so back is NULL. NULL has no next, and the program stops with an error."
+    },
+    {
+     "id": "nowhere",
+     "code": "back = NULL;",
+     "does": "back leads to no node, and NULL has no next. The program stops with an error."
+    }
+   ],
+   "works": "back always stands on the last node of the new list. At the beginning that is the helper node."
+  },
+  "ck:M8": {
+   "version": 1,
+   "kind": "order",
+   "operation": "mergeSortedLists",
+   "unit": "two_pointers",
+   "skill": "KC11",
+   "family": "order.mergeSortedLists",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Join two lists, one if for each",
+   "prompt": "Join the two sorted lists into one. Put five of the six lines in order.",
+   "caption": "Two sorted lists",
+   "board": {
+    "lists": [
+     [
+      "l1",
+      [
+       4,
+       9
+      ]
+     ],
+     [
+      "l2",
+      [
+       1,
+       6,
+       12
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "helper = createNode(0); last = helper;",
+    "while (l1 != NULL && l2 != NULL) { if (l1.value <= l2.value) { last.next = l1; l1 = l1.next; } else { last.next = l2; l2 = l2.next; } last = last.next; }",
+    "if (l1 == NULL) last.next = l2;",
+    "if (l2 == NULL) last.next = l1;",
+    "return helper.next;"
+   ],
+   "extra": [
+    "return last.next;"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     0,
+     1,
+     3,
+     2,
+     4
+    ]
+   ],
+   "works": "The loop takes the smaller node each time, until one list has run out. The other one is linked after it, and the real list begins after the helper."
+  },
+  "ck:S1": {
+   "version": 1,
+   "kind": "line",
+   "operation": "sortList",
+   "unit": "compose",
+   "skill": "KC10",
+   "family": "sort.base_case",
+   "facet": "construct",
+   "shows": {
+    "line": 0,
+    "case": "short_list"
+   },
+   "review": "unreviewed",
+   "title": "When there is nothing to sort",
+   "prompt": "This program sorts a list by cutting it in two again and again. An empty list is handled in line 1. The list has one node. Which condition belongs in line 2?",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       5
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "if (head == NULL) return head;",
+    "if (___) return head;",
+    "slow = head; fast = head.next;",
+    "while (fast != NULL && fast.next != NULL) { slow = slow.next; fast = fast.next.next; }",
+    "mid = slow.next; slow.next = NULL;",
+    "return merge(sortList(head), sortList(mid));"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "head.next == NULL",
+     "right": true
+    },
+    {
+     "id": "two_nodes",
+     "code": "head.next.next == NULL",
+     "does": "With one node, head.next is NULL, and NULL has no next. The program stops with an error."
+    },
+    {
+     "id": "same_again",
+     "code": "head == NULL",
+     "does": "Line 1 has already asked that. A list with one node is cut again and again, and the program never ends."
+    },
+    {
+     "id": "more_nodes",
+     "code": "head.next != NULL",
+     "does": "That stops for longer lists, before they are sorted, and goes on with a single node."
+    }
+   ],
+   "works": "One node is already sorted. It is the node without a next one, and there the cutting has to stop."
+  },
+  "ck:S2": {
+   "version": 1,
+   "kind": "line",
+   "operation": "sortList",
+   "unit": "compose",
+   "skill": "KC11",
+   "family": "sort.split_start",
+   "facet": "construct",
+   "shows": {
+    "line": 1,
+    "case": "short_list"
+   },
+   "review": "unreviewed",
+   "title": "Before the cut",
+   "prompt": "Here prev follows slow, and the list is cut after prev. The list has two nodes. How do the three pointers have to begin? It has to work for longer lists too.",
+   "caption": "A list with two nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       9,
+       4
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "if (head == NULL || head.next == NULL) return head;",
+    "___",
+    "while (fast != NULL && fast.next != NULL) { prev = slow; slow = slow.next; fast = fast.next.next; }",
+    "prev.next = NULL;",
+    "return merge(sortList(head), sortList(slow));"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "prev = NULL; slow = head; fast = head;",
+     "right": true
+    },
+    {
+     "id": "fast_ahead",
+     "code": "prev = NULL; slow = head; fast = head.next;",
+     "does": "With two nodes the loop then never runs. prev is still NULL, so line 4 stops with an error."
+    },
+    {
+     "id": "prev_on_head",
+     "code": "prev = head; slow = head; fast = head.next;",
+     "does": "With two nodes the loop then never runs. The cut is right, but slow is still on 9, so both halves are 9, and 4 is lost."
+    },
+    {
+     "id": "slow_ahead",
+     "code": "prev = NULL; slow = head.next; fast = head;",
+     "does": "The cut then comes after the last node. The first part is the whole list again, and the program never ends."
+    }
+   ],
+   "works": "With two nodes the loop has to run once: then prev is on 9, slow is on 4, and the cut falls between them. So fast has to begin on head."
+  },
+  "ck:S3": {
+   "version": 1,
+   "kind": "line",
+   "operation": "sortList",
+   "unit": "compose",
+   "skill": "KC11",
+   "family": "sort.find_middle",
+   "facet": "construct",
+   "shows": {
+    "line": 2,
+    "case": "short_list"
+   },
+   "review": "unreviewed",
+   "title": "When slow has to stop",
+   "prompt": "Here slow and fast both begin on head, and the list is cut after slow. The list has two nodes. Which condition stops them in time? It has to work for longer lists too.",
+   "caption": "A list with two nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       6,
+       2
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "if (head == NULL || head.next == NULL) return head;",
+    "slow = head; fast = head;",
+    "while (___) { slow = slow.next; fast = fast.next.next; }",
+    "mid = slow.next; slow.next = NULL;",
+    "return merge(sortList(head), sortList(mid));"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "fast.next != NULL && fast.next.next != NULL",
+     "right": true
+    },
+    {
+     "id": "one_more",
+     "code": "fast != NULL && fast.next != NULL",
+     "does": "slow then moves on to 2, the last node. Nothing is after it to cut off, so the program never ends."
+    },
+    {
+     "id": "next_only",
+     "code": "fast.next != NULL",
+     "does": "fast then jumps past the end and is NULL. The next look at fast.next stops with an error."
+    },
+    {
+     "id": "slow_walks",
+     "code": "slow.next != NULL",
+     "does": "slow then walks to the last node. Nothing is after it to cut off, so the program cannot finish."
+    }
+   ],
+   "works": "With two nodes slow has to stay on 6, so that 2 is cut off. fast may only move when there are two more nodes after it."
+  },
+  "ck:S4": {
+   "version": 1,
+   "kind": "order",
+   "operation": "sortList",
+   "unit": "compose",
+   "skill": "KC12",
+   "family": "order.sortList",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Sort the two halves one by one",
+   "prompt": "Sort the list. This program sorts both halves before it joins them. Put six of the seven lines in order.",
+   "caption": "The list before",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       8,
+       3,
+       12,
+       1
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "if (head == NULL || head.next == NULL) return head;",
+    "slow = head; fast = head.next;",
+    "while (fast != NULL && fast.next != NULL) { slow = slow.next; fast = fast.next.next; }",
+    "right = slow.next; slow.next = NULL;",
+    "left = sortList(head); right = sortList(right);",
+    "return merge(left, right);"
+   ],
+   "extra": [
+    "return merge(head, right);"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   ],
+   "works": "First the case with nothing to sort, then the middle, then the cut. Each half is sorted, and the two sorted halves are joined."
+  },
+  "ck:S5": {
+   "version": 1,
+   "kind": "line",
+   "operation": "sortList",
+   "unit": "compose",
+   "skill": "KC12",
+   "family": "sort.cut",
+   "facet": "construct",
+   "shows": {
+    "line": 3
+   },
+   "review": "unreviewed",
+   "title": "Cut the list in two",
+   "prompt": "This program sorts a list by cutting it into two halves. right already leads to the second half. Which line is missing?",
+   "caption": "A list with four nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       7,
+       3,
+       9,
+       1
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "if (head == NULL || head.next == NULL) return head;",
+    "end = head; fast = head.next;",
+    "while (fast != NULL && fast.next != NULL) { end = end.next; fast = fast.next.next; }",
+    "right = end.next;",
+    "___",
+    "return merge(sortList(head), sortList(right));"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "end.next = NULL;",
+     "right": true
+    },
+    {
+     "id": "wrong_end",
+     "code": "right.next = NULL;",
+     "does": "That cuts after 9, so 1 is lost. The first half still leads into the second, and the program never ends."
+    },
+    {
+     "id": "only_moves",
+     "code": "end = NULL;",
+     "does": "That only moves end. The arrow from 3 to 9 is still there, so the first half never gets shorter and the program never ends."
+    },
+    {
+     "id": "too_early",
+     "code": "head.next = NULL;",
+     "does": "That cuts after 7. 3 is in neither half, so it is lost."
+    }
+   ],
+   "works": "end is on the last node of the first half. Without its arrow the first half ends there, and right keeps the second half."
+  },
+  "ck:S6": {
+   "version": 1,
+   "kind": "line",
+   "operation": "sortList",
+   "unit": "compose",
+   "skill": "KC12",
+   "family": "sort.recurse_merge",
+   "facet": "construct",
+   "shows": {
+    "line": 4
+   },
+   "review": "unreviewed",
+   "title": "Before the halves are joined",
+   "prompt": "This program sorts the two halves one after the other. Which line is missing?",
+   "caption": "A list with four nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       5,
+       2,
+       9,
+       4
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "if (head == NULL || head.next == NULL) return head;",
+    "slow = head; fast = head.next;",
+    "while (fast != NULL && fast.next != NULL) { slow = slow.next; fast = fast.next.next; }",
+    "mid = slow.next; slow.next = NULL;",
+    "left = sortList(head);",
+    "___",
+    "return merge(left, right);"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "right = sortList(mid);",
+     "right": true
+    },
+    {
+     "id": "not_sorted",
+     "code": "right = mid;",
+     "does": "The second half is still 9, 4. merge only works when both halves are sorted, so the answer is in the wrong order."
+    },
+    {
+     "id": "same_half",
+     "code": "right = sortList(head);",
+     "does": "head is still on 5, so this uses 5 a second time. The second half, 9 and 4, is never used."
+    },
+    {
+     "id": "last_of_first",
+     "code": "right = sortList(slow);",
+     "does": "slow is the last node of the first half. The second half, 9 and 4, is never used."
+    }
+   ],
+   "works": "merge needs two sorted lists. left is the first half, sorted, so the second half, which begins at mid, has to be sorted too."
+  },
+  "ck:S7": {
+   "version": 1,
+   "kind": "line",
+   "operation": "sortList",
+   "unit": "compose",
+   "skill": "KC10",
+   "family": "sort.base_case",
+   "facet": "construct",
+   "shows": {
+    "line": 0,
+    "case": "short_list"
+   },
+   "review": "unreviewed",
+   "title": "What a single node gives back",
+   "prompt": "This program sorts a list by cutting it in two again and again. In the end there are single nodes, and then fast is NULL in line 3. What should happen there?",
+   "caption": "A list with two nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       5,
+       3
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "if (head == NULL) return NULL;",
+    "slow = head; fast = head.next;",
+    "if (fast == NULL) ___",
+    "while (fast != NULL && fast.next != NULL) { slow = slow.next; fast = fast.next.next; }",
+    "mid = slow.next; slow.next = NULL;",
+    "return merge(sortList(head), sortList(mid));"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "return head;",
+     "right": true
+    },
+    {
+     "id": "empty",
+     "code": "return NULL;",
+     "does": "That gives back an empty list for a single node. Every node is lost that way."
+    },
+    {
+     "id": "new_node",
+     "code": "return createNode(0);",
+     "does": "That gives back a new node with 0. The values 5 and 3 are lost."
+    },
+    {
+     "id": "lets_go",
+     "code": "head = NULL;",
+     "does": "Then head leads to nothing, and the program goes on without the node. Every node is lost that way."
+    }
+   ],
+   "works": "One node is already sorted, so it is given back as it is. Then merge puts the single nodes in order."
+  },
+  "ck:S8": {
+   "version": 1,
+   "kind": "line",
+   "operation": "sortList",
+   "unit": "compose",
+   "skill": "KC11",
+   "family": "sort.split_start",
+   "facet": "construct",
+   "shows": {
+    "line": 1,
+    "case": "short_list"
+   },
+   "review": "unreviewed",
+   "title": "One step at a time",
+   "prompt": "Here q takes single steps, and p follows on every second one. The list has two nodes. How do they have to begin? It has to work for longer lists too.",
+   "caption": "A list with two nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       7,
+       2
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "if (head == NULL || head.next == NULL) return head;",
+    "___",
+    "while (q != NULL) { q = q.next; if (q != NULL) { p = p.next; q = q.next; } }",
+    "mid = p.next; p.next = NULL;",
+    "return merge(sortList(head), sortList(mid));"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "p = head; q = head.next;",
+     "right": true
+    },
+    {
+     "id": "both_first",
+     "code": "p = head; q = head;",
+     "does": "p gets to 2, and there is nothing after it to cut off. The first half is the whole list again, and the program never ends."
+    },
+    {
+     "id": "both_second",
+     "code": "p = head.next; q = head.next;",
+     "does": "p begins on 2, and there is nothing after it to cut off. The first half is the whole list again, and the program never ends."
+    },
+    {
+     "id": "no_slow",
+     "code": "p = NULL; q = head.next;",
+     "does": "p leads to no node, and NULL has no next. The cut stops the program with an error."
+    }
+   ],
+   "works": "p has to stop on the last node of the first half. q begins one node ahead, so with two nodes p stays on the first one."
+  },
+  "ck:S9": {
+   "version": 1,
+   "kind": "line",
+   "operation": "sortList",
+   "unit": "compose",
+   "skill": "KC11",
+   "family": "sort.find_middle",
+   "facet": "construct",
+   "shows": {
+    "line": 2
+   },
+   "review": "unreviewed",
+   "title": "How the other one keeps up",
+   "prompt": "Here y takes single steps, and x follows on every second step. Which line is missing?",
+   "caption": "A list with three nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       8,
+       2,
+       6
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "if (head == NULL || head.next == NULL) return head;",
+    "x = head; y = head.next;",
+    "while (y != NULL) { y = y.next; if (y != NULL) { ___ y = y.next; } }",
+    "mid = x.next; x.next = NULL;",
+    "return merge(sortList(head), sortList(mid));"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "x = x.next;",
+     "right": true
+    },
+    {
+     "id": "to_fast",
+     "code": "x = y;",
+     "does": "x jumps to the last node, and there is nothing after it to cut off. The program never ends."
+    },
+    {
+     "id": "past_fast",
+     "code": "x = y.next;",
+     "does": "y is on the last node, so x becomes NULL. NULL has no next, and the cut stops the program with an error."
+    },
+    {
+     "id": "too_fast",
+     "code": "x = x.next.next;",
+     "does": "x takes two steps as well, so it gets to the last node. There is nothing after it to cut off, and the program never ends."
+    }
+   ],
+   "works": "x takes one step while y takes two. When y has reached the end, x is in the middle."
+  },
+  "ck:S10": {
+   "version": 1,
+   "kind": "order",
+   "operation": "sortList",
+   "unit": "compose",
+   "skill": "KC12",
+   "family": "order.sortList",
+   "facet": "construct",
+   "shows": {
+    "whole": true
+   },
+   "review": "unreviewed",
+   "title": "Sort the list, without mid",
+   "prompt": "Sort the list. Here fast is used again to keep the second half. Put six of the seven lines in order.",
+   "caption": "A list with five nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       9,
+       4,
+       11,
+       2,
+       6
+      ]
+     ]
+    ]
+   },
+   "lines": [
+    "if (head == NULL || head.next == NULL) return head;",
+    "slow = head; fast = head;",
+    "while (fast.next != NULL) { fast = fast.next; if (fast.next != NULL) { fast = fast.next; slow = slow.next; } }",
+    "fast = slow.next;",
+    "slow.next = NULL;",
+    "return merge(sortList(head), sortList(fast));"
+   ],
+   "extra": [
+    "return merge(head, fast);"
+   ],
+   "orders": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    [
+     1,
+     0,
+     2,
+     3,
+     4,
+     5
+    ]
+   ],
+   "works": "First the case with nothing to sort. Then slow stops on the last node of the first half, fast keeps the second half, and only then the list is cut."
+  },
+  "ck:N1": {
+   "version": 1,
+   "kind": "board",
+   "operation": "insertAtHead",
+   "unit": "front",
+   "skill": "KC01",
+   "family": "read.next_of_middle",
+   "facet": "predict",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "Follow one arrow",
+   "prompt": "temp points to 15. Where does temp.next lead?",
+   "caption": "A list with three nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       6,
+       15,
+       2
+      ]
+     ]
+    ],
+    "run": [
+     "temp = head.next;"
+    ]
+   },
+   "code": [],
+   "active_line": null,
+   "pick": "node",
+   "options": [
+    {
+     "node": 2,
+     "right": true
+    },
+    {
+     "node": 15,
+     "does": "temp is on 15 already. temp.next is the arrow out of 15, and it leads on."
+    },
+    {
+     "node": 6,
+     "does": "6 comes before 15. Arrows go one way only, from 6 to 15."
+    },
+    {
+     "node": null,
+     "does": "Only the last node's arrow is NULL. 15 has a node after it."
+    }
+   ],
+   "oracle": {
+    "kind": "state",
+    "read": [
+     {
+      "arrow": 15
+     }
+    ],
+    "run": []
+   },
+   "works": "temp.next is the arrow out of 15. It leads to 2."
+  },
+  "ck:N2": {
+   "version": 1,
+   "kind": "board",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC01",
+   "family": "read.two_arrows",
+   "facet": "predict",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "Two arrows from head",
+   "prompt": "Which node is head.next.next?",
+   "caption": "A list with four nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       12,
+       5,
+       31,
+       8
+      ]
+     ]
+    ]
+   },
+   "code": [],
+   "active_line": null,
+   "pick": "node",
+   "options": [
+    {
+     "node": 31,
+     "right": true
+    },
+    {
+     "node": 5,
+     "does": "That is head.next, one arrow from head. The second arrow leads on."
+    },
+    {
+     "node": 8,
+     "does": "That is three arrows from head."
+    },
+    {
+     "node": 12,
+     "does": "That is head itself, with no arrow followed yet."
+    },
+    {
+     "node": null,
+     "does": "Two arrows do not reach the end of this list."
+    }
+   ],
+   "oracle": {
+    "kind": "state",
+    "read": [
+     {
+      "pointer": "p"
+     }
+    ],
+    "run": [
+     "p = head.next.next;"
+    ]
+   },
+   "works": "head is on 12. One arrow leads to 5, and the second to 31."
+  },
+  "ck:N3": {
+   "version": 1,
+   "kind": "board",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC01",
+   "family": "same_value.walk_from_last",
+   "facet": "predict",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "Two nodes with 8",
+   "prompt": "Two nodes hold 8. temp points to the last one. Which nodes does a walk from temp visit?",
+   "caption": "Two nodes with the same number",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       8,
+       3,
+       8
+      ]
+     ]
+    ],
+    "run": [
+     "temp = head.next.next;"
+    ]
+   },
+   "code": [],
+   "active_line": null,
+   "pick": "option",
+   "options": [
+    {
+     "id": "one",
+     "label": "Only the last 8",
+     "means": [
+      8
+     ],
+     "right": true
+    },
+    {
+     "id": "all",
+     "label": "8, then 3, then 8",
+     "means": [
+      8,
+      3,
+      8
+     ],
+     "does": "That is the walk from the first 8. The last 8 has the same number, but it is another node with its own arrow."
+    },
+    {
+     "id": "back",
+     "label": "8, then 3",
+     "means": [
+      8,
+      3
+     ],
+     "does": "No arrow leads from the last 8 back to 3."
+    },
+    {
+     "id": "none",
+     "label": "No node at all",
+     "means": [],
+     "does": "temp is on a node, so the walk visits at least that one."
+    }
+   ],
+   "oracle": {
+    "kind": "reach",
+    "from": "temp",
+    "run": []
+   },
+   "works": "temp is on the last node, and its arrow is NULL. The walk ends there."
+  },
+  "ck:N4": {
+   "version": 1,
+   "kind": "board",
+   "operation": "insertAtHead",
+   "unit": "front",
+   "skill": "KC01",
+   "family": "code.number_in_node",
+   "facet": "construct",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "The number in a node",
+   "prompt": "Every node has two parts: value is its number, and next is its arrow. Which line puts the number 15 into x?",
+   "caption": "A list with three nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       6,
+       15,
+       2
+      ]
+     ]
+    ]
+   },
+   "code": [],
+   "active_line": null,
+   "pick": "option",
+   "options": [
+    {
+     "id": "right",
+     "code": "x = head.next.value;",
+     "right": true
+    },
+    {
+     "id": "first",
+     "code": "x = head.value;",
+     "does": "That is the number in the first node, 6."
+    },
+    {
+     "id": "the_node",
+     "code": "x = head.next;",
+     "does": "That makes x point to the second node. It is the node itself, not the number in it."
+    },
+    {
+     "id": "too_far",
+     "code": "x = head.next.next.value;",
+     "does": "That is one arrow too far: the number in the third node, 2."
+    }
+   ],
+   "oracle": {
+    "kind": "code",
+    "want": {
+     "x": {
+      "value": 15
+     }
+    }
+   },
+   "works": "head.next is the second node, and .value is the number in it."
+  },
+  "ck:N5": {
+   "version": 1,
+   "kind": "board",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC01",
+   "family": "code.same_value_node",
+   "facet": "construct",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "The other 8",
+   "prompt": "Two nodes hold 8. Which line makes temp point to the second one?",
+   "caption": "Two nodes with the same number",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       8,
+       3,
+       8,
+       5
+      ]
+     ]
+    ]
+   },
+   "code": [],
+   "active_line": null,
+   "pick": "option",
+   "options": [
+    {
+     "id": "right",
+     "code": "temp = head.next.next;",
+     "right": true
+    },
+    {
+     "id": "first",
+     "code": "temp = head;",
+     "does": "That is the first 8. It has the same number, but it is another node."
+    },
+    {
+     "id": "between",
+     "code": "temp = head.next;",
+     "does": "That is the node with 3."
+    },
+    {
+     "id": "too_far",
+     "code": "temp = head.next.next.next;",
+     "does": "That is one arrow too far: the node with 5."
+    }
+   ],
+   "oracle": {
+    "kind": "code",
+    "want": {
+     "temp": {
+      "node": 3
+     }
+    }
+   },
+   "works": "The second 8 is two arrows from head, so it is head.next.next. The number does not say which node it is. The arrows do."
+  },
+  "ck:N6": {
+   "version": 1,
+   "kind": "board",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC02",
+   "family": "predict.step_from_middle",
+   "facet": "predict",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "One step on",
+   "prompt": "After this line runs, where does temp point?",
+   "caption": "Before the line runs",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       3,
+       14,
+       8
+      ]
+     ]
+    ],
+    "run": [
+     "temp = head.next;"
+    ]
+   },
+   "code": [
+    "temp = temp.next;"
+   ],
+   "active_line": 0,
+   "pick": "node",
+   "options": [
+    {
+     "node": 8,
+     "right": true
+    },
+    {
+     "node": 14,
+     "does": "The line gives temp a new place: where the arrow out of 14 leads."
+    },
+    {
+     "node": 3,
+     "does": "Arrows go one way only. This line does not take temp back."
+    },
+    {
+     "node": null,
+     "does": "14 is not the last node, so its arrow is not NULL."
+    }
+   ],
+   "oracle": {
+    "kind": "state",
+    "read": [
+     {
+      "pointer": "temp"
+     }
+    ],
+    "run": [
+     "temp = temp.next;"
+    ]
+   },
+   "works": "temp.next is the arrow out of 14, so temp moves on to 8."
+  },
+  "ck:N7": {
+   "version": 1,
+   "kind": "board",
+   "operation": "insertAtHead",
+   "unit": "front",
+   "skill": "KC02",
+   "family": "predict.copied_place",
+   "facet": "predict",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "One place, then a move",
+   "prompt": "After both lines run, where does keep point?",
+   "caption": "Before the lines run",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       20,
+       9,
+       4
+      ]
+     ]
+    ],
+    "run": [
+     "temp = head.next;"
+    ]
+   },
+   "code": [
+    "keep = temp;",
+    "temp = temp.next;"
+   ],
+   "active_line": null,
+   "pick": "node",
+   "options": [
+    {
+     "node": 9,
+     "right": true
+    },
+    {
+     "node": 4,
+     "does": "That is where temp goes in the second line. keep had its place before that, and stays there."
+    },
+    {
+     "node": 20,
+     "does": "No line leads keep to 20. It takes the place temp has, and that is 9."
+    },
+    {
+     "node": null,
+     "does": "keep is given a node in the first line, and no line takes it away."
+    }
+   ],
+   "oracle": {
+    "kind": "state",
+    "read": [
+     {
+      "pointer": "keep"
+     }
+    ],
+    "run": [
+     "keep = temp;",
+     "temp = temp.next;"
+    ]
+   },
+   "works": "The first line puts keep where temp is, on 9. Then only temp moves."
+  },
+  "ck:N8": {
+   "version": 1,
+   "kind": "board",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC02",
+   "family": "predict.walk_unchanged",
+   "facet": "predict",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "The list after a move",
+   "prompt": "After this line runs, which nodes does a walk from head visit?",
+   "caption": "Before the line runs",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       7,
+       1,
+       13
+      ]
+     ]
+    ],
+    "run": [
+     "temp = head;"
+    ]
+   },
+   "code": [
+    "temp = temp.next;"
+   ],
+   "active_line": 0,
+   "pick": "option",
+   "options": [
+    {
+     "id": "all",
+     "label": "7, then 1, then 13",
+     "means": [
+      7,
+      1,
+      13
+     ],
+     "right": true
+    },
+    {
+     "id": "from_temp",
+     "label": "1, then 13",
+     "means": [
+      1,
+      13
+     ],
+     "does": "That is the walk from temp. head is still on 7."
+    },
+    {
+     "id": "cut",
+     "label": "Only 7",
+     "means": [
+      7
+     ],
+     "does": "temp left 7, but the arrow out of 7 is still there."
+    },
+    {
+     "id": "one_missing",
+     "label": "7, then 13",
+     "means": [
+      7,
+      13
+     ],
+     "does": "No arrow changed, so 1 is still between them."
+    }
+   ],
+   "oracle": {
+    "kind": "reach",
+    "from": "head",
+    "run": [
+     "temp = temp.next;"
+    ]
+   },
+   "works": "Only temp moved. head and every arrow are as they were."
+  },
+  "ck:N9": {
+   "version": 1,
+   "kind": "board",
+   "operation": "insertAtHead",
+   "unit": "front",
+   "skill": "KC02",
+   "family": "code.two_nodes_on",
+   "facet": "construct",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "Move temp",
+   "prompt": "temp points to 5. Which line moves temp to 10 and leaves the list as it is?",
+   "caption": "temp is on the first node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       5,
+       21,
+       10
+      ]
+     ]
+    ],
+    "run": [
+     "temp = head;"
+    ]
+   },
+   "code": [],
+   "active_line": null,
+   "pick": "option",
+   "options": [
+    {
+     "id": "right",
+     "code": "temp = temp.next.next;",
+     "right": true
+    },
+    {
+     "id": "one_arrow",
+     "code": "temp = temp.next;",
+     "does": "That is only one arrow. temp stops on 21."
+    },
+    {
+     "id": "writes_arrow",
+     "code": "temp.next = temp.next.next;",
+     "does": "That changes the arrow out of 5. temp stays, and 21 drops out of the list."
+    },
+    {
+     "id": "moves_head",
+     "code": "head = temp.next.next;",
+     "does": "That moves head and not temp. The list would begin at 10."
+    }
+   ],
+   "oracle": {
+    "kind": "code",
+    "want": {
+     "temp": {
+      "node": 3
+     }
+    }
+   },
+   "works": "temp.next is 21, and one arrow further is 10."
+  },
+  "ck:N10": {
+   "version": 1,
+   "kind": "board",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC02",
+   "family": "code.to_first_node",
+   "facet": "construct",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "Back to the front",
+   "prompt": "curr points to the last node. Which line makes curr point to the first node and leaves the list as it is?",
+   "caption": "curr is on the last node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       20,
+       9,
+       4
+      ]
+     ]
+    ],
+    "run": [
+     "curr = head.next.next;"
+    ]
+   },
+   "code": [],
+   "active_line": null,
+   "pick": "option",
+   "options": [
+    {
+     "id": "right",
+     "code": "curr = head;",
+     "right": true
+    },
+    {
+     "id": "moves_head",
+     "code": "head = curr;",
+     "does": "That moves head to the last node. Nothing leads to 20 any more."
+    },
+    {
+     "id": "writes_arrow",
+     "code": "curr.next = head;",
+     "does": "That changes the arrow out of 4, and curr stays. The list would go round in a circle."
+    },
+    {
+     "id": "second",
+     "code": "curr = head.next;",
+     "does": "That is the second node, 9."
+    }
+   ],
+   "oracle": {
+    "kind": "code",
+    "want": {
+     "curr": {
+      "node": 1
+     }
+    }
+   },
+   "works": "head is on the first node. curr = head puts curr there too, and head stays."
+  },
+  "ck:N11": {
+   "version": 1,
+   "kind": "board",
+   "operation": "insertAtHead",
+   "unit": "front",
+   "skill": "KC04",
+   "family": "predict.new_node_arrow",
+   "facet": "predict",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "The arrow of a new node",
+   "prompt": "After this line runs, where does the arrow out of 9 lead?",
+   "caption": "Before the line runs",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       6,
+       2
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "newNode = createNode(9);"
+   ],
+   "active_line": 0,
+   "pick": "option",
+   "options": [
+    {
+     "id": "nowhere",
+     "label": "Nowhere yet: it is NULL",
+     "means": [
+      null
+     ],
+     "right": true
+    },
+    {
+     "id": "first",
+     "label": "To 6, the first node",
+     "means": [
+      6
+     ],
+     "does": "The line makes a node and names it newNode. It does not link it to anything."
+    },
+    {
+     "id": "last",
+     "label": "To 2, the last node",
+     "means": [
+      2
+     ],
+     "does": "The line does not put 9 into the list, so it does not lead to 2."
+    },
+    {
+     "id": "itself",
+     "label": "Back to 9",
+     "means": [
+      9
+     ],
+     "does": "A new node does not lead to itself."
+    }
+   ],
+   "oracle": {
+    "kind": "state",
+    "read": [
+     {
+      "arrow": 9
+     }
+    ],
+    "run": [
+     "newNode = createNode(9);"
+    ]
+   },
+   "works": "createNode makes a node of its own. Its arrow is NULL until another line changes it."
+  },
+  "ck:N12": {
+   "version": 1,
+   "kind": "board",
+   "operation": "insertAtHead",
+   "unit": "front",
+   "skill": "KC04",
+   "family": "predict.new_node_outside",
+   "facet": "predict",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "After a new node is made",
+   "prompt": "After this line runs, which nodes does a walk from head visit?",
+   "caption": "Before the line runs",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       6,
+       2
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "newNode = createNode(9);"
+   ],
+   "active_line": 0,
+   "pick": "option",
+   "options": [
+    {
+     "id": "as_before",
+     "label": "6, then 2",
+     "means": [
+      6,
+      2
+     ],
+     "right": true
+    },
+    {
+     "id": "in_front",
+     "label": "9, then 6, then 2",
+     "means": [
+      9,
+      6,
+      2
+     ],
+     "does": "For that, the arrow out of 9 has to lead to 6, and head has to move to 9. This line does neither."
+    },
+    {
+     "id": "at_the_end",
+     "label": "6, then 2, then 9",
+     "means": [
+      6,
+      2,
+      9
+     ],
+     "does": "No arrow in the list leads to 9 yet."
+    },
+    {
+     "id": "only_new",
+     "label": "Only 9",
+     "means": [
+      9
+     ],
+     "does": "newNode is on 9. head is still on 6."
+    }
+   ],
+   "oracle": {
+    "kind": "reach",
+    "from": "head",
+    "run": [
+     "newNode = createNode(9);"
+    ]
+   },
+   "works": "The new node stands on its own. The list is as it was until a line links 9 in."
+  },
+  "ck:N13": {
+   "version": 1,
+   "kind": "board",
+   "operation": "insertIntoEmpty",
+   "unit": "front",
+   "skill": "KC04",
+   "family": "predict.two_new_nodes",
+   "facet": "predict",
+   "shows": {
+    "skill": true
+   },
+   "review": "unreviewed",
+   "title": "Two new nodes",
+   "prompt": "After both lines run, which nodes does a walk that starts at x visit?",
+   "caption": "An empty list, before the lines run",
+   "board": {
+    "lists": [
+     [
+      "head",
+      []
+     ]
+    ]
+   },
+   "code": [
+    "x = createNode(4);",
+    "y = createNode(7);"
+   ],
+   "active_line": null,
+   "pick": "option",
+   "options": [
+    {
+     "id": "own",
+     "label": "Only 4",
+     "means": [
+      4
+     ],
+     "right": true
+    },
+    {
+     "id": "both",
+     "label": "4, then 7",
+     "means": [
+      4,
+      7
+     ],
+     "does": "7 was made after 4, but no line links them."
+    },
+    {
+     "id": "other",
+     "label": "Only 7",
+     "means": [
+      7
+     ],
+     "does": "7 is the node y points to."
+    },
+    {
+     "id": "none",
+     "label": "No node at all",
+     "means": [],
+     "does": "x is on a node, so the walk visits at least that one."
+    }
+   ],
+   "oracle": {
+    "kind": "reach",
+    "from": "x",
+    "run": [
+     "x = createNode(4);",
+     "y = createNode(7);"
+    ]
+   },
+   "works": "Each createNode makes a node of its own, with its arrow at NULL. Nothing leads from 4 to 7."
+  },
+  "ck:R7": {
+   "version": 1,
+   "kind": "line",
+   "operation": "removeAtHead",
+   "unit": "front",
+   "skill": "KC09",
+   "family": "remove.free_saved",
+   "facet": "construct",
+   "shows": {
+    "line": 2,
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "The line at the end",
+   "prompt": "This program removes the first node. The list has only one node. Which line has to come last? It has to work for longer lists too.",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       27
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "first = head;",
+    "head = first.next;",
+    "___"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "free(first);",
+     "right": true
+    },
+    {
+     "id": "frees_head",
+     "code": "free(head);",
+     "does": "head has moved on. Here that is to NULL, so 27 is never deleted."
+    },
+    {
+     "id": "lets_go",
+     "code": "first = NULL;",
+     "does": "That only lets go of 27. It stays in memory, and nothing leads to it any more."
+    },
+    {
+     "id": "frees_next",
+     "code": "free(first.next);",
+     "does": "That is the node after 27, and here there is none. 27 itself is never deleted."
+    }
+   ],
+   "works": "first stayed on 27 while head moved on to NULL. So free(first) deletes 27, and the list is empty."
+  },
+  "ck:E5": {
+   "version": 1,
+   "kind": "line",
+   "operation": "removeAtTail",
+   "unit": "walk",
+   "skill": "KC07",
+   "family": "remove.save_target",
+   "facet": "construct",
+   "shows": {
+    "line": 2,
+    "case": "two_nodes"
+   },
+   "review": "unreviewed",
+   "title": "Two nodes, and the last one goes",
+   "prompt": "This program removes the last node. The list has two nodes. Which line belongs in line 3? It has to work for longer lists too.",
+   "caption": "A list with two nodes",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       23,
+       9
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "curr = head;",
+    "while (curr.next.next != NULL) curr = curr.next;",
+    "___",
+    "curr.next = NULL;",
+    "free(last);"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "last = curr.next;",
+     "right": true
+    },
+    {
+     "id": "one_early",
+     "code": "last = curr;",
+     "does": "That is 23, the node that stays. Line 5 would delete it, and head would lead to a deleted node."
+    },
+    {
+     "id": "too_far",
+     "code": "last = curr.next.next;",
+     "does": "9 is the last node, so this is NULL. 9 is cut off and never deleted."
+    },
+    {
+     "id": "second",
+     "code": "last = head.next.next;",
+     "does": "With two nodes that is NULL. 9 is cut off and never deleted."
+    }
+   ],
+   "works": "curr stops on 23, so the last node is curr.next. last keeps it before line 4 cuts the arrow, and line 5 can delete it."
+  },
+  "ck:T5": {
+   "version": 1,
+   "kind": "line",
+   "operation": "insertAtTail",
+   "unit": "walk",
+   "skill": "KC03",
+   "family": "append.final_assignment",
+   "facet": "construct",
+   "shows": {
+    "line": 3,
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "One node more",
+   "prompt": "Add 14 at the end. The list has one node, so the loop does not move last. Which line comes at the end? It has to work for longer lists too.",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       52
+      ]
+     ]
+    ],
+    "value": 14
+   },
+   "code": [
+    "last = head;",
+    "while (last.next != NULL) last = last.next;",
+    "added = createNode({value});",
+    "___"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "last.next = added;",
+     "right": true
+    },
+    {
+     "id": "moves_pointer",
+     "code": "last = added;",
+     "does": "That moves last to the new node. The arrow out of 52 is still NULL, so 14 is not in the list."
+    },
+    {
+     "id": "head_link",
+     "code": "head.next = added;",
+     "does": "That works here, because 52 is the first and the last node. In a longer list it cuts off every node after the first."
+    },
+    {
+     "id": "wrong_way",
+     "code": "added.next = last;",
+     "does": "That draws the arrow from 14 to 52. head leads to 52, so 14 is not in the list."
+    }
+   ],
+   "works": "last is on the last node, also when it is the only one. Its arrow has to lead to the new node."
+  },
+  "ck:I6": {
+   "version": 1,
+   "kind": "line",
+   "operation": "insertAtPosition",
+   "unit": "walk",
+   "skill": "KC03",
+   "family": "link.insert_middle",
+   "facet": "construct",
+   "shows": {
+    "line": 4,
+    "case": "after_head"
+   },
+   "review": "unreviewed",
+   "title": "Put the new node in",
+   "prompt": "Insert 17 at position 1, right after the first node: index is 1. The new node already leads to the rest. Which line is still missing? It has to work for every later position too.",
+   "caption": "index is 1",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       5,
+       29
+      ]
+     ]
+    ],
+    "value": 17,
+    "index": 1
+   },
+   "code": [
+    "curr = head;",
+    "for (int i = 0; i < index-1; i++) curr = curr.next;",
+    "after = curr.next;",
+    "added = createNode({value});",
+    "added.next = after;",
+    "___"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "curr.next = added;",
+     "right": true
+    },
+    {
+     "id": "from_head",
+     "code": "head.next = added;",
+     "does": "That works here, because 5 is the node before position 1. For a later position it cuts off the nodes in between."
+    },
+    {
+     "id": "moves_curr",
+     "code": "curr = added;",
+     "does": "That moves curr. The arrow out of 5 still leads to 29, so 17 is not in the list."
+    },
+    {
+     "id": "moves_after",
+     "code": "after = added;",
+     "does": "That moves after. No arrow in the list leads to 17 yet."
+    }
+   ],
+   "works": "curr is on 5, the node before the new one. Its arrow has to lead to 17, and 17 leads on to 29."
+  },
+  "ck:P5": {
+   "version": 1,
+   "kind": "line",
+   "operation": "removeAtPosition",
+   "unit": "walk",
+   "skill": "KC09",
+   "family": "remove.free_saved",
+   "facet": "construct",
+   "shows": {
+    "line": 4,
+    "case": "after_head"
+   },
+   "review": "unreviewed",
+   "title": "Only one node goes",
+   "prompt": "Remove the node at position 1, right after the first node: index is 1. The gap is closed already. Which line comes last?",
+   "caption": "index is 1",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       12,
+       34,
+       6
+      ]
+     ]
+    ],
+    "index": 1
+   },
+   "code": [
+    "curr = head;",
+    "for (int i = 0; i < index-1; i++) curr = curr.next;",
+    "old = curr.next;",
+    "rest = old.next;",
+    "curr.next = rest;",
+    "___"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "free(old);",
+     "right": true
+    },
+    {
+     "id": "frees_before",
+     "code": "free(curr);",
+     "does": "curr is on 12, the node before. head would lead to a deleted node."
+    },
+    {
+     "id": "frees_after",
+     "code": "free(rest);",
+     "does": "rest is on 6, and 6 stays in the list. 12 would lead to a deleted node."
+    },
+    {
+     "id": "frees_next",
+     "code": "free(curr.next);",
+     "does": "The gap is closed, so curr.next is 6 by now. The list would lead to a deleted node."
+    }
+   ],
+   "works": "old still leads to 34, the node that was taken out. That is the one to delete."
+  },
+  "ck:L6": {
+   "version": 1,
+   "kind": "line",
+   "operation": "deleteEntireList",
+   "unit": "sweep",
+   "skill": "KC06",
+   "family": "small.clear_only_node",
+   "facet": "construct",
+   "shows": {
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "How long to go on",
+   "prompt": "This program deletes the whole list. The list has one node. Which condition belongs in the loop? It has to work for longer lists too.",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       31
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "walk = head;",
+    "while (___) { temp = walk.next; free(walk); walk = temp; }",
+    "head = NULL;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "walk != NULL",
+     "right": true
+    },
+    {
+     "id": "stops_early",
+     "code": "walk.next != NULL",
+     "does": "With one node the loop does not run at all. 31 is never deleted."
+    },
+    {
+     "id": "never_ends",
+     "code": "head != NULL",
+     "does": "head does not move in the loop. After 31 is deleted walk is NULL, and NULL has no next, so the program stops with an error."
+    },
+    {
+     "id": "backwards",
+     "code": "walk == NULL",
+     "does": "walk starts on 31, so the loop does not run. 31 is never deleted."
+    }
+   ],
+   "works": "The loop has to run once for every node, also when there is only one. It ends when walk has no node left."
+  },
+  "ck:V6": {
+   "version": 1,
+   "kind": "line",
+   "operation": "reverseList",
+   "unit": "sweep",
+   "skill": "KC11",
+   "family": "reverse.new_head",
+   "facet": "construct",
+   "shows": {
+    "line": 3,
+    "case": "one_node"
+   },
+   "review": "unreviewed",
+   "title": "One node, turned around",
+   "prompt": "This program turns the list around. The list has one node. Which line comes last? It has to work for longer lists too.",
+   "caption": "A list with one node",
+   "board": {
+    "lists": [
+     [
+      "head",
+      [
+       19
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "done = NULL; curr = head;",
+    "while (curr != NULL) { temp = curr.next; curr.next = done; done = curr; curr = temp; }",
+    "___"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "head = done;",
+     "right": true
+    },
+    {
+     "id": "walked_off",
+     "code": "head = curr;",
+     "does": "The loop ends when curr is NULL, so the list would be empty."
+    },
+    {
+     "id": "other_way",
+     "code": "done = head;",
+     "does": "With one node nothing goes wrong: head is on 19 already. In a longer list head would stay on the old first node, which is the last one now."
+    },
+    {
+     "id": "next_one",
+     "code": "head = head.next;",
+     "does": "The arrow out of 19 is NULL, so the list would be empty."
+    }
+   ],
+   "works": "done is on the node that was turned last. That one is the first node now, so head has to go there."
+  },
+  "ck:M9": {
+   "version": 1,
+   "kind": "line",
+   "operation": "mergeSortedLists",
+   "unit": "two_pointers",
+   "skill": "KC12",
+   "family": "merge.attach_rest",
+   "facet": "construct",
+   "shows": {
+    "line": 2,
+    "case": "one_empty"
+   },
+   "review": "unreviewed",
+   "title": "Nothing to compare",
+   "prompt": "This program joins two sorted lists. The first list is empty, so the loop does not run. Which line belongs in line 3? It has to work for every pair of lists.",
+   "caption": "l1 is empty",
+   "board": {
+    "lists": [
+     [
+      "l1",
+      []
+     ],
+     [
+      "l2",
+      [
+       5,
+       12
+      ]
+     ]
+    ]
+   },
+   "code": [
+    "helper = createNode(0); last = helper;",
+    "while (l1 != NULL && l2 != NULL) { if (l1.value <= l2.value) { last.next = l1; l1 = l1.next; } else { last.next = l2; l2 = l2.next; } last = last.next; }",
+    "___",
+    "return helper.next;"
+   ],
+   "options": [
+    {
+     "id": "right",
+     "code": "if (l1 != NULL) last.next = l1; else last.next = l2;",
+     "right": true
+    },
+    {
+     "id": "first_only",
+     "code": "last.next = l1;",
+     "does": "l1 is empty, so this links NULL to the helper. 5 and 12 are lost."
+    },
+    {
+     "id": "second_only",
+     "code": "last.next = l2;",
+     "does": "That works here, because l1 is empty. When l1 has nodes left, they are lost."
+    },
+    {
+     "id": "moves_tail",
+     "code": "if (l1 != NULL) last = l1; else last = l2;",
+     "does": "That moves last and draws no arrow. The new list stays empty."
+    }
+   ],
+   "works": "One list has run out, here from the start. What is left of the other one is linked after the helper as it is."
+  }
+ }
+}

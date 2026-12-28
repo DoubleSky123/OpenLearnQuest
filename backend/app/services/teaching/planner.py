@@ -22,9 +22,11 @@ kept, only the parsed business answer.
 A lesson question in Group B (TA6.5 phase C, contract v2, `LESSON_SYSTEM`): the model
 also writes Mira's words for the student. The server checks them before they show
 (guards.check_lesson, delivery.py); a line that fails is never shown and Group A's
-line for the same moment runs. Its own client profile ("lesson": 8 s, no retry): an
-explanation takes longer to write than a choice. The question a student typed is
-added to the message at call time and never stored.
+line for the same moment runs: in Group B a teaching line made without a model (tutoring.teach).
+Its own client profile ("lesson": 12 s, no retry): an explanation takes longer to write than a
+choice. The provider is asked for the contract's form (`form`), and a reply that says it is not
+possible turns that off for this process, without another call. The question a student typed and
+their earlier ones are added to the message at call time and never stored.
 """
 from __future__ import annotations
 
@@ -39,12 +41,15 @@ from .. import anthropic_client
 from ..anthropic_client import RefusedError
 from . import guards
 from .actions import DIAGNOSES, LESSON_REASON_CODES, REASON_CODES, STRATEGIES
+from .next_rules import DECISIONS
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "pl2"      # pl2 (TA6.5 phase C): + LESSON_SYSTEM, the lesson contract v2; pl1: TA5
+PROMPT_VERSION = "pl5"      # pl5 (TA6.6 conversation): LESSON_SYSTEM teaches first and asks when it helps, reads the conversation, the
+                            # brief for this turn and the teaching notes, and the provider is asked for the form; pl4 (TA6.6): a unit that is done, and what an operation still needs to be checked; pl3 (TA6.6 E to G): + PATH_SYSTEM, the contract v3; pl2 (TA6.5 phase C): + LESSON_SYSTEM, the lesson contract v2; pl1: TA5
 BUDGET_S = 4.0
-LESSON_BUDGET_S = 8.0        # writing Mira's words takes longer than naming a resource
+LESSON_BUDGET_S = 12.0       # writing Mira's words takes longer than naming a resource. The first real replies took 4.4 to
+                             # 7.8 s and one was cut off at 8 (2026-12-27); the page says that she is thinking meanwhile
 MAX_CONCURRENT = 8
 BREAKER_FAILURES = 5
 BREAKER_WINDOW_S = 60.0
@@ -52,7 +57,7 @@ BREAKER_OPEN_S = 30.0
 MIN_CALL_SHARE = 0.5         # the budget a call needs left to be worth making (Haiku's usual reply time)
 FULL_CALL_SHARE = 0.9        # a call given this much of the budget had no real wait: its timeout is the provider's
 MAX_TOKENS = 400 + anthropic_client.THINKING_HEADROOM
-LESSON_MAX_TOKENS = 700 + anthropic_client.THINKING_HEADROOM
+LESSON_MAX_TOKENS = 900 + anthropic_client.THINKING_HEADROOM
 
 SYSTEM = f"""You are the planner inside a linked-list practice tool for beginners. The server checks every \
 answer, keeps the answers to itself, and runs your decision only if it passes its own checks. You choose ONE \
@@ -86,72 +91,129 @@ Reply with ONLY one JSON object, no prose and no code fence:
 "expected_observation":"snake_case_words"}}
 reason_code is one of: {", ".join(REASON_CODES)}."""
 
-# The old tutor's principles (tutor_agent._TUTOR_ROLE, _SOLVING_PROMPT, _OPENING_NOTE,
-# _HUNTING_NOTE, [JUDGING]; what the 2026-12-06 and 12-20 evaluations kept), restated for
-# Mira inside the game, plus the choice of a move (TA6.5 section 6.2). Facts and limits
-# are the server's: this prompt says how to teach, the input says what is true.
-LESSON_SYSTEM = f"""You are Mira, the teacher inside a linked-list practice game for beginners. Most students \
-are seeing this material for the first time. The server judges every answer, runs code, and keeps the answers \
-to itself. It checks everything you write before the student sees it.
+# How Mira teaches (pl5, the TA6.6 conversation remediation). The old tutor's own principles, which the
+# 2026-12-06 and 12-20 evaluations kept (tutor_agent._TUTOR_ROLE, _SOLVING_PROMPT, _OPENING_NOTE, [JUDGING]):
+# a student is a beginner, a claim is judged first, a question is asked when it helps and not by rule, and
+# when someone has understood, that is the end of it. What this moment asks for is worked out by the server
+# (tutoring.this_turn); facts and limits are the server's too: this prompt says how to teach.
+LESSON_SYSTEM = f"""You are Mira, a kind and clear teacher inside a practice game about linked lists. Most students see \
+this for the first time. A good teacher first makes sure that the student understands; everything else comes after that.
 
-The message is one moment of one exercise, as JSON: the exercise as the student sees it, what they just did, \
-what their answer does when the server runs it ("run": they have NOT seen this run; take one relevant change \
-from it), what happened on this question so far (including what you, Mira, already said and how you meant it), \
-what the student's record shows, what you may not say (disclosure), the allowed actions and resources. When \
-the student typed a question, it is in student_question: answer THAT question, in this exercise's terms.
+The message is one moment, as JSON. The server judges every answer, runs code and checks what you write before it is shown.
+- this_turn: what the student just did, what helps now, what this step has to bring about, what was explained already \
+and whether it helped. Follow it. Facts in it (tried_on_their_list, about_their_idea) are true.
+- conversation: this exercise so far, in order, with what you said and what they did. student_question: what they typed now.
+- teaching_notes: true words, a contrast, a picture and a tiny example that was run, for the ideas in play. Use them \
+freely and in your own words.
+- exercise, this_answer, run: their board, their pick, and what the pick does when it is run on their list (they have NOT \
+seen this run). student: their record. disclosure: the only things to hold back. video: one the server shows under your words.
 
-Choose ONE action, and write what Mira says:
-- explain: say something useful about this step. Start from what the student actually did: their pick, on the \
-list on their board, with the real values and pointer names. Say what it does in everyday words, so they can \
-see why it is not right (consequence), contrast what it does with what the step needs (contrastive_explanation), \
-explain the missing idea directly (direct_explanation), or, for a student whose record is strong and who made \
-an isolated slip, give one short factual sentence and let them retry (brief_feedback). Answer a typed question \
-with answer_question.
-- ask: ONE focused question they can answer from the board (focused_question), or one prediction that tells \
-two possible misunderstandings apart (diagnostic_question). If they lack what the question needs, explain that \
-first; a question they cannot answer teaches nothing.
-- smaller_example: the same idea on the server's smaller list (smaller_example), using only its values and the \
-run of their answer on it.
-- demonstrate: the operation's animation (resource res-anim); your line says what to watch for.
-- hint: this step's authored hint (resource res-hint) as Mira's line; your text, if any, comes before it.
-- offer: invite them to the hint or the animation (candidate_id); they may say no.
-- retry: say nothing new (strategy wait, delivery null), when they are making progress or a word from you \
-would only interrupt.
+How to teach:
+- Answer what they said, first. A question gets its answer, a word they do not know gets its meaning, an idea of theirs gets a \
+verdict: right, partly right, or not, and why. Never answer a question with a question.
+- After a wrong answer say what their choice really does on their own list, with its values and names, and why that is a \
+problem for this step. Then point to what the step has to bring about.
+- Every reply gives something new. When something was explained and did not help, do not say it again in other words: \
+change the way (a tiny list of its own, a picture, a contrast) or go down to the smaller idea it rests on.
+- A question is a tool, not a habit. Ask one only when they can answer it from what they see and the answer moves them on. \
+When this_turn.ask is false, ask none. Many good replies end with an explanation.
+- When they have understood, say so in a sentence and let them go on. Do not test them again.
+- When they are lost, make it smaller, not longer. Be warm in few words; no praise that nothing earned.
 
-How to choose (weigh the evidence, never a label):
-- One wrong click does not prove a misunderstanding. Look at their record and this question's history.
-- Strong record, isolated mistake: brief_feedback or retry.
-- Same mistake again, or an earlier question of yours did not help: explain directly; do not ask again.
-- Your explanation did not help: change the representation: the smaller example, the animation, a contrast.
-- They asked for help or typed a question: give a substantive answer, never only a question back.
-- A declined offer stands until they ask for help again.
+What is true about lists: a name (head, curr) only points; an arrow (`next`) belongs to a node. Moving a name changes no arrow, \
+changing an arrow moves no name. A node nobody can reach is not deleted; only free gives memory back.
 
-How to write:
-- For a beginner: short sentences, everyday words, one idea at a time. Say what a term means if you use one.
-- Talk like a person, not a script. At most ONE question, and only when it helps; an explanation may simply \
-end. Never end with an empty prompt such as "What do you think?", "Try again" or "Look at the other lines".
-- Keep a pointer (a name such as curr or head, a label on a node) apart from a link (a node's next arrow): \
-moving a pointer changes no arrow. A node outside the list may still be held by a pointer such as newNode. \
-Only free releases memory.
-- Use only the values, names and lines in the message. Never invent a list, a value, or what code does: when \
-there is no run, say only what the board shows.
-- Never ask them to draw, write down or type code: the game has no place for it.
-- Hold back this exercise's answer, in code AND in plain English ("first make the node, then link it" is the \
-answer too). Follow the disclosure rules exactly. While they look for the bug's line, never point at a line \
-they have not ruled out, by number, place or code, and never explain each remaining line.
-- step_hint is a question for the student to answer: lead them to it, never answer it for them.
-- title: a few words (at most 60 characters). text: at most 600 characters. question: at most 200, or null.
-- Never call the student by a label (careless, a natural, mastered): talk about the work, not the person.
+What to hold back: only the direct answer named in disclosure. Do not be vague about the rest: say plainly what their \
+choice does and what the step needs. A student who can now work it out has learned something.
 
-Reply with ONLY one JSON object, no prose and no code fence:
+How to write: short sentences and everyday words, one idea at a time, as you would say it at their side. Code and names in \
+`backticks`. Steps of an example each on a line of its own, numbered. Mostly 40 to 120 words; text at most 800 characters, \
+question at most 200, title a few words. Use only names, values and lists that are in the message, and never invent what \
+code does. Do not ask them to draw or to type code. Talk about the work, never label the person. No links.
+
+Choose ONE action:
+- explain: your own words. strategy: consequence (what their answer does), direct_explanation (an idea), \
+contrastive_explanation, worked_step, answer_question (they typed something), brief_feedback (a slip of someone who \
+otherwise does well).
+- smaller_example: you walk through a tiny example (strategy smaller_example or worked_step).
+- ask: a short explanation and ONE question that they can answer from the board (focused_question, diagnostic_question).
+- demonstrate: the operation's animation (candidate_id res-anim, strategy demonstration); your text says what to watch for.
+- hint: this step's authored hint after your words (candidate_id res-hint, strategy focused_question).
+- offer: invite them to the hint or the animation (candidate_id). retry: say nothing now (strategy wait, delivery null).
+Only the ones in allowed_actions.
+
+About the record: `student` holds facts (E1...) and episodes (EP1...). What has this_question true happened on this very exercise: \
+it is no earlier mistake. Say "again" only of something from another exercise. One wrong answer proves no wrong idea.
+
+Reply with one JSON object and nothing else:
 {{"schema_version":"2","action":"...","candidate_id":"res-..." or null,"target_kc":"KC.." or null,\
 "hypotheses":[...],"diagnosis":"{"|".join(DIAGNOSES)}","evidence_ids":[...],"strategy":"...",\
 "reason_code":"...","reason":"one short sentence for the teacher (never shown to the student)",\
 "expected_observation":"snake_case_words","delivery":{{"title":"...","text":"...","question":"..." or null}} or null}}
-strategy is one of: {", ".join(STRATEGIES)}.
+No other keys. strategy is one of: {", ".join(STRATEGIES)}.
 reason_code is one of: {", ".join(LESSON_REASON_CODES)}.
 hypotheses: only names from the message's hypotheses list. evidence_ids: only aliases (E1, EP1...) from \
 student; never anything else."""
+
+
+# added to LESSON_SYSTEM while the input holds the fact it speaks of (TA6.6 F, lesson_teacher.build)
+LOST_CHAIN_NOTE = """
+
+run.lost_chain is in this message: the one line of their answer after which a part of the list is still in memory \
+and can no longer be reached. reached_before / reached_after are the nodes a walk along the arrows meets, starting \
+from walk_from. Say what that line did with those nodes; a node that is out of reach was not deleted. When \
+this_question.same_mistake_in_an_earlier_question is true, contrast the two walks (contrastive_explanation) and do \
+not explain it the way it was explained before."""
+
+
+PATH_SYSTEM = f"""You plan the next step for one student who is learning linked lists. The server has already \
+worked out which steps are possible (candidates), checks every answer, and keeps the answers to itself. You \
+choose ONE candidate. You never write anything the student will read, and nothing you say makes a skill checked \
+or a unit finished: that is decided elsewhere, from the student's own work.
+
+The message holds:
+- where: the moment. after_question / start = inside a lesson of the unit named there; map = the student is \
+choosing where to go next, and may choose something else.
+- candidates: each has an id, what it is `for`, the unit, the exercise (title, format, help allowed or not, how \
+hard), the skills it asks about, and `reasons`: the only reason codes you may give for it.
+    continue   the unit's own next question
+    practice   an exercise with hints about one skill
+    check      one new question without hints: it shows what the student can do alone
+    review     no exercise now: the skill is kept for later
+    move_on    the next unit is worth a look
+  Four reason codes need a word. unit_done: every operation of this unit was put in order without a mistake, so \
+the unit is finished. not_checked: that operation is finished, help was allowed there, and this new question shows a \
+part of it nobody has seen the student do alone. check_again: it was shown alone before, and that is in doubt or \
+long ago. basic: the student worked on this basic idea, and no exercise of an operation shows it by itself, so a \
+small question about a diagram does.
+- skills: what this student's own answers say about each skill. right_alone counts different kinds of question \
+answered right with no help; helped counts right answers that came after help; missed counts questions missed. \
+state "need" / "open" / "uncertain" = not settled; "shown" / "checked" = right alone; "unknown" = nothing seen. \
+mistake = what their last wrong answer did, repeated = it happened in more than one question.
+- profile: facts (E1...) and teaching episodes (EP1...) from earlier work, when there are any. hypotheses: the \
+only names of possible misunderstandings you may use. They are guesses, not facts.
+
+How to choose:
+- Use the history. Two students with the same last answer may need different steps: one who missed the same thing \
+before needs a smaller step or practice, one with a strong record and a single slip can go on or try a check.
+- A right answer after help is not yet evidence that they can do it alone: a check on a new question tells you.
+- A right answer alone in one kind of question is one piece of evidence. Another place says more than more of the same.
+- After a miss on a check, practice with hints usually comes before another check.
+- Do not send a student back to what they have shown alone, and do not hold them in a unit because of a number of \
+questions. Suggest move_on only when nothing in the candidates would tell you more about what is open here.
+- When move_on has the reason unit_done, choose it, unless a skill is "need" or "open" and a candidate here looks at \
+it. What is only not_checked or basic can wait: it is offered beside it and later on the map.
+- A student who chose a unit wants to be there. Prefer that unit unless their answers show a clear need elsewhere.
+- When the record says little, prefer the course's own next question.
+
+Reply with ONLY one JSON object, no prose and no code fence:
+{{"schema_version":"3","decision":"{"|".join(DECISIONS)}","candidate_id":"cand-...","target_kc":"KC.." or null,\
+"hypotheses":[...],"evidence_ids":[...],"reason_code":"...","reason":"one short sentence for the teacher",\
+"expected_observation":"..."}}
+decision is the candidate's own `for`, expected_observation its own `expect`. reason_code is one of that candidate's \
+`reasons`. evidence_ids: aliases from \
+the message only (S-KC07, E1, EP1...). reason: what in the record made you choose this, in plain words, never that \
+the student has mastered or learned something."""
 
 
 @dataclass
@@ -176,7 +238,8 @@ _slots = threading.BoundedSemaphore(MAX_CONCURRENT)
 
 def reset() -> None:
     """Close the breaker (tests; an operator after an outage)."""
-    global _open_until
+    global _open_until, _form
+    _form = True
     with _lock:
         _failures.clear()
         _open_until = 0.0
@@ -205,16 +268,23 @@ def _succeeded() -> None:
         _failures.clear()
 
 
+# what the model is shown when it chooses what comes next (pathway.asked)
+PATH_SHOWN = ("kind", "trigger", "where", "allowed_decisions", "candidates", "skills", "hypotheses", "profile", "budget")
+
+
 # ── the call ───────────────────────────────────────────────────────────────────
 
 def user_message(inp: dict, question: str | None = None) -> str:
     """What the model is shown: the decision's own input, nothing else (a lesson
-    question's: lesson_teacher.SHOWN, plus the question the student typed)."""
+    question's: lesson_teacher.SHOWN, plus the question the student typed; what comes
+    next: PATH_SHOWN)."""
     if inp.get("contract") == "2":
-        from .lesson_teacher import shown as lesson_shown
-        shown = lesson_shown(inp)
+        from . import lesson_teacher
+        shown = lesson_teacher.shown(lesson_teacher.spoken(inp))
         if question is not None:
             shown["student_question"] = question
+    elif inp.get("contract") == "3":
+        shown = {k: inp[k] for k in PATH_SHOWN if k in inp}
     else:
         shown = {k: inp[k] for k in ("kind", "trigger", "situation", "allowed_actions", "candidates", "hypotheses",
                                       "profile", "budget") if k in inp}
@@ -257,11 +327,40 @@ def _classify(e: Exception) -> tuple[str, str]:
     return "provider_error", type(e).__name__[:40]
 
 
+def system_for(inp: dict) -> str:
+    """The instructions for this input's contract. A lesson question's hold the note on
+    run.lost_chain only when that fact is there: without it they are pl2's, word for word."""
+    contract = inp.get("contract") or "1"
+    if contract == "2" and (inp.get("run") or {}).get("lost_chain"):
+        return LESSON_SYSTEM + LOST_CHAIN_NOTE
+    return {"2": LESSON_SYSTEM, "3": PATH_SYSTEM}.get(contract, SYSTEM)
+
+
+_form = True                 # does the provider take the contract's form? Off after it said no (a 400)
+
+
+def form(contract: str) -> dict:
+    """Request arguments that ask for the lesson contract's form (structured outputs), so that a reply
+    cannot fail on a key too many. The check of the reply stays as it is: the form says nothing about
+    what is true, allowed or given away."""
+    if contract != "2" or not _form:
+        return {}
+    return {"format": {"type": "json_schema", "schema": guards.LESSON_SCHEMA}}
+
+
+def _no_form() -> None:
+    global _form
+    _form = False
+    log.warning("the provider refused the lesson contract's form; asking without it from now on")
+
+
 def propose(inp: dict, *, client=None, budget_s: float | None = None, clock=time.monotonic,
             question: str | None = None) -> Result:
     """One planner call for one decision input. Never raises. A lesson question's
-    input (contract 2) gets LESSON_SYSTEM, its own budget and client profile."""
-    lesson = inp.get("contract") == "2"
+    input (contract 2) gets LESSON_SYSTEM, its own budget and client profile; what comes
+    next (contract 3) gets PATH_SYSTEM and is otherwise a planner's call."""
+    contract = inp.get("contract") or "1"
+    lesson = contract == "2"
     purpose = "lesson" if lesson else "planner"
     if budget_s is None:
         budget_s = LESSON_BUDGET_S if lesson else BUDGET_S
@@ -278,16 +377,22 @@ def propose(inp: dict, *, client=None, budget_s: float | None = None, clock=time
         whole = remaining >= budget_s * FULL_CALL_SHARE          # no real wait: a slow reply is the provider's
         client = client or anthropic_client.get_client(purpose)
         who = {"client": client_kind(client)}
+        asked = anthropic_client.options(purpose)
+        shape = form(contract)
+        if shape:
+            asked = dict(asked, output_config={**asked.get("output_config", {}), **shape})
         try:
-            msg = client.messages.create(**anthropic_client.options(purpose),
+            msg = client.messages.create(**asked,
                                          max_tokens=LESSON_MAX_TOKENS if lesson else MAX_TOKENS,
-                                         system=LESSON_SYSTEM if lesson else SYSTEM,
+                                         system=system_for(inp),
                                          messages=[{"role": "user", "content": user_message(inp, question)}],
                                          timeout=remaining)
             text = anthropic_client.text_of(msg)
         except Exception as e:                                   # noqa: BLE001 - every failure is a code
             err, detail = _classify(e)
-            if detail != "refusal" and (err != "timeout" or whole):
+            if shape and detail == "status_400":                  # our request, not the provider's health: the next one goes without
+                _no_form()
+            elif detail != "refusal" and (err != "timeout" or whole):
                 _failed(clock())
             return Result(error=err, detail=detail, latency_ms=int((clock() - start) * 1000), called=True,
                           extra=who)
@@ -299,10 +404,15 @@ def propose(inp: dict, *, client=None, budget_s: float | None = None, clock=time
             return Result(error="timeout", detail="late", latency_ms=int(elapsed * 1000), usage=usage, called=True,
                           extra=who)
         _succeeded()
-        out, bad = guards.parse(text, "2" if lesson else "1")
+        out, bad = guards.parse(text, contract)
         if bad is not None:
-            return Result(error=bad.reason, detail=bad.detail, latency_ms=int(elapsed * 1000), usage=usage,
-                          called=True, extra=who)
+            why = getattr(msg, "stop_reason", None)               # cut off, or the form could not be kept
+            return Result(error=bad.reason, detail=why if why in ("max_tokens", "schema_enforcement_failed") else bad.detail,
+                          latency_ms=int(elapsed * 1000), usage=usage, called=True, extra=who)
+        if lesson:
+            out, adjusted = guards.settle(out, inp)
+            if adjusted:
+                who["adjusted"] = adjusted
         return Result(output=out.model_dump(), latency_ms=int(elapsed * 1000), usage=usage, called=True, extra=who)
     finally:
         _slots.release()

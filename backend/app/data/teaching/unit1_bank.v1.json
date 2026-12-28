@@ -1,0 +1,398 @@
+{
+ "version": "ub1",
+ "status": "draft",
+ "reviewed_by": null,
+ "reviewed_at": null,
+ "note": "TA6.6 Phase E. Short practice questions for the first ideas of Unit 1 (KC01 to KC03). No lesson question scored KC01, and none in Unit 1 asked about KC02 or KC03 (the bank audit, Phase A). Their skill is a PROPOSAL: no other file maps them, so an answer never becomes a sample of a skill, never records or clears a mistake, and never counts for the course. They have hints and may be tried again. `tell` is what the learner reads after a wrong choice. Change a question only in a new file with a new version.",
+ "items": {
+  "ub:U01": {
+   "version": 1,
+   "skill": "KC01",
+   "action": "read_arrow",
+   "family": "read.arrow_from_node",
+   "unit": "front",
+   "operation": "insertAtHead",
+   "mapping": "proposed",
+   "review": "unreviewed",
+   "task": {
+    "title": "Follow one arrow",
+    "prompt": "Each node has one next arrow. Which node does the arrow out of 14 lead to?",
+    "caption": "Follow one arrow",
+    "board": {
+     "lists": [
+      [
+       "head",
+       [
+        6,
+        14,
+        27
+       ]
+      ]
+     ]
+    },
+    "code": [],
+    "active_line": null,
+    "pick": "node"
+   },
+   "options": [
+    {
+     "node": 27,
+     "right": true
+    },
+    {
+     "node": 6,
+     "error": "reads_backwards",
+     "tell": "The arrow between 6 and 14 comes out of 6. It leads into 14, not out of it."
+    },
+    {
+     "node": 14,
+     "error": "stays",
+     "tell": "14 is the node the arrow starts from. Follow it to its other end."
+    },
+    {
+     "node": null,
+     "error": "stops",
+     "tell": "NULL is where the last arrow leads. There is still a node after 14."
+    }
+   ],
+   "oracle": {
+    "kind": "state",
+    "read": [
+     {
+      "arrow": 14
+     }
+    ],
+    "run": []
+   },
+   "hint": "Put your finger on 14. Which way does the arrow that starts there point?"
+  },
+  "ub:U02": {
+   "version": 1,
+   "skill": "KC01",
+   "action": "read_arrow",
+   "family": "read.last_arrow",
+   "unit": "front",
+   "operation": "insertIntoEmpty",
+   "mapping": "proposed",
+   "review": "unreviewed",
+   "task": {
+    "title": "The last arrow",
+    "prompt": "Each node has one arrow, called next. Where does the arrow out of 33 lead?",
+    "caption": "The end of a list",
+    "board": {
+     "lists": [
+      [
+       "head",
+       [
+        8,
+        21,
+        33
+       ]
+      ]
+     ]
+    },
+    "code": [],
+    "active_line": null,
+    "pick": "node"
+   },
+   "options": [
+    {
+     "node": null,
+     "right": true
+    },
+    {
+     "node": 8,
+     "error": "goes_round",
+     "tell": "This list does not go round in a circle. Nothing leads from 33 back to 8."
+    },
+    {
+     "node": 21,
+     "error": "reads_backwards",
+     "tell": "The arrow between 21 and 33 comes out of 21."
+    },
+    {
+     "node": 33,
+     "error": "stays",
+     "tell": "33 has an arrow of its own, and it does not lead back to 33."
+    }
+   ],
+   "oracle": {
+    "kind": "state",
+    "read": [
+     {
+      "arrow": 33
+     }
+    ],
+    "run": []
+   },
+   "hint": "33 is the last node. How does a list show that nothing comes after it?"
+  },
+  "ub:U03": {
+   "version": 1,
+   "skill": "KC02",
+   "action": "predict_move",
+   "family": "predict.head_moves_on",
+   "unit": "front",
+   "operation": "removeAtHead",
+   "mapping": "proposed",
+   "review": "unreviewed",
+   "task": {
+    "title": "head moves on",
+    "prompt": "Where does head point after this line runs?",
+    "caption": "Before the line runs",
+    "board": {
+     "lists": [
+      [
+       "head",
+       [
+        13,
+        7,
+        26
+       ]
+      ]
+     ]
+    },
+    "code": [
+     "head = head.next;"
+    ],
+    "active_line": 0,
+    "pick": "node"
+   },
+   "options": [
+    {
+     "node": 7,
+     "right": true
+    },
+    {
+     "node": 13,
+     "error": "did_not_move",
+     "tell": "The line gives head a new place. Read head.next first: that is where head goes."
+    },
+    {
+     "node": 26,
+     "error": "two_steps",
+     "tell": "head.next is the node one arrow after 13. head moves one node, not two."
+    },
+    {
+     "node": null,
+     "error": "falls_off",
+     "tell": "The arrow out of 13 leads to a node, so head does not become NULL."
+    }
+   ],
+   "oracle": {
+    "kind": "state",
+    "read": [
+     {
+      "pointer": "head"
+     }
+    ],
+    "run": [
+     "head = head.next;"
+    ]
+   },
+   "hint": "Read the right side first. Which node is head.next now?"
+  },
+  "ub:U04": {
+   "version": 1,
+   "skill": "KC02",
+   "action": "predict_move",
+   "family": "predict.other_name_stays",
+   "unit": "front",
+   "operation": "removeAtHead",
+   "mapping": "proposed",
+   "review": "unreviewed",
+   "task": {
+    "title": "Two names for one node",
+    "prompt": "temp and head both point to 17. After this line runs, where does temp point?",
+    "caption": "Before the line runs",
+    "board": {
+     "lists": [
+      [
+       "head",
+       [
+        17,
+        5,
+        40
+       ]
+      ]
+     ],
+     "run": [
+      "temp = head;"
+     ]
+    },
+    "code": [
+     "head = head.next;"
+    ],
+    "active_line": 0,
+    "pick": "node"
+   },
+   "options": [
+    {
+     "node": 17,
+     "right": true
+    },
+    {
+     "node": 5,
+     "error": "both_move",
+     "tell": "Only head is on the left of the line, so only head moves. temp keeps its node."
+    },
+    {
+     "node": 40,
+     "error": "another_node",
+     "tell": "No line moves temp to 40."
+    },
+    {
+     "node": null,
+     "error": "is_lost",
+     "tell": "temp still has a node. Moving head does not empty temp."
+    }
+   ],
+   "oracle": {
+    "kind": "state",
+    "read": [
+     {
+      "pointer": "temp"
+     }
+    ],
+    "run": [
+     "head = head.next;"
+    ]
+   },
+   "hint": "Which name is on the left side of the line? Only that one gets a new place."
+  },
+  "ub:U05": {
+   "version": 1,
+   "skill": "KC03",
+   "action": "write_link",
+   "family": "predict.link_not_move",
+   "unit": "front",
+   "operation": "insertAtHead",
+   "mapping": "proposed",
+   "review": "unreviewed",
+   "task": {
+    "title": "A new arrow",
+    "prompt": "newNode points to 44. After this line runs, where does head point?",
+    "caption": "Before the line runs",
+    "board": {
+     "lists": [
+      [
+       "head",
+       [
+        18,
+        3
+       ]
+      ]
+     ],
+     "run": [
+      "newNode = createNode(44);"
+     ]
+    },
+    "code": [
+     "newNode.next = head;"
+    ],
+    "active_line": 0,
+    "pick": "node"
+   },
+   "options": [
+    {
+     "node": 18,
+     "right": true
+    },
+    {
+     "node": 44,
+     "error": "link_also_moves",
+     "tell": "The line draws an arrow out of 44. The name head is on the right side, so head stays where it is."
+    },
+    {
+     "node": 3,
+     "error": "moves_on",
+     "tell": "Nothing moves head along the list here."
+    },
+    {
+     "node": null,
+     "error": "is_lost",
+     "tell": "head keeps its node. The line only changes the arrow out of 44."
+    }
+   ],
+   "oracle": {
+    "kind": "state",
+    "read": [
+     {
+      "pointer": "head"
+     }
+    ],
+    "run": [
+     "newNode.next = head;"
+    ]
+   },
+   "hint": "Does the left side of the line name a pointer, or the arrow of a node?"
+  },
+  "ub:U06": {
+   "version": 1,
+   "skill": "KC03",
+   "action": "write_link",
+   "family": "predict.arrow_drawn",
+   "unit": "front",
+   "operation": "insertAtHead",
+   "mapping": "proposed",
+   "review": "unreviewed",
+   "task": {
+    "title": "Where the new arrow leads",
+    "prompt": "newNode points to 9. After this line runs, where does the arrow out of 9 lead?",
+    "caption": "Before the line runs",
+    "board": {
+     "lists": [
+      [
+       "head",
+       [
+        30,
+        12
+       ]
+      ]
+     ],
+     "run": [
+      "newNode = createNode(9);"
+     ]
+    },
+    "code": [
+     "newNode.next = head;"
+    ],
+    "active_line": 0,
+    "pick": "node"
+   },
+   "options": [
+    {
+     "node": 30,
+     "right": true
+    },
+    {
+     "node": null,
+     "error": "nothing_drawn",
+     "tell": "newNode.next is the arrow out of 9. This line gives it a place to lead to."
+    },
+    {
+     "node": 9,
+     "error": "links_to_itself",
+     "tell": "The right side is head, and head is not on 9."
+    },
+    {
+     "node": 12,
+     "error": "one_too_far",
+     "tell": "That is one node too far. The new arrow leads to the node head points to now."
+    }
+   ],
+   "oracle": {
+    "kind": "state",
+    "read": [
+     {
+      "arrow": 9
+     }
+    ],
+    "run": [
+     "newNode.next = head;"
+    ]
+   },
+   "hint": "newNode.next is the arrow out of 9. Which node does head point to now?"
+  }
+ }
+}

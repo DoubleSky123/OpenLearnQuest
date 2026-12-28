@@ -5,12 +5,15 @@ isolated per test, no Postgres needed. These tests cover the deterministic
 core with offline model substitutes. See the teaching-evaluation workflow
 for paired synthetic replays and separately authorized live checks.
 """
+import contextlib
 import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))  # backend/ on path
 
+import anyio.from_thread
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -32,9 +35,23 @@ def _tutor_agent_defaults(monkeypatch):
     for name, value in (
         ("tutor_agent_mode", "off"), ("tutor_agent_policy", "rule"), ("tutor_agent_model", "on"),
         ("tutor_agent_episodes", True), ("tutor_agent_memory_summary", "off"), ("tutor_agent_placement", "off"),
-        ("tutor_agent_map", "ordered"),
+        ("tutor_agent_map", "ordered"), ("tutor_agent_path", "off"),
     ):
         monkeypatch.setattr(settings, name, value)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _one_event_loop_for_every_request():
+    """A TestClient that is not entered starts a new event loop, and so a new local socket, for
+    every request. On Windows a few thousand requests in a minute use up the machine's ports
+    (event 4227) and the tests stand still. One loop serves them all; requests from several
+    threads still run side by side, as they do in the server. The app's startup does not run."""
+    with anyio.from_thread.start_blocking_portal(backend="asyncio") as portal, pytest.MonkeyPatch.context() as patch:
+        @contextlib.contextmanager
+        def same(self):
+            yield self.portal or portal
+        patch.setattr(TestClient, "_portal_factory", same)
+        yield
 
 
 @pytest.fixture()

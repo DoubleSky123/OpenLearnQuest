@@ -109,6 +109,58 @@ the review and deliberately left for later; the PR description lists them too.
 **Priority:** P3
 **Depends on:** None
 
+## Mira's lessons (TA6.6 stabilization pass, 2026-12-27)
+
+Found while fixing how a whole exercise counts. None of these claims a success that did not happen, so they were left for later.
+
+### Let a miss on the whole program also take back an earlier whole fill-in
+
+**What:** In `judge_operation`, compare the latest whole-program answer with the latest whole fill-in by time.
+
+**Why:** A wrong ordering question cancels an earlier right ordering question, but not an earlier fill-in with every line blanked. It was so before the pass. It changes when an operation is checked, so the teacher should agree (decision B9).
+
+**Context:** `backend/app/services/teaching/assessment.py`, `judge_operation`.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** B9
+
+### Keep whole-program questions for the whole program
+
+**What:** When Mira checks a single skill, prefer a question that is not one of an operation's three whole-program ones while that operation still needs one.
+
+**Why:** Such a question can be used up on a day when it cannot count for the whole. Each operation has three, so nobody is stuck by one.
+
+**Context:** `next_step._missing`, `next_step.basic_check`. `next_step.finishing` already waits (`wasted`).
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None
+
+### Same label for "wrong answers only" on both progress pages
+
+**What:** The profile says "To try again". The skill review page says "Practising. Nothing done fully on your own yet." for the same record.
+
+**Why:** Both are true, but a student may wonder which one it is.
+
+**Context:** `standing.now`, `assessment.SAY_RESULT`.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None
+
+### Read stored judgements by version in the analysis export
+
+**What:** An export that reads `mastery_assessments` directly must keep only rows of the current `validator_version`, or read `assessment.current`.
+
+**Why:** Rows are never edited. A judgement from before `asm4` stays on record, and a learner who is judged again gets a new row only when the result changes under the new version.
+
+**Context:** `assessment.apply`, `_resume_recording`. The app's own pages already do this.
+
+**Effort:** S
+**Priority:** P2 (before any study data is analysed)
+**Depends on:** None
+
 ## Completed
 
 ### Make attempt recording atomic and race-free (P1) — done 2026-11-18

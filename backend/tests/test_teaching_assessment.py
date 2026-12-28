@@ -203,15 +203,16 @@ def test_an_unrelated_skills_failure_changes_nothing():
     assert judge(s, "KC05")["result"] == "learning"
 
 
-@pytest.mark.parametrize("kc", ["KC01", "KC02", "KC04", "KC10"])
+@pytest.mark.parametrize("kc", ["KC01", "KC02", "KC04"])
 def test_a_skill_the_bank_cannot_cover_is_insufficient_bank(kc):
+    """The first rubric reads no check bank: these three could never be verified, whatever a learner did."""
     s = Stream()
-    for e in [e for e in A.bank() if e["kc"] == kc and not e["reserved"]]:
+    for e in [e for e in A.bank("v1") if e["kc"] == kc and not e["reserved"]]:
         inst = s.issue(e["item_key"], [e["target"]], variant="bug0-s1")
         s.answer(inst, e["item_key"], e["target"], "correct", step=e["step"])
         s.close(inst)
         s.wait(25)
-    j = judge(s, kc)
+    j = judge(s, kc, version="v1")
     assert j["result"] != "verified"
     assert "insufficient_bank" in j["codes"]
     assert "request_review" in j["next_allowed"]
@@ -323,12 +324,62 @@ def test_an_operation_needs_every_step_an_end_to_end_success_and_its_boundary_ca
     assert judge(s, "op:removeAtTail")["result"] == "provisional"
 
 
-def test_an_operation_without_items_for_its_boundary_case_is_insufficient_bank():
+def test_a_boundary_case_is_asked_for_now_that_there_is_a_question_about_it():
+    """Rubric v1 named the list with one node and had no question for it: Remove at Head could never be
+    checked. Under v2 it is one question away. A judgement made under v1 still reads as it was made."""
     s = Stream()
     whole_fill(s, "removeAtHead")
+    assert judge(s, "op:removeAtHead", version="v1")["missing"] == [
+        {"code": "insufficient_bank", "what": "boundary", "case": "one_node"}]
     j = judge(s, "op:removeAtHead")
-    assert j["result"] == "provisional"
-    assert j["missing"] == [{"code": "insufficient_bank", "what": "boundary", "case": "one_node"}]
+    assert (j["result"], j["missing"]) == ("provisional", [{"code": "boundary", "case": "one_node"}])
+    inst = s.issue("ck:R1", ["pick"], purpose="challenge")
+    s.answer(inst, "ck:R1", "pick", "correct")
+    s.close(inst)
+    assert judge(s, "op:removeAtHead")["result"] == "verified"
+
+
+def under_v1(s, subject):
+    """The whole record read and judged by the older rubric."""
+    rp, last = A.replay(s.events, "v1"), s.events[-1]
+    return A.judge_all(last["occurred_at"], last["seq"], rp.pstate, rp.led, rp.prior, "v1")[subject]
+
+
+def test_a_later_miss_takes_the_part_back_whatever_kind_of_question_it_was():
+    """Rubric v2: a wrong line in a bug hunt was a miss of that step, and v1 looked only at the fix. A
+    boundary case goes by its latest answer. v1 judges as it always did."""
+    def checked():
+        s = Stream()
+        whole_fill(s, "removeAtHead")
+        s.answer(inst := s.issue("ck:R1", ["pick"], purpose="challenge"), "ck:R1", "pick", "correct", step=2)
+        s.close(inst)
+        assert judge(s, "op:removeAtHead")["result"] == "verified"
+        s.wait(25)
+        return s
+    s = checked()
+    bug = "op:removeAtHead:find_bug"
+    s.answer(inst := s.issue(bug, ["line", "fix"], variant="bug2-s1", purpose="challenge"), bug, "line", "wrong", step=1, variant="bug2-s1")
+    s.close(inst, "missed")
+    j = judge(s, "op:removeAtHead")
+    assert j["result"] == "needs_check" and j["missing"] == [{"code": "steps", "lines": [1]}]
+    assert "steps" not in under_v1(s, "op:removeAtHead")["codes"]
+
+    s = checked()
+    s.answer(inst := s.issue("ck:R7", ["pick"], purpose="challenge"), "ck:R7", "pick", "wrong")
+    s.close(inst, "missed")
+    assert {"code": "boundary", "case": "one_node"} in judge(s, "op:removeAtHead")["missing"]
+
+
+def test_the_old_rubric_never_reads_an_answer_to_the_check_bank():
+    """A judgement made under v1 has to come out the same when it is made again."""
+    s, t = Stream(), Stream()
+    for x in (s, t):
+        whole_fill(x, "removeAtHead")
+    s.answer(inst := s.issue("ck:R1", ["pick"], purpose="challenge"), "ck:R1", "pick", "correct", step=2)
+    s.close(inst)
+    for subject in ("op:removeAtHead", "KC09", "KC10"):
+        a, b = under_v1(s, subject), under_v1(t, subject)
+        assert (a["result"], a["missing"], a["accepted_ids"]) == (b["result"], b["missing"], b["accepted_ids"]), subject
 
 
 def test_the_scope_is_its_skills_and_its_operations():
@@ -337,7 +388,9 @@ def test_the_scope_is_its_skills_and_its_operations():
     assert j["result"] == "provisional"
     skills = next(m for m in j["missing"] if m["code"] == "skills")["ids"]
     assert "KC03" not in skills and {"KC01", "KC02", "KC04", "KC10"} <= set(skills)
-    assert next(m for m in j["missing"] if m["code"] == "insufficient_bank")["ids"]
+    assert "insufficient_bank" not in j["codes"], "every skill of the scope can be verified"
+    first = judge(s, "scope:singly.basics.v1", version="v1")
+    assert {"KC01", "KC02", "KC04"} <= set(next(m for m in first["missing"] if m["code"] == "insufficient_bank")["ids"])
 
 
 def test_a_replay_records_only_changes():
@@ -477,7 +530,7 @@ def test_progress_says_what_is_checked_and_hides_the_rest(agent, monkeypatch):
     assert sorted(x["kind"] or "" for x in kc03["sources"]) == ["", "fill_blank", "find_bug"]
     assert kc03["later_check"]["status"] == "not_due"
     kc01 = next(x for x in out["skills"] if x["id"] == "KC01")
-    assert kc01["status"] == "unknown" and any("not enough different exercises" in t for t in kc01["still_needed"])
+    assert kc01["status"] == "unknown" and kc01["still_needed"] and not any("not enough" in t for t in kc01["still_needed"])
     text = str(out)
     for mid in mc.CATALOG:
         assert mid not in text
@@ -580,9 +633,12 @@ def test_nothing_to_challenge_is_a_conflict(agent, monkeypatch):
     r = agent.client.post("/api/teaching/runs", json={"request_id": str(uuid.uuid4()), "intent": "challenge",
                                                       "goal": "KC03"})
     assert r.status_code == 409 and "not due" in r.json()["detail"]
-    r = agent.client.post("/api/teaching/runs", json={"request_id": str(uuid.uuid4()), "intent": "challenge",
-                                                      "goal": "KC01"})
-    assert r.status_code == 409
+    left = tuple(e for e in A.bank() if e["kc"] != "KC01")                # a skill with no question at all
+    with monkeypatch.context() as m:
+        m.setattr(A, "bank", lambda *a, **k: left)
+        r = agent.client.post("/api/teaching/runs", json={"request_id": str(uuid.uuid4()), "intent": "challenge",
+                                                          "goal": "KC01"})
+        assert r.status_code == 409
     r = agent.client.post("/api/teaching/runs", json={"request_id": str(uuid.uuid4()), "intent": "challenge",
                                                       "goal": "KC99"})
     assert r.status_code == 422

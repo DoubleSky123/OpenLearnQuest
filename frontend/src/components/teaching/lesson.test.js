@@ -234,8 +234,10 @@ describe('Group B: the page waits for Mira, then she says her own line', () => {
     expect(askedAbove(asked, B.b_wrong_answered, lessonTurn(B.b_wrong_answered))).toBeNull();
     // Group A answers in the reply box: nothing above her line
     expect(askedAbove({ ...asked, inTurn: false }, B.b_question_answered, answered)).toBeNull();
+    // with the model switched off the answer comes with the question itself, at one revision
+    expect(askedAbove({ ...asked, rev: answered.rev }, B.b_question_answered, answered)).toBe(asked.question);
     // an answer from before this question was asked is not its answer
-    expect(askedAbove({ ...asked, rev: answered.rev }, B.b_question_answered, answered)).toBeNull();
+    expect(askedAbove({ ...asked, rev: answered.rev + 1 }, B.b_question_answered, answered)).toBeNull();
   });
 });
 

@@ -60,12 +60,14 @@ def test_the_planner_waits_at_most_four_seconds_and_never_retries():
     assert ac.EFFORT["planner"] == "low"
 
 
-def test_mira_on_a_lesson_question_waits_at_most_eight_seconds_and_never_retries():
+def test_mira_on_a_lesson_question_waits_at_most_twelve_seconds_and_never_retries():
     """TA6.5 phase C (architecture 9.5): writing Mira's words for one lesson moment is
-    one call, 8 s in all, no SDK retry; past that Group A's line runs. The page waits
-    no longer than the decision's own deadline (planner budget + grace)."""
+    one call, no SDK retry; past the budget her own teaching runs. It was 8 s, and the first
+    real pilot lost one reply in twenty to it (TA6.6): 12 s in all, for longer explanations.
+    Not a second call: that would spend the wait twice. The page waits no longer than the
+    decision's own deadline (planner budget + grace), and says that Mira is writing."""
     from app.services.teaching import decisions, planner
     timeout, retries = ac.PROFILES["lesson"]
-    assert timeout <= planner.LESSON_BUDGET_S <= 8.0 and retries == 0
+    assert timeout <= planner.LESSON_BUDGET_S <= 12.0 and retries == 0
     assert ac.EFFORT["lesson"] == "low"
-    assert planner.LESSON_BUDGET_S + decisions.GRACE_S <= 10.0
+    assert planner.LESSON_BUDGET_S + decisions.GRACE_S <= 14.0

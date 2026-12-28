@@ -25,10 +25,14 @@ Where the facts come from
 
 What the bank has is not what a learner gets
   A right answer speaks against a mistake only if the question offered it (wrong choices are drawn anew
-  each time), came after the mistake and was asked for the first time. So whether a mistake can be cleared
-  gets two answers, both by the server's judge. `bank_can_clear`: every question follows the mistake and
+  each time), came after the mistake and was new: never asked before, and a line of a fill-in never shown
+  filled in either. So whether a mistake can be cleared gets two answers, both by the server's judge.
+  `bank_can_clear`: every question follows the mistake (of its own question only the steps after it) and
   offers all it ever could; where this says never, questions are missing. `learners_clear`: made-up
   learners, each with the questions drawn for them, in the order of the course. No real learner is in it.
+
+What came after it is not in it: the check bank (check_bank.py, `ck:` questions) and rubric v2 close gaps
+this audit found. teaching_coverage.py says what can be checked with them, and what still cannot.
 
 No teacher has reviewed the skill map, the links to mistakes or the rubric, so every row says so.
 A flag is a question for the teacher, not a verdict: it is firmer where both readers raise it.
@@ -55,6 +59,7 @@ from app.services.static_questions import _BLANKS, _BUGS, TEMPLATES
 from app.services.teaching import assessment, catalog, contracts, grading, placement, projection, tasks
 
 NOTES_FILE = catalog.DATA / "bank_notes.v1.json"
+RUBRIC = "v1"                 # the rubric this audit was written against, and the lessons' own questions only
 OPS = curriculum.ALL_UNIT_OPS
 UNIT_NO = {op: n for n, u in enumerate(curriculum.UNITS, 1) for op in u.ops}
 MAIN_OPS = {g[0] for u in curriculum.UNITS for g in u.groups}     # open from the start; the others open later
@@ -97,7 +102,7 @@ def _map(item_key: str, target: str, step: int | None = None) -> catalog.StepMap
 
 def reviewed() -> dict:
     """What a teacher has confirmed so far, read from the files themselves."""
-    who = {**catalog.load()["reviewed"], "rubric": assessment.rubric().get("reviewed_by"), "bank_notes": notes()["reviewed_by"]}
+    who = {**catalog.load()["reviewed"], "rubric": assessment.rubric(RUBRIC).get("reviewed_by"), "bank_notes": notes()["reviewed_by"]}
     return {**{k: v or "nobody" for k, v in who.items()}, "labels on wrong choices": len(mc._LABELS)}
 
 
@@ -379,7 +384,7 @@ def served(item_key: str) -> str:
         return "lesson"
     if item_key in placement.ITEMS:
         return "warm-up"
-    kept = item_key in (assessment.rubric().get("reserved") or {})
+    kept = item_key in (assessment.rubric(RUBRIC).get("reserved") or {})
     return "teacher's demo only" + (" (kept for a later check)" if kept else "")
 
 
@@ -408,7 +413,7 @@ def _row(rid: str, item_key: str, target: str, exposure: str, sm: catalog.StepMa
     return {"id": rid, "version": tasks.BANK_VERSION if source == "op" else f"lab {bank_fingerprint()}",
             "item_key": item_key, "target": target, "exposure": exposure, "operation": op, "unit": UNIT_NO.get(op),
             "skill": sm.kc, "family": sm.family, "touched": list(sm.context),
-            "prerequisites": list(catalog.kcs()[sm.kc]["prerequisite_ids"]), "facet": assessment.facet_of(item_key),
+            "prerequisites": list(catalog.kcs()[sm.kc]["prerequisite_ids"]), "facet": assessment.facet_of(item_key, RUBRIC),
             "served": served(item_key), "asked": {lv: _share(*n) if n else 0.0 for lv, n in asked.items()}, "not_sure": False,
             "asks": note["asks"], "shows": shows, "why": note.get("why"), "case": note.get("case"), "look": note.get("look"), "flags": flags,
             "second": second, "doubted_by": _doubted_by(flags, sm.kc, second),
@@ -533,8 +538,8 @@ def _covers(row: dict) -> tuple[str, ...]:
 
 
 def _keys(item_key: str, exposure: str) -> dict[str, str]:
-    """What a learner has seen once this question was on the screen. The server uses up only the blanks
-    it asked (tasks.build). Here the whole program is seen: its other lines were shown filled in."""
+    """What a learner has seen once this question was on the screen. Of a fill-in question that is the whole
+    program: a line it did not ask was there to read, filled in (the server says so too: tasks.shown_keys)."""
     source, op, qtype = tasks.parse(item_key)
     if source == "op" and qtype == "fill_blank":
         return {f"line{i}": f"{op}:fill_blank:line{i}" for i in range(len(TEMPLATES[op]["pseudocode"]))}
@@ -579,9 +584,9 @@ def _behaviours() -> dict[str, set]:
 @lru_cache(maxsize=None)
 def _followups(rid: str) -> tuple[dict, ...]:
     row = next(r for r in steps() if r["id"] == rid)
-    home = set(assessment.rubric()["skills"][row["skill"]].get("home_contexts") or [])
+    home = set(assessment.rubric(RUBRIC)["skills"][row["skill"]].get("home_contexts") or [])
     used, out = _keys(row["item_key"], row["exposure"]).values(), []
-    for e in assessment.bank():
+    for e in assessment.bank(RUBRIC):
         if e["kc"] != row["skill"] or e["reserved"] or e["exposure"] in used:
             continue
         if class_after((row["item_key"], row["exposure"], row["target"], row["line"]), _covers(row),
@@ -606,7 +611,8 @@ def followups(row: dict) -> tuple[dict, ...]:
     """Every other question for the same skill whose right answer the server would count as the
     learner's own, minutes after help on this step (spec 6.1). A question whose family the help
     already showed is left out: for a day the server records it as an answer after an example. So is
-    a line of the same program that this question showed, although the server would count it."""
+    a line of the same program: this question asked it or showed it filled in, so the server records
+    it as seen before."""
     return _followups(row["id"])
 
 
@@ -646,7 +652,7 @@ def _questions(with_demo: bool = False, settings: tuple[int, ...] = LEVELS) -> d
     """Every question a lesson can ask at these settings -> its steps that can count (`with_demo`: and
     every task of the teacher's demo that can)."""
     asked, out = {r["exposure"] for r in lesson_steps() if any(r["asked"][lv] for lv in settings)}, {}
-    for e in assessment.bank():
+    for e in assessment.bank(RUBRIC):
         if e["reserved"] or (e["exposure"] not in asked if e["item_key"].startswith("op:") else not with_demo):
             continue
         whole = {"fill_blank": e["item_key"], "find_bug": e["exposure"].rsplit(":", 1)[0]}
@@ -666,9 +672,10 @@ def _offers() -> dict[str, list[str]]:
 
 def _verdict(asked: list[tuple[str, list[tuple[dict, str | None]]]], offers: dict[str, list[str]], only: set[str] | None = None) -> dict:
     """The server's judge on a made-up learner's first answers, all without help, three questions a day.
-    asked: question -> its steps, each with the mistake the learner makes there (None: a right answer).
+    asked: question -> its steps in order, each with the mistake the learner makes there (None: a right answer).
+    A question is given whole: a line of a fill-in that is not among its steps was shown filled in, so it is seen.
     offers: step -> the mistakes that its wrong choices gave a chance to make."""
-    judge, at, seq = assessment.Replay(only=only), datetime(2026, 1, 1, 9), 0
+    judge, at, seq = assessment.Replay(RUBRIC, only=only), datetime(2026, 1, 1, 9), 0
     for name, es in asked:
         facts = [("item_issued", {"item_key": es[0][0]["item_key"], "target_keys": {e["target"]: e["exposure"] for e, _ in es}})]
         facts += [("answer_graded", {"item_key": e["item_key"], "target": e["target"], "operation": e["context"],
@@ -685,12 +692,12 @@ def _verdict(asked: list[tuple[str, list[tuple[dict, str | None]]]], offers: dic
 
 def judged(questions: dict[str, list[dict]], wrong: tuple[dict, str] | None = None) -> dict:
     """The most the bank allows: every one of these questions is asked, offers every mistake it ever could,
-    and is answered right. `wrong`: (step, mistake), a wrong choice made before all that. The verdict per
-    skill, operation and scope at the end."""
+    and is answered right. `wrong`: (step, mistake), a wrong choice made on that step. Its question then comes
+    first of all. The steps before it in that question were answered before the mistake, and nobody can see them for
+    the first time again. The verdict per skill, operation and scope at the end."""
     missed = wrong[0]["exposure"] if wrong else None
-    first = [("wrong", [(e, wrong[1]) for es in questions.values() for e in es if e["exposure"] == missed])] if wrong else []
-    rest = [(name, [(e, None) for e in es if e["exposure"] != missed]) for name, es in questions.items()]
-    return _verdict([x for x in first + rest if x[1]], _offers())
+    asked = [(name, [(e, wrong[1] if e["exposure"] == missed else None) for e in es]) for name, es in questions.items()]
+    return _verdict(sorted(asked, key=lambda q: all(made is None for _, made in q[1])), _offers())
 
 
 @lru_cache(maxsize=None)
@@ -699,7 +706,7 @@ def drawn_for(learner: int, level: int) -> tuple[tuple[str, list[tuple[dict, lis
     find-the-bug and an ordering question for every operation, each as it was drawn. -> question, its steps and the
     mistakes they offered. A lesson counts up from the learner's own start (course.item_of), so a learner gets the
     same set of blanks in every operation."""
-    by = {e["exposure"]: e for e in assessment.bank()}
+    by = {e["exposure"]: e for e in assessment.bank(RUBRIC)}
     return tuple((f"{op}:{qtype}", [(by[x], mids) for x, mids in played()["drawn"][(op, qtype, level, learner + k)].items()])
                  for op in OPS for k, qtype in enumerate(tasks.QUESTION_TYPES))
 
@@ -711,12 +718,13 @@ def waits(verdict: dict, mid: str) -> list[str]:
 
 def if_made(mid: str, learner: int, level: int) -> list[tuple[str, bool]]:
     """Each time this learner is offered the mistake, in the order of the course: made right there, and every step after
-    it right at the first try, is it cleared at the end? -> (exposure key, the judge's verdict). Answers before the mistake
-    and steps that did not offer it cannot clear it, so they are left out."""
-    kc, offered = catalog.link_of(mid), [e for _, es in drawn_for(learner, level) for e, mids in es if mid in mids]
-    return [(e["exposure"], not waits(_verdict([(x["exposure"], [(x, None if k else mid)]) for k, x in enumerate(offered[i:])],
-                                               {x["exposure"]: [mid] for x in offered[i:]}, {kc})[kc], mid))
-            for i, e in enumerate(offered)]
+    it right at the first try, is it cleared at the end? -> (exposure key, the judge's verdict). The questions before the
+    one with the mistake and those that never offered it cannot clear it, so they are left out."""
+    kc, asked = catalog.link_of(mid), [q for q in drawn_for(learner, level) if any(mid in mids for _, mids in q[1])]
+    offers = {x["exposure"]: [mid] if mid in mids else [] for _, es in asked for x, mids in es}
+    return [(e["exposure"], not waits(_verdict([(name, [(x, mid if x is e else None) for x, _ in es]) for name, es in asked[i:]],
+                                               offers, {kc})[kc], mid))
+            for i, (_, steps_) in enumerate(asked) for e, mids in steps_ if mid in mids]
 
 
 @lru_cache(maxsize=None)
@@ -731,10 +739,10 @@ def best_case(with_demo: bool = False, settings: tuple[int, ...] = LEVELS) -> di
 def lesson_gaps(kc: str, entries: list[dict] | None = None) -> list[dict]:
     """assessment.bank_gaps over what a lesson can serve (the server's own count also includes
     the lab tasks, which a learner's lesson never opens)."""
-    k = assessment.knobs(kc)
-    home = set(assessment.rubric()["skills"][kc].get("home_contexts") or [])
+    k = assessment.knobs(kc, RUBRIC)
+    home = set(assessment.rubric(RUBRIC)["skills"][kc].get("home_contexts") or [])
     if entries is None:
-        entries = [e for e in assessment.bank() if e["item_key"].startswith("op:")]
+        entries = [e for e in assessment.bank(RUBRIC) if e["item_key"].startswith("op:")]
     es = [e for e in entries if e["kc"] == kc and not e["reserved"]]
     have = {"families": ({e["family"] for e in es}, "min_distinct_families"),
             "facets": ({e["facet"] for e in es if e["facet"]}, "min_facets"),
@@ -759,7 +767,7 @@ def skills() -> tuple[dict, ...]:
                     "prerequisites": e["prerequisite_ids"], "first_unit": min((r["unit"] for r in mine), default=None),
                     "warm_up": [t for t in placement.TASKS if _map(f"lab:{t}", "pick").kc == kc],
                     "lesson_steps": len(mine), "chances": len({r["exposure"] for r in mine}), "behaviours": behaviours,
-                    "server_gaps": [{k: g[k] for k in ("what", "have", "need")} for g in assessment.bank_gaps(kc)],
+                    "server_gaps": [{k: g[k] for k in ("what", "have", "need")} for g in assessment.bank_gaps(kc, RUBRIC)],
                     "lesson_gaps": lesson_gaps(kc), "mistakes": [m for m, k in catalog.load()["links"].items() if k == kc],
                     "best_case": best_case()[kc]["result"], "best_case_always_right": best_case(settings=LEVELS[1:])[kc]["result"],
                     "review": _review("kc_catalog", "rubric")})
@@ -782,7 +790,7 @@ def operations() -> list[dict]:
     listed, out = catalog.load()["items"]["operations"], []
     for op in OPS:
         mine = [r for r in lesson_steps() if r["operation"] == op]
-        measured, spec = {r["skill"] for r in mine}, assessment.rubric()["operations"].get(op)
+        measured, spec = {r["skill"] for r in mine}, assessment.rubric(RUBRIC)["operations"].get(op)
         cases = (spec or {}).get("boundary_cases") or []
         out.append({"operation": op, "unit": UNIT_NO[op], "lines": len(TEMPLATES[op]["pseudocode"]),
                     "measures": sorted(measured), "only_touched": sorted(set(listed[op]["context"]) - measured),
@@ -815,6 +823,11 @@ def _how_often() -> dict[tuple[str, str], dict[int, float]]:
     return {(x, m): {lv: _share(n[lv], asked[(x, lv)]) for lv in LEVELS} for (x, m), n in offers.items()}
 
 
+def _earlier(row: dict, than: dict) -> bool:
+    """A line of the same fill-in question that comes before this one: answered or shown by then, so it is never new again."""
+    return row["item_key"] == than["item_key"] and row["format"] == FORMATS["fill_blank"] and row["line"] < than["line"]
+
+
 def _tally(tries: list[tuple[str, bool]]) -> list[int]:
     return [sum(cleared for _, cleared in tries), len(tries)]
 
@@ -824,9 +837,10 @@ def mistakes() -> tuple[dict, ...]:
     """Each listed mistake: its skill, the operations it is described on, where an ordinary lesson
     question can let a learner make it (or count a right answer against it), and whether it can be cleared
     again. The server's own judge answers that twice, and the two are not the same:
-      bank_can_clear   the wrong choice, once per kind of question that can show it, then every other lesson
-                       question right, each offering all it ever could. A "never" is a gap in the bank, and
-                       so are `places_left`, `stuck_if_shown_on`, `stuck_with`, `blocks` and `server_notices`
+      bank_can_clear   the wrong choice, once on each step that can show it, then everything after it in that
+                       question and every other lesson question right, each offering all it ever could. A "never"
+                       is a gap in the bank, and so are `places_left` (step -> how many other places can still
+                       clear it), `stuck_if_shown_on`, `stuck_with`, `blocks` and `server_notices`
       learners_clear   level -> [how often it was cleared, how often it was made] by made-up learners with the
                        questions drawn for them (if_made): made at the first chance they get, or at a later one. A
                        "yes" above is no promise. `made_at` has the same by the place where it was made, and
@@ -837,17 +851,17 @@ def mistakes() -> tuple[dict, ...]:
         picks = [(r["operation"], w, x["how"]) for r in rows.values() for w in r["wrong"] for x in w["links"] if x["id"] == mid]
         ops = {r["operation"] for r in at}
         aimed = {op for op, w, _ in picks if w["offered"] == AIMED} - ops
-        shows: dict[str, list[dict]] = {}
+        shows: dict[str, dict] = {}
         for r in rows.values():
             if any(met(w) and x["id"] == mid for w in r["wrong"] for x in w["links"]) \
                     or (r["target"] == "order" and any(mid in x.split("+") for x in r["orders"]["linked"])):
-                shows.setdefault(r["family"], []).append(r)
+                shows[r["exposure"]] = r
         by = "operation" if len(mc.ops_for(mid)) >= 2 else "family"
-        left = {f: len({r[by] for r in at if r["family"] != f}) for f in shows}       # where a right answer still speaks against it
-        open_ = {f: [(s, code) for s, j in judged(_questions(), (rs[0], mid)).items() for code in waits(j, mid)] for f, rs in shows.items()}
+        left = {x: len({r[by] for r in at if r["family"] != s["family"] and not _earlier(r, s)}) for x, s in shows.items()}     # where a right answer still speaks against it
+        open_ = {x: [(s, code) for s, j in judged(_questions(), (r, mid)).items() for code in waits(j, mid)] for x, r in shows.items()}
         tries = {lv: [if_made(mid, k, lv) for k in range(LEARNERS)] for lv in LEVELS}
         offered_in = {x: how for (x, m_), how in _how_often().items() if m_ == mid}
-        stuck = {f: rs for f, rs in shows.items() if open_[f]}
+        stuck = [x for x in shows if open_[x]]
         out.append({"id": mid, "skill": catalog.link_of(mid), "belief": m.belief, "described_on": sorted(m.mutants),
                     "offered_on": sorted(ops), "only_when_aimed_at": sorted(aimed),
                     "nowhere_on": sorted(set(m.mutants) - ops - aimed),
@@ -860,8 +874,8 @@ def mistakes() -> tuple[dict, ...]:
                                        for lv, ts in tries.items()},
                     "made_at": {x: {lv: _tally([y for t in ts for y in t if y[0] == x]) for lv, ts in tries.items()} for x in offered_in},
                     "offered_in": offered_in,
-                    "stuck_if_shown_on": sorted({r["exposure"] for rs in stuck.values() for r in rs}),
-                    "stuck_with": min((left[f] for f in stuck), default=None),
+                    "stuck_if_shown_on": sorted(stuck),
+                    "stuck_with": min((left[x] for x in stuck), default=None),
                     "blocks": sorted({s for xs in open_.values() for s, _ in xs if s.startswith("KC")}),
                     # does the server say that questions are missing, or keep asking for an answer no question can give?
                     "server_notices": bool(stuck) and all(code == "insufficient_bank" for xs in open_.values() for _, code in xs),
@@ -1011,8 +1025,8 @@ def decisions() -> list[dict]:
                   "also counts against every mistake linked to the choices it was shown with. No teacher has confirmed a link.",
          "choices": ["A. Only links a teacher confirmed.", "B. The list's own examples now, the others once confirmed.", "C. All, as now."], "suggestion": "B"},
         {"question": "After help, when does the next right answer show that the learner can do it alone?",
-         "today": "Minutes after help on a blank, finding the bug in the same operation counts as the learner's own work. So does a line that the "
-                  "question before showed already filled in (at the easy setting at most two lines are asked). A question on the very step that was helped "
+         "today": "Minutes after help on a blank, finding the bug in the same operation counts as the learner's own work. A line that the question "
+                  "before showed already filled in does not (at the easy setting at most two lines are asked). A question on the very step that was helped "
                   f"does not count for a day. On a first visit only fill-in questions are open, and for at least {sum(u['none'] for u in first)} of "
                   f"{sum(u['blanks'] for u in first)} blanks the unit has none that would show it.",
          "choices": ["A. Another way of asking is enough.", "B. It must be another operation.", "C. It must be on another day."],
@@ -1035,7 +1049,7 @@ def decisions() -> list[dict]:
                   f"For {clear['never']} of the {len(mistakes())} mistakes the lessons do not have two such places. For {clear['depends on where it was shown']} "
                   f"more it depends on where the mistake was shown. So one wrong choice can keep {', '.join(blocked[:-1])} or {blocked[-1]} from ever "
                   f"being verified. For the other {clear['yes']} there are enough questions, but it is partly luck: a right answer counts only if the "
-                  "question offered the wrong idea again, came after the mistake and was asked for the first time. Made-up learners who got everything "
+                  "question offered the wrong idea again, came after the mistake and was new to the learner. Made-up learners who got everything "
                   f"right after the mistake cleared it in {luck['first_chance'][0]:,} of {luck['first_chance'][1]:,} cases when they made it the first "
                   f"time it was offered, and in {luck['later'][0]:,} of {luck['later'][1]:,} when they made it later (middle setting).",
          "choices": ["A. Keep the rule. Write the missing questions, and let Mira pick a question that offers the wrong choice again. Where there is none, "
@@ -1046,7 +1060,7 @@ def decisions() -> list[dict]:
 
 
 def versions() -> dict:
-    return {"bank": tasks.BANK_VERSION, "skills": catalog.VERSION, "rubric": assessment.RUBRIC_VERSION,
+    return {"bank": tasks.BANK_VERSION, "skills": catalog.VERSION, "rubric": RUBRIC,
             "warm_up": placement.VERSION, "lab": bank_fingerprint(), "notes": notes()["version"]}
 
 
@@ -1086,7 +1100,7 @@ def pool() -> dict:
             if r.question_type == "find_bug" and line not in own[r.operation]:
                 sm = _map(f"op:{r.operation}:find_bug", "line", line)
                 new[(r.operation, line, sm.kc, sm.family)] += 1
-        known = {e["family"] for e in assessment.bank()}
+        known = {e["family"] for e in assessment.bank(RUBRIC)}
         return {"rows": len(rows), "current": len(current), "outdated": len(rows) - len(current),
                 "outdated_by_operation": dict(Counter(r.operation for r in rows if not qp.is_current(r))),
                 "types": dict(Counter(r.question_type for r in current)),
@@ -1127,7 +1141,7 @@ Words used here:
 Counts for: the one skill an answer is evidence for or against. One question gives a skill at most one credit.
 First and second reader: what each lesson question asks for was read twice. The first reading is the developer's, made with an AI assistant. The second is another AI's, which did not see the first or the skill an answer counts for. Neither is a teacher.
 Verified: the server's own rule says a skill was shown often enough, in different ways, without help.
-Clearing a mistake: after a wrong choice that points to it, the learner has to be right, without help, at two other places that offer the same wrong idea. A question shows only some of its wrong choices, drawn anew each time. A right answer counts only if the question offered the wrong idea, and only the first time the question is asked.
+Clearing a mistake: after a wrong choice that points to it, the learner has to be right, without help, at two other places that offer the same wrong idea. A question shows only some of its wrong choices, drawn anew each time. A right answer counts only if the question offered the wrong idea, and only the first time the question is asked. A blank does not count either if an earlier question showed that line filled in.
 Made-up learners: {learners} learners who exist only in the computer. Each is asked one question of each kind for every operation, all at one setting. Whenever the mistake is offered, we try: if it is made here and everything after it is right, is it cleared in the end? '7 of 31' means: made 31 times, cleared 7 times.
 First visit: a learner new to the unit. Only fill-in questions on the unit's main operations are open.
 Later: every kind of question on every operation of the unit is open.

@@ -32,6 +32,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from datetime import date
 from functools import lru_cache
 
 from .. import curriculum
@@ -76,6 +77,17 @@ def words(bank: str = placement_bank.VERSION) -> dict:
 
 def _n(n: int) -> str:
     return first.NUMBER[n] if n < len(first.NUMBER) else str(n)
+
+
+def day_words(day: str | None) -> str:
+    """"2026-12-25" as "December 25"."""
+    if not day:
+        return ""
+    d = date.fromisoformat(day)
+    return f"{d:%B} {d.day}"
+
+
+number_word = _n                                       # "two": the pages write small numbers out
 
 
 def _cap(text: str) -> str:
@@ -164,9 +176,10 @@ def _missed(f: Found, skill: str | None = None) -> list[tuple[int, dict]]:
             and skill in (None, f.bank[e["item"]]["skill"])]
 
 
-def explained(f: Found) -> list[dict]:
-    """The questions whose end this profile tells: what reading it teaches, and about which skill."""
-    return [{"item": e["item"], "skill": f.bank[e["item"]]["skill"]} for _, e in _missed(f)]
+def explained(f: Found, quiet=()) -> list[dict]:
+    """The questions whose end this profile tells: what reading it teaches, and about which skill.
+    `quiet`: the skills it does not explain again."""
+    return [{"item": e["item"], "skill": f.bank[e["item"]]["skill"]} for _, e in _missed(f) if f.bank[e["item"]]["skill"] not in quiet]
 
 
 def _code(c: dict) -> str:
@@ -208,7 +221,7 @@ def why_text(w: dict, c: dict) -> str:
     return text
 
 
-def _order(f: Found) -> list[str]:
+def ordered(f: Found) -> list[str]:
     """The skills in the order their questions came, then the rest as the catalog lists them."""
     asked = [f.bank[e["item"]]["skill"] for e in f.log]
     return list(dict.fromkeys([*asked, *catalog.kcs()]))
@@ -220,18 +233,18 @@ def _unasked(f: Found, skill: str) -> dict:
     return {"group": "not_assessed", "why": "not_asked" if can else "no_question"}
 
 
-def groups(f: Found, explain: bool = True) -> list[dict]:
+def groups(f: Found, explain: bool = True, quiet=()) -> list[dict]:
     """The four groups, always all of them and in this order: every skill is in one. `explain`:
-    with what really happens in the questions that were missed. A group's `note` speaks of what
+    with what really happens in the questions that were missed, except about the `quiet` skills. A group's `note` speaks of what
     the learner did, so it comes only with something to speak of; without, there is `empty`."""
     w = f.words
     rows: dict[str, list[dict]] = {g["key"]: [] for g in w["groups"]}
-    for skill in _order(f):
+    for skill in ordered(f):
         c = f.table.get(skill) or _unasked(f, skill)
         rows[c["group"]].append({
             "name": w["skills"][skill]["name"], "why": why_text(w, c),
             "happened": [{"number": n, "question": question_title(f.bank, e["item"]), "text": w["happened"][e["item"]]}
-                         for n, e in _missed(f, skill)] if explain else []})
+                         for n, e in _missed(f, skill)] if explain and skill not in quiet else []})
     return [{"key": g["key"], "title": g["title"], "note": g["note"] if rows[g["key"]] else None, "empty": g["empty"],
              "items": rows[g["key"]]} for g in w["groups"]]
 
@@ -357,6 +370,22 @@ def _uncertain(f: Found) -> Start | None:
     return _earliest(f, lambda c: c["group"] != "needs_practice")
 
 
+def cause(f: Found, skill: str) -> tuple[str, str]:
+    """(code, sentence): what the answers about a skill say when one was not right."""
+    w, c = f.words, f.table[skill]
+    code = ("need" if c["group"] == "needs_practice" else "mixed" if c["why"] == "mixed"
+            else "one_unsure" if not c["wrong"] else "one_wrong")
+    about = w["skills"][skill]["about"]
+    return code, w["cause"][code].format(about=about, About=_cap(about), Right=_cap(_n(c["right"])),
+                                         answers=_n(c["answered"]), was="was" if c["right"] == 1 else "were")
+
+
+def missed_in(f: Found, skill: str) -> str | None:
+    """The operation of the last question about a skill whose answer was not right."""
+    ops = [f.bank[e["item"]]["related"]["operation"] for _, e in _missed(f, skill) if engine.counts(e)]
+    return ops[-1] if ops else None
+
+
 def _earliest(f: Found, wanted) -> Start | None:
     """The earliest unit with a missed question about a skill that is `wanted` (its counts say
     so). In one unit the question that came first."""
@@ -365,19 +394,13 @@ def _earliest(f: Found, wanted) -> Start | None:
         if not engine.counts(e) or e["outcome"] not in MISSED:
             continue
         skill = f.bank[e["item"]]["skill"]
-        c = f.table[skill]
-        if not wanted(c):
+        if not wanted(f.table[skill]):
             continue
         unit = _place(f, e)
         rank = (UNIT[unit][0], n)
         if best is None or rank < best:
-            code = ("need" if c["group"] == "needs_practice" else "mixed" if c["why"] == "mixed"
-                    else "one_unsure" if not c["wrong"] else "one_wrong")
-            about = w["skills"][skill]["about"]
-            best, chosen = rank, Start(unit, UNIT[unit][1].ops[0], code,
-                                       w["cause"][code].format(about=about, About=_cap(about), Right=_cap(_n(c["right"])),
-                                                               answers=_n(c["answered"]), was="was" if c["right"] == 1 else "were"),
-                                       w["places"][skill]["says"][unit], skill, e["item"])
+            best, chosen = rank, Start(unit, UNIT[unit][1].ops[0], *cause(f, skill), w["places"][skill]["says"][unit],
+                                       skill, e["item"])
     return chosen
 
 
@@ -444,7 +467,7 @@ def opening(f: Found, s: Start) -> str:
     return w["on_map"].format(did=did[0]) if did else w["nothing_yet"]
 
 
-def summary(f: Found, s: Start, explain: bool = True) -> str:
+def summary(f: Found, s: Start, explain: bool = True, quiet=()) -> str:
     """A strength or two, what is still open, what really happened on the question behind it
     (`explain`), and that it can be looked at again. Short, and nothing the groups below do
     not say."""
@@ -453,7 +476,7 @@ def summary(f: Found, s: Start, explain: bool = True) -> str:
         return f"{w['all_right'].format(**_right(f))} {w['strong' if _did(f) else 'nothing_yet']}"
     out = [strength(f, most=2), s.cause]
     if s.code != "not_looked_at":
-        n = next((n for n, e in _missed(f) if e["item"] == s.question), None) if explain else None
+        n = next((n for n, e in _missed(f) if e["item"] == s.question and s.skill not in quiet), None) if explain else None
         out += [w["happened"].format(n=n, happened=f.words["happened"][s.question]) if n else None, w["look"]]
     return " ".join(x for x in out if x)
 
@@ -472,9 +495,10 @@ def nothing(reason: str) -> dict:
 
 
 def page(f: Found, on: str | None, *, suggestion: dict | None = None, open_units=tuple(UNIT),
-         explain: bool = True) -> dict:
+         explain: bool = True, quiet=()) -> dict:
     """The profile. `on`: the attempt's day where the learner is. `suggestion`: the map's own,
-    so that both pages always name the same place. `explain`: False while a check is open."""
+    so that both pages always name the same place. `explain`: False while a check is open. `quiet`:
+    the skills whose missed questions were explained before."""
     w = f.words
     came = f.at.get("preferred") or {}
     preferred = None
@@ -482,8 +506,8 @@ def page(f: Found, on: str | None, *, suggestion: dict | None = None, open_units
         number, unit = UNIT[came["unit"]]
         preferred = w["preferred"].format(number=number, title=unit.title)
     return {"version": w["version"], "available": True, "attempt": f.at["id"], "on": on, "title": w["title"],
-            "mira": {"title": w["saw"], "text": summary(f, start(f), explain)}, "size": _size(f), "partial": _partial(f),
-            "groups": groups(f, explain), "coverage": coverage(f), "suggestion": suggestion, "preferred": preferred,
+            "mira": {"title": w["saw"], "text": summary(f, start(f), explain, quiet)}, "size": _size(f), "partial": _partial(f),
+            "groups": groups(f, explain, quiet), "coverage": coverage(f), "suggestion": suggestion, "preferred": preferred,
             "primary": _primary(w)}
 
 

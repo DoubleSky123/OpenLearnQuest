@@ -6,7 +6,9 @@ given (the question, the student's answers, what each does when run, the help so
 the student's record; never the answer, never the typed question in the record), which
 of its moves may run (guards.check_lesson, delivery.py), how a move reaches the screen
 (Mira's line, the help it counts as, the animation, an offer, a quiet line), and what
-runs instead: Group A's move for the same moment. Group A itself makes no model call.
+runs instead: Mira's own teaching without a model (tutoring.py, since the conversation repair of
+TA6.6; before it, Group A's hint). Group A itself makes no model call. What she teaches there is
+checked in test_teaching_tutoring.py and test_teaching_conversation.py.
 
 The line-1 example is TA6.5 section 6.4's authoring fixture: Find the Bug in tail
 insertion, appending 40 to 72 -> 52 -> 86 -> NULL, the bug on line 3
@@ -25,8 +27,8 @@ from app.config import settings
 from app.models import Base
 from app.models.teaching import TeachingDecision, TeachingEvent, TeachingRun
 from app.services.static_questions import TEMPLATES
-from app.services.teaching import baseline, decisions, delivery, grading, guards, lesson_teacher, planner, sandbox
-from app.services.teaching import tasks, turns
+from app.services.teaching import (baseline, decisions, delivery, grading, guards, lesson_teacher, planner, questions, sandbox,
+                                   solution, tutoring, tasks, turns)
 
 from test_teaching_events import _inst, agent, answer  # noqa: F401  (agent is a fixture)
 from test_teaching_lesson import lesson
@@ -167,8 +169,9 @@ def test_the_line_1_click_asks_the_planner_with_the_evidence_and_never_the_answe
     assert inp["this_answer"]["step"] == "line 1"
     assert "[WHAT THE LINES THEY RULED OUT DO] Lines 1-1" in inp["run"]["text"] and "curr → 72" in inp["run"]["text"]
     assert "NOT seen" in inp["run"]["note"]
-    assert inp["smaller_example"]["list"] == "head → 10 → 20 → 30 → NULL"
-    assert any("Finding the line IS the exercise" in r and "(line 1)" in r for r in inp["disclosure"])
+    assert inp["smaller_example"]["list"] == "head → 10 → 20 → NULL"      # smaller than theirs, which has three
+    assert any("finding the line IS the exercise" in r and "(line 1)" in r for r in inp["disclosure"])
+    assert "Only the answer itself is held back" in inp["disclosure"][0]   # the rest is teaching, and is asked for
     assert inp["step_hint"] and "Never answer it" in inp["step_hint"]["use"]
     assert {r["id"] for r in inp["resources"]} == {"res-anim", "res-hint"}
     assert set(inp["allowed_actions"]) == {"explain", "ask", "smaller_example", "demonstrate", "hint", "offer",
@@ -222,8 +225,8 @@ PROFILES = {
     "failed_similar": {
         "context": {"episodes": [{"alias": "EP1", "summary": "Find the bug in a walk: missed, after two hints."}]},
         "trace": {"aliases": {"EP1": "ep_1"}},
-        "move": mira("smaller_example", "worked_step", "On a separate list, 10 → 20 → 30 → NULL: `curr` starts at "
-                     "10, moves to 20, then to 30, and stops at 30 because its `next` is NULL.",
+        "move": mira("smaller_example", "worked_step", "On a separate list, 10 → 20 → NULL: `curr` starts at "
+                     "10, moves to 20, and stops at 20 because its `next` is NULL.",
                      diagnosis="procedural", evidence_ids=["EP1"], code="simplify"),
         "shows": ("game_teach", "example"),
     },
@@ -287,9 +290,12 @@ def test_the_same_mistake_after_a_question_that_did_not_help_gets_another_kind_o
     assert inp["this_question"]["last_strategy_failed"] == "focused_question"
     assert inp["this_question"]["wrong_on_this_step"] == 2
     d = lesson_rows(tutor)[-1]
-    assert (d.verdict["reason"], d.verdict["detail"], d.executor) == ("repeated", "strategy", "rule")
-    # Group A's move for the same moment ran instead: the second mistake's line
-    assert d.executed["rule"] == "baseline.push" and turn(tutor)["text"].startswith("Line 2 does its job.")
+    # the second mistake is no time for another question: it is not on offer, and one is refused
+    assert inp["this_turn"]["ask"] is False and "ask" not in inp["allowed_actions"]
+    assert (d.verdict["ok"], d.verdict["reason"], d.executor) == (False, "unavailable", "rule")
+    # Mira's own teaching ran instead: what line 2 does on their list, and a tiny example
+    assert d.executed["rule"] == "mira.effect" and turn(tutor)["text"].startswith("Line 2 does its job: when it runs, ")
+    assert "`curr` points to 86" in turn(tutor)["text"] and "question" not in turn(tutor)
 
 
 def test_after_a_question_that_did_not_help_an_explanation_runs(tutor):
@@ -397,7 +403,8 @@ def test_every_kind_of_wrong_answer_is_run_and_a_line_that_gives_the_answer_neve
     assert inp["this_answer"]["verdict"].startswith("wrong")
     d = lesson_rows(tutor)[-1]
     assert (d.verdict["reason"], d.verdict["detail"]) == ("unsafe_content", stopped_by)
-    assert d.executor == "rule" and d.executed["action"] == "feedback"     # Group A's line instead
+    assert d.executor == "rule" and d.executed["rule"] == "mira.effect"    # what the answer does, in Mira's own words
+    assert len(turn(tutor)["text"]) > 80 and turn(tutor)["title"]
     assert replies[0] not in json.dumps(tutor.view)
     assert decisions.full_input(d)["guard"]["phase"] == phase
 
@@ -429,9 +436,9 @@ def test_another_valid_order_is_right_and_asks_nothing(tutor):
 
 # ── what reaches the screen, and what runs in its place ───────────────────────
 
-def test_a_refused_line_runs_group_as_line_and_mira_never_says_the_same_words_twice(tutor):
-    """The model's line fails a check twice; Group A's line runs each time. The second
-    time it would be the same words: the game's plain line runs instead, with no help."""
+def test_a_refused_line_runs_miras_own_and_she_never_says_the_same_words_twice(tutor):
+    """The model's line fails a check every time; what she teaches without it goes on from what was
+    said before: the same wrong click again gets another explanation, not the same line."""
     tutor.fake.answer = teach(mira("explain", "consequence", "Look at line 3 now."))
     open_b(tutor, "op:insertAtTail:find_bug", edit=line1)
     move(tutor, "submit", CLICK_LINE_1)
@@ -442,22 +449,17 @@ def test_a_refused_line_runs_group_as_line_and_mira_never_says_the_same_words_tw
                                               .order_by(TeachingEvent.seq)).scalars()]
     record = ("decision_requested", "action_rejected", "fallback_used", "action_executed")
     assert [k for k in kinds if k in record] == list(record)
-    assert set(kinds) - set(record) <= {"help_delivered"}                 # Group A's hint and animation
-    assert first.startswith("Line 1 does its job.")
-    n_help = len(helps(tutor))
-    run = tutor.db.get(TeachingRun, tutor.view["run_id"])
-    state = dict(run.state)                       # make Group A's next line the one just said
-    game = dict(state["game"])
-    nxt = baseline.feedback(_inst(tutor).private_grading, {"target": "line", "choice": LINE1[0], "line": 0}, 2,
-                            {"kind": "hint", "ref": "step_hint:0",
-                             "text": TEMPLATES["insertAtTail"]["step_hints"][0]}, push=True)
-    game["said"] = list(game.get("said") or []) + [{"step": "line", "by": "rule", "text": nxt["text"]}]
-    run.state = dict(state, game=game)
-    tutor.db.commit()
-    tutor.view = tutor.client.get(f"/api/teaching/runs/{run.id}").json()
-    move(tutor, "submit", CLICK_LINE_1)
-    assert turn(tutor)["text"] != nxt["text"] and turn(tutor)["text"].startswith("Line 1 does its job.")
-    assert "help_id" not in turn(tutor) and len(helps(tutor)) == n_help
+    assert set(kinds) - set(record) <= {"help_delivered"}
+    assert first.startswith("Line 1 does its job: when it runs, `curr` now points to 72.")
+    assert "run the code on your list by hand" in first                   # how to look, the first time
+    said = [first]
+    for _ in range(2):                                                     # at the third the final hint may name the line
+        move(tutor, "submit", CLICK_LINE_1)
+        text = turn(tutor)["text"]
+        assert text.startswith("That is the same choice as before") and "Line 1 does its job" in text and text not in said
+        assert "run the code on your list by hand" not in text            # ... and not every time after it
+        said.append(text)
+    assert [k for k, _ in helps(tutor)][:3] == ["explanation"] * 3
 
 
 def test_a_decline_quiets_the_step_and_asks_the_model_nothing_until_the_next_step(tutor):
@@ -530,16 +532,37 @@ def test_help_and_a_typed_question_are_asked_of_the_planner(tutor):
     assert inst.private_grading["qtype"] == "fill_blank"
 
 
-@pytest.mark.parametrize("text", ["Why can't I use head here?", "What happens if curr is NULL?",
-                                  "I thought changing curr would change the next pointer",
-                                  "I still don't understand this."])
+SAID = {"Why can't I use head here?": "`head` names the first node, 72. On this board it never moves.",
+        "What happens if curr is NULL?": "`curr` would name no node then, so there is no arrow to follow.",
+        "I thought changing curr would change the next pointer":
+            "`curr` is a name for a node. Giving it another node changes no arrow in the list.",
+        "I still don't understand this.": "`head` names the first node, 72. The walk starts there and follows the arrows."}
+
+
+@pytest.mark.parametrize("text", list(SAID))
 def test_section_7_3s_questions_are_answered_by_mira(tutor, text):
-    tutor.fake.answer = teach(mira("explain", "answer_question", "`head` names the first node, 72. On this "
-                                   "board it never moves.", code="answer_question"))
+    tutor.fake.answer = teach(mira("explain", "answer_question", SAID[text], code="answer_question"))
     open_b(tutor, "op:insertAtTail:find_bug", edit=line1)
     ask(tutor, text)
     assert asked(tutor)[-1]["trigger"] == "question"
-    assert turn(tutor)["text"].startswith("`head` names the first node, 72.")
+    assert turn(tutor)["text"] == SAID[text]
+
+
+@pytest.mark.parametrize("text, words, question, why", [
+    ("Why can't I use head here?", "", "What does `head` name on this board?", "question_only"),
+    ("Why can't I use head here?", "Good question!", "Where does `head` point now?", "question_only"),
+    ("What happens if curr is NULL?", "`head` names the first node, 72. It never moves.", None, "off_topic"),
+    ("I still don't understand this.", "That is fine, everybody finds this part a little hard.", None, "no_fact"),
+])
+def test_an_answer_that_answers_nothing_is_never_shown(tutor, text, words, question, why):
+    """TA6.6 section 6.3: a question back, even filed as an explanation, a kind word, or something
+    else than what was asked is no answer. Mira's own answer runs, and the record says why."""
+    tutor.fake.answer = teach(mira("explain", "answer_question", words, question=question, code="answer_question"))
+    open_b(tutor, "op:insertAtTail:find_bug", edit=line1)
+    ask(tutor, text)
+    row = lesson_rows(tutor)[-1]
+    assert (row.fallback_reason, row.verdict["detail"]) == ("vague", why) and row.executor == "rule"
+    assert turn(tutor)["text"] and not (words and words in turn(tutor)["text"])
 
 
 def test_the_typed_question_is_never_stored(tutor):
@@ -555,33 +578,35 @@ def test_the_typed_question_is_never_stored(tutor):
 
 
 def test_a_finished_question_keeps_its_buttons_while_mira_answers(tutor):
-    tutor.fake.answer = teach(mira("explain", "answer_question", "Every blank was right on the first try.",
-                                   code="answer_question"))
+    line = "Every blank was right, and the list on the board is the one the goal asks for."
+    tutor.fake.answer = teach(mira("explain", "answer_question", line, code="answer_question"))
     open_b(tutor)
     while tutor.view["screen"] == "task":
         move(tutor, "submit", answer(tutor))
     before = [b["action"] for b in turn(tutor)["buttons"]]
     assert before
     ask(tutor, "I still don't understand this.")
-    assert turn(tutor)["text"] == "Every blank was right on the first try."
+    assert turn(tutor)["text"] == line
     assert [b["action"] for b in turn(tutor)["buttons"]] == before
     assert asked(tutor)[-1]["exercise"]["where"].startswith("the question is finished")
 
 
-def test_the_final_hint_stays_the_rules(tutor):
+@pytest.mark.parametrize("third", ["model", "rule"])
+def test_the_final_hint_stays_the_rules(tutor, third):
     """A confused student's third wrong answer: the final hint opens, as in Group A,
     whoever chose Mira's line; the planner is told, and may then name this step's answer."""
     tutor.fake.answer = teach(
         mira("explain", "consequence", "The server ran it: the goal list is not what it builds."),
         mira("explain", "contrastive_explanation", "Compare the list it builds with the goal, one arrow at a time."),
-        mira("smaller_example", "worked_step", "On a smaller list, 10 → 20 → 30 → NULL, the same pick leaves the "
-             "arrows as they were."))
+        mira("smaller_example", "worked_step", "On a smaller list, 10 → 20 → NULL, the same pick leaves the "
+             "arrows as they were.") if third == "model" else (lambda inp: "not a reply that can be used"))
     open_b(tutor, emotion="confused")
     wrong = answer(tutor, right=False)
     for _ in range(3):
         move(tutor, "submit", wrong)
     assert tutor.view["final_hint"] == {"available": True} and "reveal" in tutor.view["actions"]
-    assert turn(tutor)["text"].endswith(baseline.FINAL_HINT_NOTE)
+    assert solution.NOTE_BOTH in turn(tutor)["text"] and tutoring.OFFER not in turn(tutor)["text"]            # this step's answer, and in Group B the whole solution
+    assert tutor.view["solution"] == {"available": True, "opened": False} and "solution" in tutor.view["actions"]
     inp = asked(tutor)[-1]
     assert inp["final_hint"] == {"available": True} and decisions.full_input(lesson_rows(tutor)[-1])["guard"][
         "final_ok"] is True
@@ -602,7 +627,8 @@ def test_group_a_never_calls_the_model(tutor, monkeypatch):
     assert tutor.fake.calls == [] and all(d.input is None for d in rows(tutor))
 
 
-def test_with_the_model_off_group_b_gets_group_as_moves_and_the_record_says_why(tutor, monkeypatch):
+def test_with_the_model_off_group_b_still_gets_miras_teaching_and_the_record_says_why(tutor, monkeypatch):
+    """No model: no hint read out and no list of what she can do, but her own explanations."""
     open_b(tutor)
     calls = len(tutor.fake.calls)
     monkeypatch.setattr(settings, "tutor_agent_model", "off")
@@ -610,6 +636,8 @@ def test_with_the_model_off_group_b_gets_group_as_moves_and_the_record_says_why(
     assert len(tutor.fake.calls) == calls
     d = lesson_rows(tutor)[-1]
     assert (d.executor, d.fallback_reason) == ("rule", "model_off")
+    assert [r.executed["rule"].split(".")[0] for r in lesson_rows(tutor)] == ["mira"] * 3
+    assert turn(tutor)["answers_question"] and turn(tutor)["text"] not in questions.REPLIES.values()
 
 
 def test_agent_one_call_per_trigger_and_shadow_shows_group_as_moves(tutor, monkeypatch):
@@ -676,7 +704,7 @@ CLICKED = {"solved": {}, "attempts": {"line": 1}, "wrong": {"line": 1}, "helps":
     ("Look at line 3.", ("unsafe_content", "line_number")),
     ("The third line is worth a look.", ("unsafe_content", "line_number")),
     ("Check the line after the loop.", ("unsafe_content", "line_place")),
-    ("Ask the same kind of question about the other lines.", ("unsafe_content", "other_lines")),
+    ("Ask the same kind of question about the other lines.", ("vague", "other_lines")),    # names no line: no leak, and no help
     ("`createNode(head.value)` copies a value.", ("unsafe_content", "bug_line_code")),
     ("It should be `newNode = createNode(40);`", ("unsafe_content", "fix")),
     ("The new node should hold `createNode(40)`.", ("unsafe_content", "fix")),
@@ -684,7 +712,7 @@ CLICKED = {"solved": {}, "attempts": {"line": 1}, "wrong": {"line": 1}, "helps":
     ("Now `curr` points to 99.", ("ungrounded", "number:99")),
     ("Now `tail` points to 72.", ("ungrounded", "name:tail")),
     ("You've mastered this.", ("overclaim", "words")),
-    ("x" * 601, ("too_long", "text")),
+    ("x" * 901, ("too_long", "text")),
 ])
 def test_what_mira_may_not_say_while_the_bug_is_looked_for(words, why):
     _, g = _guard(prog=CLICKED)
@@ -701,6 +729,45 @@ def test_an_empty_prompt_a_repeat_and_the_same_question_in_other_words():
                  needs_words=True) == ("repeated", "said")
     assert check({"text": "Follow the arrows from 72.", "question": "Where does `curr` stop at the end?"}, g,
                  stuck=False, needs_words=True) == ("repeated", "question")
+
+
+@pytest.mark.parametrize("words, why", [
+    ("`head` points to 72, and the arrow out of 72 leads to another node.", None),
+    ("If `head` pointed to 40, the first node would be lost.", None),
+    ("`head` does not point to 40.", None),
+    ("`head` points to 40.", ("ungrounded", "claim:head→40")),
+    ("Now 52 → NULL.", ("ungrounded", "claim:52→NULL")),
+    ("The first node is 40.", ("ungrounded", "claim:first=40")),
+    ("After line 1 `curr` is at 72.", None),
+    ("`curr` is now at 40.", ("ungrounded", "claim:curr→40")),
+])
+def test_a_wrong_claim_about_the_list_is_refused_although_its_numbers_are_on_the_board(words, why):
+    _, g = _guard(prog=CLICKED)
+    assert {40, 72} <= set(g["numbers"])
+    assert delivery.check({"text": words, "question": None}, g, stuck=False, needs_words=True) == why
+
+
+def test_every_true_sentence_about_every_program_is_let_through():
+    """What the engine says a run does is never called a wrong claim."""
+    for op in ("insertAtHead", "insertAtTail", "removeAtTail", "reverseList", "deleteEntireList", "mergeSortedLists"):
+        _, g = _guard(f"op:{op}:fill_blank", edit=None)
+        for name, spots in g["true"]["points"].items():
+            for v in spots:
+                line = f"`{name}` points to {'NULL' if v is None else v}."
+                assert delivery._wrong_claim(line, g) is None, line
+        for node, spots in g["true"]["links"].items():
+            for v in spots:
+                for line in (f"{node} → {'NULL' if v is None else v}.", f"The arrow out of {node} leads to {'NULL' if v is None else v}."):
+                    assert delivery._wrong_claim(line, g) is None, line
+
+
+@pytest.mark.parametrize("again", ["Which node does `curr` reach when the walk ends?", "When `curr` stops, where is it?"])
+def test_after_a_question_that_did_not_help_the_same_thing_is_not_asked_in_other_words(again):
+    _, g = _guard(prog=CLICKED, said=[{"text": "Follow the arrows.", "question": "Where does `curr` stop walking?"}])
+    said = {"text": "Line 1 is fine here, and `head` names 72.", "question": again}
+    assert delivery.check(said, dict(g, failed_question=True), stuck=True, needs_words=True) == ("repeated", "question_again")
+    other = {"text": "Line 1 is fine here, and `head` names 72.", "question": "How many nodes does the list have now?"}
+    assert delivery.check(other, dict(g, failed_question=True), stuck=True, needs_words=True) is None
 
 
 def test_the_final_hint_frees_the_step_it_shows_and_nothing_else():

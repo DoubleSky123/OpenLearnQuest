@@ -79,7 +79,7 @@
   "episodes": [
    {
     "id": "EP1",
-    "why": "latest_resolved",
+    "why": "still_open",
     "kc": "KC03",
     "family": "append.final_assignment",
     "task": "tail",
@@ -137,7 +137,7 @@
  },
  "trace": {
   "context_version": "ctx1",
-  "memory_version": "mem3/proj2/v1",
+  "memory_version": "mem5/proj3/v1",
   "as_of_seq": 18,
   "since_seq": 0,
   "mode": "structured",
@@ -158,9 +158,9 @@
   "excluded_reasons": [],
   "filtered": {},
   "truncated": false,
-  "tokens": 534,
+  "tokens": 532,
   "budget": 2000,
   "fallback": false,
-  "digest": "d39a9cfe0d6d410b"
+  "digest": "f425a9ad4b2320a7"
  }
 }

@@ -51,7 +51,7 @@ from .policies import Proposal
 
 log = logging.getLogger(__name__)
 
-RULE_BASELINE_VERSION = "a3-2026-12-23"
+RULE_BASELINE_VERSION = "a4-2026-12-27"
 
 EMOTION_BASELINE = {"engaged": 0, "confused": 1, "frustrated": 2, "bored": 0}
 CAP = 4                          # useScaffold's cap without a mastery value (the game passes none)
@@ -83,7 +83,7 @@ _RETURNS_LIST = ("mergeSortedLists", "sortList")
 # AgenticSession's banner: why this question now (the course's purpose, game_master.plan_next).
 # A plain practice question has none. The page draws the icon.
 BANNER = {
-    "review": "Quick review — something you mastered earlier. It doesn't affect your progress.",
+    "review": "Quick review — something you have done before. It doesn't affect your progress.",
     "detour": "Same idea, different operation — a fresh angle before you go back.",
     "remediate": "A second look at something that tripped you up before — this time on a different list.",
 }
@@ -325,6 +325,18 @@ def push_line(priv: dict, pick: dict, content: dict | None, valid_orders=None) -
     """(title, text) of the second-mistake message: what their answer does on this
     list, then the step's hint question. None while the bug line is looked for (see
     `feedback`) or when the answer cannot be run."""
+    text = ran_line(priv, pick)
+    if text is None:
+        return None
+    if priv["qtype"] == "ordering":
+        follow = ordering_text(priv["question"], valid_orders or [], (pick.get("choice") or "").split("\n"), content)
+        return "Let’s look at your answer", f"{text} {follow}".strip()
+    hint = (content or {}).get("text") if (content or {}).get("ref", "").startswith("step_hint:") else None
+    return "Let’s look at your answer", text + (f" {hint}" if hint else "")
+
+
+def ran_line(priv: dict, pick: dict) -> str | None:
+    """What an answer does when it runs, in a sentence, or None (see `push_line`)."""
     qtype = priv["qtype"]
     target = pick.get("target")
     if qtype == "find_bug" and target == "line":
@@ -332,8 +344,6 @@ def push_line(priv: dict, pick: dict, content: dict | None, valid_orders=None) -
     ran = consequence(priv, target, pick.get("choice") or "")
     if ran is None:
         return None
-    q = priv["question"]
-    hint = (content or {}).get("text") if (content or {}).get("ref", "").startswith("step_hint:") else None
     if qtype == "fill_blank":
         n = priv["slots"][target]["line"] + 1
         subject = f"with {code(pick.get('choice'))} in line {n}, the program"
@@ -343,14 +353,9 @@ def push_line(priv: dict, pick: dict, content: dict | None, valid_orders=None) -
     else:
         subject = "the program in your order"
     if ran["elsewhere"]:
-        text = (f"{subject[0].upper()}{subject[1:]} works on this list, but not on every list: on "
+        return (f"{subject[0].upper()}{subject[1:]} works on this list, but not on every list: on "
                 f"{ran['elsewhere']} it {ran['what']}.")
-    else:
-        text = f"On this list, {subject} {ran['what']}."
-    if qtype == "ordering":
-        follow = ordering_text(q, valid_orders or [], (pick.get("choice") or "").split("\n"), content)
-        return "Let’s look at your answer", f"{text} {follow}".strip()
-    return "Let’s look at your answer", text + (f" {hint}" if hint else "")
+    return f"On this list, {subject} {ran['what']}."
 
 
 def feedback(priv: dict, pick: dict, tries: int, content: dict | None, valid_orders=None, *,
@@ -421,26 +426,33 @@ def op_title(op: str) -> str:
     return (TEMPLATES.get(op) or {}).get("title") or op
 
 
-def mastery_news(credit: dict) -> tuple[str, str] | None:
-    """miraGame.masteryTurn, from the course record of this question: an operation
-    newly mastered (a zero-error ordering pass) and a unit newly finished."""
+def mastery_news(credit: dict, judged: dict | None = None, *, beside: bool = False) -> tuple[str, str] | None:
+    """From the course record of this question: an operation newly done (an ordering without a
+    mistake) and a unit newly done. Not "mastered", which this page said until a4: help is fine
+    for it. `judged`: the rubric's word on the operation now, so that it says whether it is checked
+    too (standing.py). `beside`: what comes next stands beside it (pathway.py) and says that the unit
+    is done, so this line is about the operation alone."""
+    from . import standing
     op = credit.get("operation")
     op_news = bool(credit.get("mastered")) and not credit.get("mastered_before")
     unit = credit.get("unit_done")
+    if beside and op_news:
+        unit = None
     if not op_news and not unit:
         return None
     parts = []
     if op_news:
-        parts.append(f"That clean ordering pass marks {op_title(op)} as mastered on your learning path.")
+        parts.append(standing.operation_done(op_title(op), judged, unit=unit["title"] if unit else None))
         home = curriculum.unit_of(op)
-        if home is not None and not unit:
+        if home is not None and not unit and not credit.get("unit_done"):
             parts.append(f"The idea behind it: {home.big_idea}")
+    elif unit:
+        parts.append(standing.OPERATION["unit"].format(unit=unit["title"]))
     if unit:
-        parts.append(f"Every operation in “{unit['title']}” is mastered.")
         nxt = credit.get("next_unit")
         if nxt and nxt.get("unlocked"):
             parts.append(f"Unit {nxt['number']}, “{nxt['title']}”, is open on your path.")
-    title = f"Unit {unit['number']} complete" if unit else f"{op_title(op)}: mastered"
+    title = f"Unit {unit['number']} is done" if unit else f"{op_title(op)}: done"
     return title, " ".join(parts)
 
 
@@ -600,7 +612,7 @@ def all_lines() -> list[tuple[str, str, str, str | None]]:
     out.append(("After the student chooses to keep practising (example)", "baseline:chosen_stay",
                 chosen_line("insertAtHead", "stay", 1, 2), None))
     unit = curriculum.UNITS[0]
-    out.append(("An operation mastered (example)", "baseline:mastered",
+    out.append(("An operation done (example)", "baseline:operation_done",
                 mastery_news({"operation": "insertAtHead", "mastered": True, "mastered_before": False})[1], "claim"))
     out.append(("A unit finished (example)", "baseline:unit_done",
                 mastery_news({"operation": "removeAtHead", "mastered": True, "mastered_before": False,

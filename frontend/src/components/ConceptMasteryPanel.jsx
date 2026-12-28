@@ -18,13 +18,15 @@ function labelColor(score) {
   return "text-red-500";
 }
 
-export default function ConceptMasteryPanel({ conceptMastery = {} }) {
+/** `title`: a lesson with Mira names it otherwise. These are the game's practice scores, and
+ * whether a skill is checked is said elsewhere, by other rules. */
+export default function ConceptMasteryPanel({ conceptMastery = {}, title = 'Concept Mastery' }) {
   const hasData = Object.keys(conceptMastery).length > 0;
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-3">
       <p className="text-xs font-semibold text-gray-500 mb-2.5 uppercase tracking-wide">
-        Concept Mastery
+        {title}
       </p>
 
       {!hasData ? (

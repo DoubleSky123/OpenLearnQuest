@@ -16,6 +16,119 @@ An AI-powered adaptive learning system for linked list data structures. Students
 
 With Tutor Agent entry enabled, Stress-Free singly linked list lessons use `/api/teaching`. The server stores one policy per learner and scope. Group A uses the frozen game rules. Group B uses a checked planner with learner memory. Both use the same game boards, executor and mastery criteria. The application records what was proposed, rejected, delivered and seen. See [the teaching guide](.claude/rules/teaching.md) and [developer entry point](CLAUDE.md).
 
+## Getting Started
+
+Python 3.11+, the project `venv`, PostgreSQL and Node.js with the frontend dependencies are required. Set local values using [the backend example](backend/.env.example) and `VITE_API_URL=http://localhost:8001` in `frontend/.env`. Keep secrets local.
+
+### Backend
+
+From `backend/`, check your database and reviewed Alembic revisions on initial setup. For an offline Mira session in PowerShell run
+
+```powershell
+$env:TUTOR_AGENT_MODEL = "off"
+..\venv\Scripts\uvicorn.exe main:app --reload --port 8001
+```
+
+### Frontend
+
+In a second shell from `frontend/`, install dependencies once with `npm install` and use `npm run dev`. Open [localhost:5173](http://localhost:5173).
+
+### Mira's lessons, both groups on one server
+
+For TA6.6 use `TUTOR_AGENT_MODE=on`, `TUTOR_AGENT_PLACEMENT=first`, `TUTOR_AGENT_MAP=open` and `TUTOR_AGENT_PATH=on`. Restart after config changes. Draft materials await teacher review. Sign in with the relevant account. `TUTOR_AGENT_POLICY` supplies the initial assignment only. From `backend/` inspect it with `../venv/Scripts/python.exe teaching_tool.py assign tester@example.com`.
+
+Group A uses rules. Group B can use memory with the model enabled. Live calls cost money. Model off applies to Mira, not older AI services. For separate synthetic accounts see [offline demo](docs/tutor-agent/TA6.6-demo.md).
+
+### Migrations
+
+Review Alembic upgrades and downgrades for schema changes. Run `../venv/Scripts/alembic.exe upgrade head` from `backend/` only on the intended database.
+
+### Tests
+
+Choose the check that demonstrates the change. Examples from the repository root
+
+```powershell
+# One learner scenario from the existing pilot
+Push-Location backend
+..\venv\Scripts\python.exe -m pytest -q tests/test_teaching_conversation.py -k S2-12to16
+Pop-Location
+
+# Only for changes to this frontend behavior
+npm --prefix frontend test -- src/components/teaching/conversation.test.js
+```
+
+For branch integration or release, run the relevant suites once. Backend from `backend/` uses `../venv/Scripts/python.exe -m pytest tests -q`. Frontend from `frontend/` uses `npm test` and `npm run build`.
+
+### Fill the question pool
+
+From `backend/`, preview one operation with `../venv/Scripts/python.exe refill_pool.py --ops reverseList`. `--purge` concerns expired items. Paid generation and deletion require approval. Routine tests leave the pool untouched.
+
+### Reset a test account
+
+Preview only with `venv/Scripts/python.exe backend/clear_user_data.py --email tester@example.com` from the root. `--apply` clears test data and resets XP. Never reset a learner during verification.
+
+---
+
+## Project Structure
+
+| Working on | Entry points |
+|---|---|
+| Lesson and dialogue | [Teaching services](backend/app/services/teaching/) · [React lesson UI](frontend/src/components/teaching/) |
+| API and persistence | [Routes](backend/app/routes/) · [Models](backend/app/models/) · [Migrations](backend/alembic/versions/) |
+| Curriculum and question bank | [Curriculum](backend/app/services/curriculum.py) · [Teaching data](backend/app/data/teaching/) |
+| Current learning path | [TA6.6](docs/tutor-agent/TA6.6.md) · [Implementation reference](docs/tutor-agent/engineering/teaching-reference-en.md) |
+| Existing games and chat | [Technical background](#existing-game-services-and-legacy-chat) |
+
+## Supported Operations (12 total)
+
+`insertAtHead` · `insertAtTail` · `removeAtHead` · `removeAtTail` · `insertIntoEmpty` · `deleteEntireList` · `insertAtPosition` · `removeAtPosition` · `reverseList` · `mergeSortedLists` · `detectCycle` · `sortList`
+
+When adding an operation, follow the [question bank checklist](.claude/rules/question-bank.md) across the executor, content, curriculum, evidence mapping and UI.
+
+---
+
+## Conventions
+
+**Pseudocode naming** (locked in by `tests/test_pointer_naming.py`, enforced on AI output by `question_registry._sll_reject_reason`)
+- The traversal pointer is `curr` everywhere a student can see code — templates, distractors, blanks, bugs, the animation cursor label, tutorial slides. Never `node` / `cur` / `current` / `p`. `newNode` / `createNode` are unaffected.
+- The target position is `index`, never `position` / `pos` / `k`. Indices are **0-based**, matching the labels under the nodes.
+- `{value}` in TEMPLATES is a placeholder substituted at payload assembly, so students read `createNode(35)`. `index` deliberately stays symbolic — `index-1` *is* the off-by-one rule being taught, and `3-1` would let them compute the answer without learning it.
+- Everything upstream of `instantiate` (prompts, validators, alias analysis, `content_hash`) works on the symbolic form.
+
+**Identity**: every route that needs the caller's identity takes it from `Depends(get_current_user)`. Never read `user_id` from the body, query, or path — a client can send anyone's id there. Admin routes use `Depends(require_admin)`.
+
+**Other**: all routes follow `/api/<prefix>/`; the frontend calls the backend directly (no Vite proxy); `consecutive_passes` counts consecutive *perfect* passes (`error_count == 0`); when creating a `Mastery` row, pass `type_unlocked` and `active_type_level` explicitly (SQLAlchemy `default=` does not apply at Python object creation); both are `curriculum.entry_level(op, mastery_map)`: 1 for a primary, 3 for a variant whose primary is mastered.
+
+---
+
+## Development workflows
+
+Start with [the short project guide](CLAUDE.md). Use [the phase brief](docs/tutor-agent/TA6.6.md) for milestone work or [the evaluation guide](.claude/skills/teaching-evaluation/SKILL.md) for replay. Legacy tutor context can be previewed offline with `python tutor_sim.py --show-context` in `backend/`. Full simulations can incur charges.
+
+---
+
+## Design Decisions
+
+**Why does the legacy chat use ReAct?**
+The tutor's job is reactive and single-step per turn: receive a student message, respond. There is no multi-step plan to execute. ReAct is the right pattern when tool use is conditional and the decision horizon is one turn.
+
+**Why deterministic difficulty rules instead of an LLM Game Master?**
+Which question type comes next, and how hard it is, must be explainable and auditable. A control loop with hysteresis is testable (`test_intra_controller.py` asserts the behavioural contract); an LLM would add latency and variance to a rule that is already well defined.
+
+**Why a class-shared pool instead of per-student generation?**
+Latency and cost. Pre-generating means the student waits ~10ms instead of ~3s, and one Haiku call serves a whole class. Sharing is safe because exclusion is per-student (own attempts) rather than per-row consumption, and `content_hash` keeps the pool pedagogically diverse rather than merely numerous.
+
+**Why concept-based resources instead of operation-based?**
+Two operations often need the same conceptual fix. Mapping to `pointer_assignment` or `traversal` rather than `insertAtHead` or `reverseList` makes recommendations more accurate and keeps the library small.
+
+**Why forget at read time instead of deleting memories?**
+Deleting is irreversible and gets the policy wrong permanently. Filtering at retrieval — mastery fading, unresolved-first, concept overlap — means the forgetting policy can be tuned, evaluated, and reversed, while the transcript stays complete for analysis.
+
+**Why context engineering over fine-tuning?**
+Mistake history, mastery stats, and the current diagnosis are dynamic per-user data that cannot be baked into weights. Structured context at inference time gives the model what it needs without retraining.
+
+---
+
 ## Existing game services and legacy chat
 
 The following sections cover the generator, legacy ReAct chat, its memory and the game's difficulty controller. The lesson path above has its own controller and event history.
@@ -350,236 +463,3 @@ The legacy tutor infers emotion **every question** (instant behavioural rules) a
 | AI | Anthropic Claude Haiku 5.5 (`claude-haiku-5-5`) |
 | Auth | JWT (python-jose) + bcrypt |
 | Tests | pytest, in-memory SQLite fixtures |
-
----
-
-## Getting Started
-
-### Prerequisites
-- Python 3.11+, Node.js 18+, PostgreSQL (`openlearnquest` database)
-- Python venv at `d:/openLearnquest/venv/`
-
-### Backend
-```bash
-cd backend
-d:/openLearnquest/venv/Scripts/uvicorn main:app --reload --port 8001
-```
-
-### Frontend
-```bash
-cd frontend
-npm install
-npm run dev     # http://localhost:5173
-```
-
-### Environment files
-- `backend/.env` — `DATABASE_URL`, `SECRET_KEY`, `ANTHROPIC_API_KEY`, `ADMIN_KEY`; optional feature switches, all off by default: `TUTOR_AGENT_MODE` (Mira's lessons), `MISCONCEPTION_MODE`, `NPC_ENABLED` (Teach Quinn), `ADAPTIVE_LAB_ENABLED`, `STUDY_ENABLED`. [config.py](backend/app/config.py) explains every one
-- `frontend/.env` — `VITE_API_URL=http://localhost:8001`
-
-> Port 8000 may be occupied by another project. Always use `--port 8001`.
-
-### Mira's lessons, both groups on one server
-`TUTOR_AGENT_MODE=on`, `TUTOR_AGENT_PLACEMENT=first` and `TUTOR_AGENT_MAP=open` in `backend/.env` give the whole TA6.6 path on `localhost:5173` (see [.env.example](backend/.env.example)). The code's own defaults leave it off: its questions and words are unreviewed drafts, not for students yet.
-
-The account decides the group, so signing in as someone else switches it. A new account gets `TUTOR_AGENT_POLICY`. To move one (this ends the lesson it has open and keeps its history; without `--apply` it only says what would happen):
-```bash
-cd backend
-d:/openLearnquest/venv/Scripts/python.exe teaching_tool.py assign tester@example.com agent_memory --by me --reason "Group B test account" --apply
-d:/openLearnquest/venv/Scripts/python.exe teaching_tool.py decisions tester@example.com   # who decided each step: rule or agent
-d:/openLearnquest/venv/Scripts/python.exe teaching_tool.py cost                           # calls, tokens, dollars
-```
-`TUTOR_AGENT_MODEL=on` lets Group B's Mira call the paid model. `off` and a backend restart stop her calls; Group A never makes any. The older AI features outside these lessons have their own calls.
-
-### Migrations
-```bash
-cd backend
-d:/openLearnquest/venv/Scripts/alembic upgrade head
-```
-Any edit to `app/models/` requires a migration in the same change: `alembic revision --autogenerate -m "..."`, review the diff by hand (autogenerate misses renames), then `alembic upgrade head`. Never alter tables directly.
-
-### Tests
-```bash
-cd backend
-d:/openLearnquest/venv/Scripts/python.exe -m pytest tests/ -q
-```
-Covers the deterministic core: `ll_executor`, mastery + unlock rules, the 5-unit curriculum, `select_spec`, `error_analyzer`, the ZPD controller contract, the find-bug validator, the item harness (every authored question passes R1–R3 when run), the misconception catalog / diagnosis / remediation, Teach Quinn (fake model), pointer-naming conventions, content variants, question-pool dedup/serving, step hints, tutor context assembly, the Haiku 5.5 model contract, the tutor stream route end to end with a fake Claude client, and scaffold-clamp / closed-loop telemetry integrity.
-
-Frontend (Vitest): `cd frontend && npm test` — the heap interpreter, the home city's traffic, and the final hint (when it appears, what it shows per question type).
-
-### Fill the question pool
-```bash
-cd backend
-d:/openLearnquest/venv/Scripts/python.exe refill_pool.py --ops all
-# scope it — a full run is 12 ops × 2 types × 3 tiers × target Haiku calls
-d:/openLearnquest/venv/Scripts/python.exe refill_pool.py --ops reverseList --purge   # after a TEMPLATES edit
-```
-
-### Reset a test account
-
-From the repository root, supply the test account's email and review the preview. Add `--apply` only to clear that account's test data and reset its XP.
-
-```bash
-venv/Scripts/python.exe backend/clear_user_data.py --email tester@example.com
-```
-
----
-
-## Project Structure
-
-```
-backend/
-  main.py                      # uvicorn entry point (run from backend/)
-  refill_pool.py               # offline question-pool filler (paid, needs --approve-calls)
-  item_report.py               # teacher-readable item review: what every option does when run
-  misconception_report.py      # misconception tag coverage and gaps
-  teaching_bank_audit.py       # what each lesson question asks, which skill it counts for, what is missing (free, read-only)
-  misconception_llm_check.py   # a model's guess against the run-based tags (paid, needs --approve-calls)
-  load_test.py                 # classroom load test (Claude stubbed, throwaway DB)
-  teaching_tool.py             # Mira's records: profiles, decisions, cost, assignments
-  teaching_eval.py             # paired replies of Group A and Group B on synthetic learners
-  teaching_load_test.py  teaching_pg_check.py   # lessons under load; locks and migrations on Postgres
-  export_lesson_views.py       # the lesson payloads both sides test against
-  tutor_sim.py  opener_matrix.py                # legacy tutor on the real model (paid, needs --approve-calls)
-  study_tool.py  build_quiz_bank.py  lab_tool.py  # classroom study and starting-point lab
-  clear_user_data.py
-  app/
-    routes/                    # all prefixed /api/*
-      auth.py                  # /api/auth
-      game_master.py           # /api/gm       — session start/record/next/prefetch/level-up
-      progress.py              # /api/progress — XP, mistakes, stats, leaderboard
-      tutor.py                 # /api/ai/tutor — ReAct tutor (streaming + history)
-      emotion.py               # /api/emotion  — behavioral + chat + self-report
-      npc.py                   # /api/npc      — Teach Quinn (behind NPC_ENABLED)
-      teaching.py              # /api/teaching — lessons with Mira (behind TUTOR_AGENT_MODE)
-      adaptive.py              # /api/adaptive — the starting-point lab
-      study.py                 # /api/study    — consent, tests, assignment
-      city.py                  # /api/city     — the 3D home city
-      admin.py                 # /api/admin
-    services/
-      teaching/                # Mira: one controller per lesson
-        orchestrator.py        #   what is on screen, what a move does, what comes next
-        course.py  grading.py  events.py          # the lesson's session, server grading, append-only facts
-        projection.py  memory.py  assessment.py   # learner evidence, episodes, verified mastery
-        assign.py  baseline.py  policies.py       # Group A (rule) or Group B (agent_memory)
-        candidates.py  planner.py  lesson_teacher.py  decisions.py   # Group B's choices
-        guards.py  delivery.py                    # checks before anything reaches the learner
-        placement.py  teacher.py  sandbox.py      # warm-up, teacher view, teacher demo
-      adaptive_controller.py   # starting-point lab: routing and the teaching episode
-      study.py  quiz_bank.py   # classroom study: consent, assignment, tests
-      game_master.py           # orchestration, mastery update, ZPD controller, scaffold clamp
-      curriculum.py            # the 5 teaching units, mastery rules, what to practise next
-      question_spec.py         # type_unlocked × emotion × intra → QuestionSpec
-      question_registry.py     # per-type prompt builders + validators
-      question_pool.py         # class-shared pool: serving, dedup, self-heal refill
-      static_questions.py      # TEMPLATES: correct pseudocode + step hints for all 12 ops
-      pseudo_exec.py           # item-harness oracle: runs student-visible pseudocode on a heap
-      item_quality.py          # item harness rules R1–R3 + serve-time board checks
-      misconceptions.py        # misconception catalog: canonical mutants + execution fingerprints
-      misconception_model.py   # served-item tags, evidence, per-misconception diagnosis
-      npc_agent.py             # Teach Quinn: case state, tests, explanation adjudication, voice guard
-      claude_service.py        # Claude API wrapper with retry
-      anthropic_client.py      # the only place Anthropic clients are built (timeout profiles)
-      tutor_agent.py           # ReAct loop, tools, context engineering, phase prompts
-      tutor_memory.py          # persistence, view compaction, episodic recall
-      tutor_telemetry.py       # tutor_turns telemetry + per-student rate limit
-      error_analyzer.py        # deterministic error diagnosis
-      ll_executor.py           # simulates operations for goal patterns
-      concept_graph.py         # concept dependency graph per operation
-      emotion_agent.py         # behavioral signal → emotion label
-    analytics/
-      misconception_eval.py    # offline eval: recurrence by arm, resolution, shadow plans
-    data/teaching/             # skill catalog, step mappings, rubric (drafts until a teacher reviews them)
-    models/ schemas/ alembic/
-  tests/                       # pytest, in-memory SQLite
-
-frontend/src/
-  App.jsx                      # state-machine router (no react-router)
-  city/                        # 3D home city (React Three Fiber, loaded lazily)
-  components/
-    teaching/                  # lessons with Mira
-      LessonEntry.jsx  LessonSession.jsx  LessonBoards.jsx   # path card, lesson page, boards
-      GameMira.jsx  Mira.jsx   # the teacher: bubbles, input, poses
-      useTeachingRun.js  runState.js                         # pending, retry, resume
-      AgentDecisions.jsx  AgentStudio.jsx  TeacherDetail.jsx # teacher view and demo
-    UnitPath.jsx               # the learning path: 5 units in teaching order + the Teach Quinn card
-    AgenticSession.jsx         # main game loop: prefetch, timing, proactive push, scaffold
-    TeachSession.jsx           # Teach Quinn: Quinn's code, test builder, explanations, coach
-    TutorChat.jsx              # streaming tutor sidebar (ReAct client, type- and phase-aware)
-    TutorToast.jsx             # proactive hint toast
-    FinalHintCard.jsx          # level-4 final hint: the current step's answer, on request
-    AnalysisCard.jsx           # post-question analysis (non-blocking, LC-style)
-    UnlockPopup.jsx            # level-up choice (advance / keep practicing)
-    LinkedListHintAnimation.jsx# CSS animation hint; AnimNode/Arrow reused by FillBlankBoard
-    FillBlankBoard.jsx         # fill-in-the-blank with per-step animation
-    FindBugBoard.jsx  AssemblyArea.jsx  MistakeBook.jsx  AdminDashboard.jsx
-  hooks/
-    useScaffold.js             # scaffold-level orchestrator (emotion + errors + mastery cap)
-  services/
-    api.js                     # all API calls including streamTutorChat()
-    teachingApi.js             # lesson requests with retry-safe ids
-    fillBlankSteps.js          # per-operation per-step list states
-    stepHints.js               # ordering hint selection (pure)
-    finalHint.js               # final-hint content from the question data (pure)
-    adaptiveEngine.js
-  contexts/
-    AuthContext.jsx  EmotionContext.jsx
-```
-
----
-
-## Supported Operations (12 total)
-
-`insertAtHead` · `insertAtTail` · `removeAtHead` · `removeAtTail` · `insertIntoEmpty` · `deleteEntireList` · `insertAtPosition` · `removeAtPosition` · `reverseList` · `mergeSortedLists` · `detectCycle` · `sortList`
-
-When adding an operation, follow the [question bank checklist](.claude/rules/question-bank.md) across the executor, content, curriculum, evidence mapping and UI.
-
----
-
-## Conventions
-
-**Pseudocode naming** (locked in by `tests/test_pointer_naming.py`, enforced on AI output by `question_registry._sll_reject_reason`)
-- The traversal pointer is `curr` everywhere a student can see code — templates, distractors, blanks, bugs, the animation cursor label, tutorial slides. Never `node` / `cur` / `current` / `p`. `newNode` / `createNode` are unaffected.
-- The target position is `index`, never `position` / `pos` / `k`. Indices are **0-based**, matching the labels under the nodes.
-- `{value}` in TEMPLATES is a placeholder substituted at payload assembly, so students read `createNode(35)`. `index` deliberately stays symbolic — `index-1` *is* the off-by-one rule being taught, and `3-1` would let them compute the answer without learning it.
-- Everything upstream of `instantiate` (prompts, validators, alias analysis, `content_hash`) works on the symbolic form.
-
-**Identity**: every route that needs the caller's identity takes it from `Depends(get_current_user)`. Never read `user_id` from the body, query, or path — a client can send anyone's id there. Admin routes use `Depends(require_admin)`.
-
-**Other**: all routes follow `/api/<prefix>/`; the frontend calls the backend directly (no Vite proxy); `consecutive_passes` counts consecutive *perfect* passes (`error_count == 0`); when creating a `Mastery` row, pass `type_unlocked` and `active_type_level` explicitly (SQLAlchemy `default=` does not apply at Python object creation); both are `curriculum.entry_level(op, mastery_map)`: 1 for a primary, 3 for a variant whose primary is mastered.
-
----
-
-## Development workflows
-
-Start with [CLAUDE.md](CLAUDE.md). [Project agents](.claude/agents/) handle scoped work. [Rules](.claude/rules/) are selected by file path.
-
-| Task | Entry point |
-| --- | --- |
-| Plan, implement or review a named phase | [`/ta-phase`](.claude/skills/ta-phase/SKILL.md) |
-| Compare Mira replies on matched synthetic errors | [`/teaching-evaluation`](.claude/skills/teaching-evaluation/SKILL.md) |
-| Start local services | [`/dev`](.claude/skills/dev/SKILL.md) |
-| Check generated questions | [`/gen-check`](.claude/skills/gen-check/SKILL.md), paid for real generation |
-
-For older features, run the relevant tests from `backend/`, such as `tests/test_tutor_harness.py`, `tests/test_tutor_context.py` or `tests/test_npc.py`. `python tutor_sim.py --show-context` prints what the legacy tutor would read, for free. Its full run and `opener_matrix.py` call the paid model and stop without `--approve-calls`. The Quinn simulation `npc_sim.py` was removed. Its last version is in commit 9174e08 under `.claude/skills/tutor-sim/`.
-
----
-
-## Design Decisions
-
-**Why does the legacy chat use ReAct?**
-The tutor's job is reactive and single-step per turn: receive a student message, respond. There is no multi-step plan to execute. ReAct is the right pattern when tool use is conditional and the decision horizon is one turn.
-
-**Why deterministic difficulty rules instead of an LLM Game Master?**
-Which question type comes next, and how hard it is, must be explainable and auditable. A control loop with hysteresis is testable (`test_intra_controller.py` asserts the behavioural contract); an LLM would add latency and variance to a rule that is already well defined.
-
-**Why a class-shared pool instead of per-student generation?**
-Latency and cost. Pre-generating means the student waits ~10ms instead of ~3s, and one Haiku call serves a whole class. Sharing is safe because exclusion is per-student (own attempts) rather than per-row consumption, and `content_hash` keeps the pool pedagogically diverse rather than merely numerous.
-
-**Why concept-based resources instead of operation-based?**
-Two operations often need the same conceptual fix. Mapping to `pointer_assignment` or `traversal` rather than `insertAtHead` or `reverseList` makes recommendations more accurate and keeps the library small.
-
-**Why forget at read time instead of deleting memories?**
-Deleting is irreversible and gets the policy wrong permanently. Filtering at retrieval — mastery fading, unresolved-first, concept overlap — means the forgetting policy can be tuned, evaluated, and reversed, while the transcript stays complete for analysis.
-
-**Why context engineering over fine-tuning?**
-Mistake history, mastery stats, and the current diagnosis are dynamic per-user data that cannot be baked into weights. Structured context at inference time gives the model what it needs without retraining.

@@ -38,6 +38,9 @@ function detachedChains(board, byId, path) {
   return chains;
 }
 
+/** Without a head there is no "the list": a question about two lists (l1, l2) names each of them. */
+const severalLists = board => !('head' in board.pointers);
+
 /** A node's id, shown only when its value appears twice (the server's labels match). */
 function twinsOf(board) {
   const count = {};
@@ -112,6 +115,7 @@ export default function LabBoard({ board, mode = 'view', picked = null, link = n
       </ul>
     );
   }
+  const several = severalLists(board);
   const chains = detachedChains(board, byId, path);
   const nullPointers = Object.entries(board.pointers).filter(([, v]) => isNull(v));
   const clickable = mode !== 'view';
@@ -127,8 +131,8 @@ export default function LabBoard({ board, mode = 'view', picked = null, link = n
 
   return (
     <div className="bg-slate-50 rounded-xl border border-slate-200 px-3 py-3 space-y-2 min-w-0">
-      <div className="flex items-end gap-1.5 overflow-x-auto pb-1">
-        {path.length === 0 && (
+      <div className={several ? 'hidden' : 'flex items-end gap-1.5 overflow-x-auto pb-1'}>
+        {path.length === 0 && !several && (
           <span className="text-xs font-mono text-slate-600 self-center">head → NULL (an empty list)</span>
         )}
         {path.map((id, i) => (
@@ -154,8 +158,8 @@ export default function LabBoard({ board, mode = 'view', picked = null, link = n
       {chains.map(chain => {
         const end = byId[chain[chain.length - 1]].next;
         return (
-          <div key={chain[0]} className="border-t border-dashed border-slate-300 pt-1.5">
-            <p className="text-[11px] text-slate-500">not in the list</p>
+          <div key={chain[0]} className={several ? '' : 'border-t border-dashed border-slate-300 pt-1.5'}>
+            {!several && <p className="text-[11px] text-slate-500">not in the list</p>}
             <div className="flex items-end gap-1.5 overflow-x-auto pb-1">
               {chain.map((id, i) => (
                 <span key={id} className="inline-flex items-end gap-1.5">
@@ -174,7 +178,7 @@ export default function LabBoard({ board, mode = 'view', picked = null, link = n
         <NullBox state={picked === 'null' ? 'picked' : null} disabled={!clickable} onClick={() => onPick?.('null')} />
       )}
       {nullPointers.length > 0 && (
-        <p className="text-xs font-mono text-slate-600">{nullPointers.map(([k]) => `${k} → NULL`).join(', ')}</p>
+        <p className="text-xs font-mono text-slate-600">{nullPointers.map(([k]) => `${k} → NULL${several ? ' (an empty list)' : ''}`).join(', ')}</p>
       )}
     </div>
   );

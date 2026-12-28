@@ -6,7 +6,7 @@ const path = id => root + '/runs/' + encodeURIComponent(id);
 // lesson.test.js compares the two through the exported lesson views). On the first
 // screen nothing is on screen yet: the first lesson's warm-up (TA6.5 phase D) offers its
 // example (help) and skip there, and those name no instance.
-export const NEEDS_INSTANCE = new Set(['submit', 'help', 'accept', 'decline', 'skip', 'reveal', 'animate']);
+export const NEEDS_INSTANCE = new Set(['submit', 'help', 'accept', 'decline', 'skip', 'reveal', 'animate', 'solution']);
 const needsInstance = NEEDS_INSTANCE;
 
 export function actionBody(view, action, answer) {
@@ -49,7 +49,11 @@ export const progressPath = (offset = new Date().getTimezoneOffset()) => mine('p
 // every read, and a read opens, issues and records nothing.
 export const mapPath = (offset = new Date().getTimezoneOffset()) => mine('path', offset);
 export const profilePath = (offset = new Date().getTimezoneOffset()) => mine('placement', offset);
-export const readMap = signal => request('GET', mapPath(), undefined, signal);
+// `asked`: this page asked her already, or tried to (askMap). The map then says what there is to say.
+export const readMap = (signal, asked = false) => request('GET', mapPath() + (asked ? '&asked=true' : ''), undefined, signal);
+// Back on a map that says nobody was asked for the answers there are now (`next.ask`, TA6.6 E):
+// Group B's planner is asked, once. Until then the map suggests nothing. It is read again after it.
+export const askMap = signal => request('POST', root + '/me/path/ask', { request_id: requestId() }, signal);
 export const readProfile = signal => request('GET', profilePath(), undefined, signal);
 // The profile is on screen: what it explains about a missed question is help the learner had,
 // and is recorded like any other. `receipt`: the one that came with that very page, which is how
@@ -64,9 +68,12 @@ export const challengeBody = goal => ({ ...openBody(), intent: 'challenge', goal
 // A unit card of the regular game (TA6.5): the lesson for the unit this operation belongs to
 // (the same unit's lesson resumes; another unit's ends the active one). `receipt`: only from the
 // learning map, the one that came with the page on screen. It holds what was suggested there: the
-// record of the lesson says whether the learner took it.
-export const lessonBody = (operation, receipt = null) =>
-  ({ ...openBody(), intent: 'lesson', focus: { operation }, ...(receipt ? { receipt } : {}) });
+// record of the lesson says whether the learner took it. `choice` and `card` (TA6.6 E-G): which of
+// the page's ways in was pressed and the exercise it named, sent as the server gave them. A way in
+// that names none sends neither.
+export const lessonBody = (operation, receipt = null, { choice, card } = {}) =>
+  ({ ...openBody(), intent: 'lesson', focus: { operation }, ...(receipt ? { receipt } : {}),
+    ...(choice ? { choice } : {}), ...(card ? { card } : {}) });
 // Find a starting point before any unit (TA6.6): the same run becomes the lesson chosen later.
 // `operation`: the unit the learner was about to open, a wish the server keeps.
 export const placementBody = (operation = null) =>
@@ -75,12 +82,16 @@ export const placementBody = (operation = null) =>
 // `unfinished`): the same request with what the server says to send, as a new one.
 export const agreedBody = (body, send) => ({ ...body, ...send, request_id: requestId() });
 export const shownBody = id => ({ request_id: requestId(), shown_id: id });
+// What the learner did with a video: opened it, or says that they watched it. Neither is the same as
+// having it on screen, and the record keeps the three apart.
+export const videoBody = (id, what) => ({ ...shownBody(id), what });
 export const confirmShown = (id, body, signal) => request('POST', path(id) + '/shown', body, signal);
 
 // A question typed to the teacher. The server classifies it and never stores the text;
 // a request for help on a practice item is the same help as the button (a move).
+export const QUESTION_CHARS = 500;             // as the server takes it (contracts.QUESTION_CHARS)
 export function askBody(view, text) {
-  const body = { request_id: requestId(), revision: view.revision, text: text.trim().slice(0, 300) };
+  const body = { request_id: requestId(), revision: view.revision, text: text.trim().slice(0, QUESTION_CHARS) };
   if (view.task?.instance_id) body.instance_id = view.task.instance_id;
   return body;
 }
@@ -109,6 +120,10 @@ export const adminTeachingDecision = (decisionId, signal) =>
   request('GET', root + '/admin/decisions/' + encodeURIComponent(decisionId), undefined, signal);
 export const adminTeachingStudent = (userId, signal) =>
   request('GET', root + '/admin/students/' + encodeURIComponent(userId) + '/summary', undefined, signal);
+// One student's way so far (TA6.6 H): where the starting point put them, what is known about each
+// skill, and every next step with what it rested on and what came of it. Reading it writes nothing.
+export const adminTeachingPath = (userId, signal) =>
+  request('GET', root + '/admin/students/' + encodeURIComponent(userId) + '/path', undefined, signal);
 // The demo sandbox: scripted students, the planners, and a replay of moves (nothing real).
 export const adminSandbox = signal => request('GET', root + '/admin/sandbox', undefined, signal);
 // The switches as the server runs them (entry, model, policy) and whether there are records to read.

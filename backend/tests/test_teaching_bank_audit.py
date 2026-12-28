@@ -65,7 +65,7 @@ def test_the_notes_describe_every_question_of_the_bank():
     ids = [r["id"] for r in bank.steps()]
     assert len(ids) == len(set(ids))
     # every step the server can count is there, under the skill and the kind of question it counts for
-    counted = {(e["exposure"], e["target"], e["kc"], e["family"]) for e in assessment.bank() if e["item_key"].startswith("op:")}
+    counted = {(e["exposure"], e["target"], e["kc"], e["family"]) for e in assessment.bank(bank.RUBRIC) if e["item_key"].startswith("op:")}
     assert counted == {(r["exposure"], r["target"], r["skill"], r["family"]) for r in bank.lesson_steps()}
     for r in bank.steps():
         assert r["asks"] and r["prerequisites"] == catalog.kcs()[r["skill"]]["prerequisite_ids"]
@@ -178,9 +178,9 @@ def test_the_review_lists_every_wrong_choice_a_lesson_question_showed():
 
 
 def test_what_is_missing_is_counted_as_the_server_counts_it():
-    everything = assessment.bank()
+    everything = assessment.bank(bank.RUBRIC)
     for kc in catalog.kcs():
-        server = [{k: g[k] for k in ("what", "have", "need")} for g in assessment.bank_gaps(kc)]
+        server = [{k: g[k] for k in ("what", "have", "need")} for g in assessment.bank_gaps(kc, bank.RUBRIC)]
         assert bank.lesson_gaps(kc, everything) == server, kc
     # a lesson can verify exactly the skills it has enough questions for, by the server's own judge
     short = {s["id"] for s in bank.skills() if s["lesson_gaps"]}
@@ -249,17 +249,18 @@ def test_the_other_operation_done_first_leaves_nothing_new_on_a_first_visit():
 
 
 @pytest.mark.parametrize("op, asked_later", [("removeAtHead", "line1"), ("reverseList", "line0")])
-def test_a_line_that_was_shown_filled_in_still_counts_on_the_server(agent, monkeypatch, op, asked_later):
-    """The easy setting asks two blanks and shows the other lines. The server remembers what it asked,
-    not what it showed, so the next question can count a line the learner has just read. The audit
-    does not offer such a line as a follow-up. (A finding of the report: when this fails because the
-    server got stricter, change the report.)"""
+def test_a_line_that_was_shown_filled_in_counts_as_seen_on_the_server(agent, monkeypatch, op, asked_later):
+    """The easy setting asks two blanks and shows the other lines. The learner has read those lines, so a right
+    answer there in the next question is no first try. (Until Phase F the server counted it, a finding of the
+    report.) The audit calls it the same, and does not offer such a line as a follow-up."""
     key = f"op:{op}:fill_blank"
     _script(monkeypatch, {"item": key, "intra": 1, "seed": 0}, {"item": key, "intra": 2, "seed": 1})
     agent.open_run()
     agent.act("start")
     line = int(asked_later[4:])
     assert _inst(agent).public_payload["pseudocode"][line] == TEMPLATES[op]["pseudocode"][line]        # there to read
+    assert asked_later not in _inst(agent).private_grading["target_keys"]
+    helped = int(grading.open_target(_inst(agent).private_grading, _state(agent)["progress"])[4:])
     agent.act("help")
     agent.act("continue")
     solve(agent)
@@ -268,7 +269,12 @@ def test_a_line_that_was_shown_filled_in_still_counts_on_the_server(agent, monke
     asked = {e.id: e.payload for e in agent.db.execute(select(TeachingEvent)).scalars()}
     r = next(r for r in agent.db.execute(select(LearningEvidence).where(LearningEvidence.is_primary)).scalars()
              if asked[r.event_id]["target"] == asked_later)
-    assert (r.classification, r.counted, asked[r.event_id]["prior_exposures"]) == ("independent_correct", True, 0)
+    assert asked[r.event_id]["attempt_index"] == 1 and asked[r.event_id]["assistance_before"] == []      # right at once, alone
+    assert (r.classification, r.eligible, r.counted, r.exclusion_reason) == ("corrected", False, False, "seen_before")
+    assert asked[r.event_id]["prior_exposures"] == 1
+    here = next(row for row in bank.lesson_steps() if row["exposure"] == f"{op}:fill_blank:line{helped}")
+    assert bank.class_after((key, here["exposure"], here["target"], helped), bank._covers(here),
+                            (key, f"{op}:fill_blank:{asked_later}", asked_later, line)) == r.classification
     for row in bank.lesson_steps():
         if row["item_key"] == key:
             assert not any(f["exposure"].startswith(f"{op}:fill_blank") for f in bank.followups(row))
@@ -290,14 +296,15 @@ def test_a_link_says_what_it_rests_on():
 
 
 def test_a_mistake_stays_open_exactly_where_too_few_other_places_are_left():
-    by, need = {m["id"]: m for m in bank.mistakes()}, assessment.knobs()["misconception_counters"]
-    family = {r["exposure"]: r["family"] for r in bank.lesson_steps()}
+    by, need = {m["id"]: m for m in bank.mistakes()}, assessment.knobs(version=bank.RUBRIC)["misconception_counters"]
     for m in by.values():                       # counted from the questions, and as the server's judge said it
-        assert {family[x] for x in m["stuck_if_shown_on"]} == {f for f, n in m["places_left"].items() if n < need}, m["id"]
+        assert set(m["stuck_if_shown_on"]) == {x for x, n in m["places_left"].items() if n < need}, m["id"]
+        assert m["server_notices"] == bool(m["stuck_if_shown_on"]), m["id"]        # and the server says that questions are missing
     says = {k: sorted(m["id"] for m in by.values() if m["bank_can_clear"] == k) for k in {m["bank_can_clear"] for m in by.values()}}
     assert says["never"] == ["drop-remainder", "free-before-unlink", "meet-check-outside", "missing-base-case", "null-head-is-node",
                              "overwrite-before-save", "tail-not-null"]
-    assert says["depends on where it was shown"] == ["link-one-too-far", "stop-too-early"] and says["nothing shows it"] == ["guard-slow"]
+    assert says["depends on where it was shown"] == ["link-one-too-far", "no-cut", "stop-too-early", "walk-off-end"]
+    assert says["nothing shows it"] == ["guard-slow"]
     assert {kc for m in by.values() for kc in m["blocks"]} == {"KC06", "KC07", "KC08", "KC09", "KC10", "KC11", "KC12"}
 
 
@@ -310,17 +317,18 @@ def drawn(item: dict, seed: int) -> tasks.Built:
 def still_asked_for(agent, mid: str) -> list[tuple[str, int, int]]:
     """What the server's judge still wants before the mistake is cleared, from the facts the server wrote."""
     facts = [assessment.as_event(e) for e in agent.db.execute(select(TeachingEvent).order_by(TeachingEvent.seq)).scalars()]
-    now = assessment.replay(facts).judge(facts[-1]["seq"], facts[-1]["occurred_at"], "facts", record=False)[catalog.link_of(mid)]
+    now = assessment.replay(facts, bank.RUBRIC).judge(facts[-1]["seq"], facts[-1]["occurred_at"], "facts", record=False)[catalog.link_of(mid)]
     return [(g["code"], g["have"], g["need"]) for g in now["missing"] if g.get("misconception") == mid]
 
 
-def one_mistake_then_all_right(agent, monkeypatch, mid: str, op: str, orderings: list[bool]) -> SimpleNamespace:
-    """On the server: the learner makes the mistake on a blank of `op` and gets everything after that right, at the
+def one_mistake_then_all_right(agent, monkeypatch, mid: str, op: str, orderings: list[bool], line: int | None = None) -> SimpleNamespace:
+    """On the server: the learner makes the mistake on a blank of `op` (the first that offers it, or the one on `line`)
+    and gets everything after that right, at the
     first try and without help: the rest of the question, the operation's three bugs, and its ordering question
     once per entry of `orderings`. The entry says whether that question offers the mistake again. A question
     follows from one seed, so the test looks up a seed for each and leaves nothing to chance."""
     row = next(r for r in bank.lesson_steps() if r["operation"] == op and r["format"] == bank.FORMATS["fill_blank"]
-               and any(x["id"] == mid for w in r["wrong"] if bank.met(w) for x in w["links"]))
+               and line in (None, r["line"]) and any(x["id"] == mid for w in r["wrong"] if bank.met(w) for x in w["links"]))
     fill = {"item": f"op:{op}:fill_blank", "intra": 2, "seed": row["sets"][0]}
     bugs = [{"item": f"op:{op}:find_bug", "intra": level} for level in (1, 2, 3)]
     order = {"item": f"op:{op}:ordering", "intra": 2}
@@ -345,7 +353,7 @@ def one_mistake_then_all_right(agent, monkeypatch, mid: str, op: str, orderings:
     graded = agent.db.execute(select(TeachingEvent).where(TeachingEvent.kind == "answer_graded").order_by(TeachingEvent.seq)).scalars()
     rows = agent.db.execute(select(LearningEvidence).order_by(LearningEvidence.seq)).scalars().all()
     assert [r.misconception_id for r in rows if r.classification == "misconception_pick" and r.misconception_id == mid] == [mid]
-    kc, by = catalog.link_of(mid), {e["exposure"]: e for e in assessment.bank()}
+    kc, by = catalog.link_of(mid), {e["exposure"]: e for e in assessment.bank(bank.RUBRIC)}
     offers = {x: grading.available(p, t) for p in asked for t, x in p["target_keys"].items()}
     return SimpleNamespace(
         left=still_asked_for(agent, mid), asked={x for p in asked for x in p["target_keys"].values()},
@@ -356,7 +364,7 @@ def one_mistake_then_all_right(agent, monkeypatch, mid: str, op: str, orderings:
                                         for i, p in enumerate(asked)], offers, {kc})[kc], mid))
 
 
-ONE_SHORT = [("need_targeted_counterevidence", 1, 2)]
+ONE_SHORT = [("insufficient_bank", 1, 2)]            # no new question is left that could be the second place
 
 
 @pytest.mark.parametrize("mid, op, orderings, bank_says, left", [
@@ -368,15 +376,26 @@ def test_only_a_question_that_offered_the_mistake_again_speaks_against_it(agent,
     """One operation has this mistake. What the bank could clear at best does not depend on the draw. What this learner
     has cleared does: the ordering question of deleteEntireList shows `curr = head.next;` in some draws only. A right answer
     to a question without that line counts for the skill as always, and says nothing about the mistake. By then every
-    question that can offer it has been asked. Where it is still open, the server goes on asking for one more right
-    answer (a finding of the report)."""
+    question that can offer it has been asked. Where it is still open, the server says that questions are missing. (Until
+    Phase F it went on asking for one more right answer, a finding of the report.)"""
     got, m = one_mistake_then_all_right(agent, monkeypatch, mid, op, orderings), next(m for m in bank.mistakes() if m["id"] == mid)
     assert got.offered == orderings                                          # the draw, as the server recorded it
     assert m["bank_can_clear"] == bank_says and set(m["offered_in"]) <= got.asked
-    assert got.left == left and assessment.knobs()["misconception_counters"] == 2
+    assert got.left == left and assessment.knobs(version=bank.RUBRIC)["misconception_counters"] == 2
     assert got.for_the_skill == [("independent_correct", True)]
     assert got.against_the_mistake == [True] * sum(orderings)
     assert got.audit == [code for code, *_ in left]                          # the audit's made-up learners are judged the same
+
+
+@pytest.mark.parametrize("line, left", [(1, []), (3, ONE_SHORT)])
+def test_a_mistake_made_on_a_later_line_is_not_cleared_by_the_lines_before_it(agent, monkeypatch, line, left):
+    """Only sortList has `no-cut`: on three lines of its fill-in, on the fix of two bugs and in its ordering question. Made on
+    the first of those lines, the rest clears it. Made on the last, only the ordering question is left: the lines before it were
+    answered or read by then, and the two bugs ask about that very line."""
+    got = one_mistake_then_all_right(agent, monkeypatch, "no-cut", "sortList", [True], line)
+    m = next(m for m in bank.mistakes() if m["id"] == "no-cut")
+    assert m["bank_can_clear"] == "depends on where it was shown" and m["stuck_if_shown_on"] == ["sortList:fill_blank:line3"]
+    assert got.left == left and got.audit == [code for code, *_ in left]
 
 
 def test_a_question_that_comes_back_with_the_wrong_choice_is_too_late(agent, monkeypatch):
@@ -389,7 +408,7 @@ def test_a_question_that_comes_back_with_the_wrong_choice_is_too_late(agent, mon
 def test_the_plans_own_example_is_not_cleared_by_the_lessons_that_follow(agent, monkeypatch):
     """TA6.6 section 6.2: head is moved before the new node is linked, in the ordering question of insertAtHead. The bank has
     enough places for that mistake. But this question comes last in its operation, what came before does not count, and
-    of the two operations that offer the mistake only insertAtPosition is left."""
+    of the two operations that offer the mistake only insertAtPosition is left. Once that is used up too, the server says so."""
     monkeypatch.setattr(runtime, "seed", lambda: 0)
     _script(monkeypatch, *({"item": f"op:{op}:{q}", "intra": 2} for op in ("insertAtHead", "insertAtPosition") for q in tasks.QUESTION_TYPES))
     agent.open_run()
@@ -406,7 +425,7 @@ def test_the_plans_own_example_is_not_cleared_by_the_lessons_that_follow(agent, 
 
 
 def test_enough_questions_in_the_bank_do_not_clear_a_mistake_for_every_learner():
-    by, need = {m["id"]: m for m in bank.mistakes()}, assessment.knobs()["misconception_counters"]
+    by, need = {m["id"]: m for m in bank.mistakes()}, assessment.knobs(version=bank.RUBRIC)["misconception_counters"]
     for m in by.values():
         for level, got in m["learners_clear"].items():
             cleared, made = (got["first_chance"][i] + got["later"][i] for i in (0, 1))
@@ -567,7 +586,7 @@ def test_the_reports_numbers_are_the_audits():
         f"{WORDS[sum(w['offered'] == bank.AIMED for w in wrong)].capitalize()} more choices come only in a question picked for a mistake",
         f"For {WORDS[never]} mistakes lessons do not have two such places. For {WORDS[partly]} more it depends",
         f"one wrong choice can keep {', '.join(blocked[:-1])} or {blocked[-1]} from ever being verified",
-        f"For {WORDS[sum(not m['server_notices'] for m in stuck)]} of these {WORDS[len(stuck)]} mistakes the server does not notice",
+        f"For {sum(m['server_notices'] for m in stuck)} of these {len(stuck)} mistakes the server now says that questions are missing",
         *(f"| {m['skill']} | {', '.join(f'`{o}`' for o in sorted(m['offered_on'], key=bank.OPS.index))} | "
           f"{'never' if m['bank_can_clear'] == 'never' else 'not if'}" for m in stuck),
         f"For the other {clear['yes']} mistakes it has enough questions", f"we used {bank.LEARNERS} made-up learners",
@@ -622,7 +641,7 @@ def test_the_sheet_opens_and_asks_only_in_the_yellow_columns(tmp_path):
     assert {x.split(":")[0].split(" doubt")[0] for x in lesson.values()} == {"", "Both readers", "Only the first reader", "Only the second reader"}
     head, *body = rows["Mistakes"]
     enough, first, later, mid = (next(i for i, h in enumerate(head) if x in h) for x in ("Once shown", "at the first chance", "made later", "Id"))
-    assert Counter(r[enough].split(":")[0] for r in body) == {"yes": 14, "never": 7, "not if shown in": 2, "no question can show it": 1}
+    assert Counter(r[enough].split(":")[0] for r in body) == {"yes": 12, "never": 7, "not if shown in": 4, "no question can show it": 1}
     got = next(m["learners_clear"] for m in bank.mistakes() if m["id"] == "advance-after-free")
     for col, when in ((first, "first_chance"), (later, "later")):
         assert next(r for r in body if r[mid] == "advance-after-free")[col].split("\n") == \
@@ -651,7 +670,7 @@ def test_the_audit_is_data_and_changes_nothing():
     out = json.loads(json.dumps(bank.audit()))
     assert random.getstate() == before
     assert out["versions"] == bank.versions() == {"bank": tasks.BANK_VERSION, "skills": catalog.VERSION, "notes": "v1",
-                                                  "rubric": assessment.RUBRIC_VERSION, "warm_up": placement.VERSION,
+                                                  "rubric": bank.RUBRIC, "warm_up": placement.VERSION,
                                                   "lab": out["versions"]["lab"]}
     assert "reviewed by a teacher" in out["what"] and len(out["steps"]) == len(bank.steps())
     assert all("after_help" in r for r in out["steps"] if r["served"] == "lesson") and out["readings"]["readings"] == 130

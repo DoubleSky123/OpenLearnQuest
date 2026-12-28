@@ -19,7 +19,9 @@ misconception_id, ...) is refused with 422 before anything is read.
                                 while TUTOR_AGENT_PLACEMENT=first; intent "lesson" then turns that
                                 run into the chosen unit's lesson). While a part of the TA6.6 path is
                                 on, a lesson, a placement or a check over unfinished work answers 409
-                                with `code: "unfinished"` and the two choices; nothing has changed
+                                with `code: "unfinished"` and the two choices; nothing has changed.
+                                `choice` (TUTOR_AGENT_PATH=on): open the unit with the exercise Mira
+                                suggested, or one check; 409 `code: "changed"` when it is gone
   GET  /runs/{run_id}           the current screen, read-only (no new decision, no new item)
   POST /runs/{run_id}/actions   one move; a resend of the same request_id gets the same answer.
                                 202 = saved, the teacher is still deciding (`pending`): re-read
@@ -31,6 +33,8 @@ misconception_id, ...) is refused with 422 before anything is read.
   GET  /me/path                 the learning map: the five units, Mira's message, the one suggestion
                                 (read-only; only while TUTOR_AGENT_MAP=open or
                                 TUTOR_AGENT_PLACEMENT=first)
+  POST /me/path/ask             back on the map, and nobody was asked for the answers there are now:
+                                Group B's planner is, once (only while TUTOR_AGENT_PATH=on)
   GET  /me/placement            "Your learning profile" of the last placement (read-only, same switches)
   POST /me/placement/shown      the page confirms that profile is on screen: what it explained goes on
                                 record, at most once an hour while it says the same (same switches)
@@ -43,6 +47,8 @@ Admin only (also closed during the study or the lab pilot):
                                                     missing, the guesses, the options, what came next
   GET  /admin/students/{user_id}/summary            the latest judgements, the content gaps, the
                                                     misconceptions, the episodes, the practice
+  GET  /admin/students/{user_id}/path              the student's way so far (TA6.6 H): the starting
+                                                    point, each skill, every next step, what is not known
   GET  /admin/sandbox                               the demo's scripted students and planners
   POST /admin/preview                               the demo: a script or moves replayed on a
                                                     throwaway database (nothing real read or written)
@@ -65,9 +71,9 @@ from ..database import get_db
 from ..dependencies import get_current_user
 from ..models import User
 from ..models.teaching import TeachingRun
-from ..services.teaching import assessment, decisions, memory, runtime, sandbox, teacher
+from ..services.teaching import assessment, decisions, memory, runtime, sandbox, teacher, teacher_path
 from ..services.teaching import orchestrator as orch
-from ..services.teaching.contracts import (ActionRequest, AskRequest, CreateRun, PreviewRequest, ProfileShown,
+from ..services.teaching.contracts import (ActionRequest, AskRequest, CreateRun, PathAsk, PreviewRequest, ProfileShown,
                                            SeenRequest, ShownRequest, closed_reason)
 from .admin import require_admin
 
@@ -85,7 +91,7 @@ def _call(fn, *args):
         return fn(*args)
     except orch.NotFound:
         raise HTTPException(404, "No such plan.") from None
-    except orch.Unfinished:
+    except orch.Asked:
         raise
     except orch.Conflict as e:
         raise HTTPException(409, str(e)) from None
@@ -122,7 +128,7 @@ def open_run(body: CreateRun, background: BackgroundTasks, db: Session = Depends
     _open()
     try:
         out = _call(orch.open_run, db, current_user.id, body)
-    except orch.Unfinished as e:                      # a question for the student: `detail` and the two choices
+    except orch.Asked as e:                           # something to choose: `detail`, `code` and the moves
         return JSONResponse(e.body, status_code=409)
     _schedule(background, db, out.get("run_id"))
     return out
@@ -197,11 +203,25 @@ def _path_open() -> None:
 
 
 @router.get("/me/path")
-def my_path(tz: int = Query(0, ge=-840, le=840), db: Session = Depends(get_db),
+def my_path(tz: int = Query(0, ge=-840, le=840), asked: bool = False, db: Session = Depends(get_db),
             current_user: User = Depends(get_current_user)):
-    """The learning map, for the caller only. Read-only: no plan, no exercise, no fact."""
+    """The learning map, for the caller only. Read-only: no plan, no exercise, no fact. `asked`: this
+    page has already asked what comes next (POST /me/path/ask), whatever came of it."""
     _path_open()
-    return orch.path(db, current_user.id, tz_offset_min=tz)
+    return orch.path(db, current_user.id, tz_offset_min=tz, asked=asked)
+
+
+@router.post("/me/path/ask")
+def my_path_ask(body: PathAsk, background: BackgroundTasks, db: Session = Depends(get_db),
+                current_user: User = Depends(get_current_user)):
+    """The caller is back on a map that says nobody was asked for the answers there are now
+    (`next.ask`): Group B's planner is, once (TUTOR_AGENT_PATH=on). Then the map is read again."""
+    _path_open()
+    if not runtime.path_on():
+        raise HTTPException(403, "Mira's suggestions are not open.")
+    out = _call(orch.ask_path, db, current_user.id, body)
+    _schedule(background, db, out.pop("run_id", None))
+    return out
 
 
 @router.get("/me/placement")
@@ -284,10 +304,22 @@ def admin_student(user_id: str, db: Session = Depends(get_db), _admin: User = De
     return teacher.student_summary(db, user_id)
 
 
+@router.get("/admin/students/{user_id}/path")
+def admin_student_path(user_id: str, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    """One student's way so far (TA6.6 Phase H): the starting point, what the answers say about
+    each skill, every next step with what it rested on, what was proposed and what ran, what the
+    student did and how it went, and what is not known. Read-only: no model, nothing written."""
+    _admin_open(records=True)
+    if len(user_id) > 64 or db.get(User, user_id) is None:
+        raise HTTPException(404, "No such student.")
+    return teacher_path.read(db, user_id)
+
+
 @router.get("/admin/sandbox")
 def admin_sandbox(_admin: User = Depends(require_admin)):
     _admin_open()
-    return {"scripts": sandbox.scripts(), "planners": list(sandbox.PLANNERS), "limit": sandbox.LIMIT}
+    return {"scripts": sandbox.scripts(), "planners": list(sandbox.PLANNERS), "limit": sandbox.LIMIT,
+            "path": {"scripts": sandbox.scripts(path=True), "planners": list(sandbox.PATH_PLANNERS)}}
 
 
 @router.post("/admin/preview")
@@ -300,6 +332,6 @@ def admin_preview(body: PreviewRequest, _admin: User = Depends(require_admin)):
         raise HTTPException(422, "Give a script or some moves.")
     try:
         return sandbox.preview([m.model_dump(exclude_none=True) for m in body.moves] if body.moves else None,
-                               script=body.script, planner_kind=body.planner)
+                               script=body.script, planner_kind=body.planner, path=body.path)
     except sandbox.SandboxError as e:
         raise HTTPException(422, str(e)) from None

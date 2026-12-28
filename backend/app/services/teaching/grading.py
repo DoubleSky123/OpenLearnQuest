@@ -24,7 +24,7 @@ from ..adaptive_lessons import TASKS as LAB_TASKS
 from ..item_quality import symbolic
 
 OUTCOMES = ("correct", "wrong", "unsure")
-ONE_ANSWER = ("lab", "ta", "pb")       # sources whose items have one answer, `pick`
+ONE_ANSWER = ("lab", "ta", "pb", "ub", "ck")       # sources whose items have one answer, `pick`
 
 
 class GradingError(ValueError):
@@ -117,8 +117,10 @@ def grade(private: dict, public: dict, progress: dict | None, answer) -> Graded:
         return _grade_lab(private, public, answer)
     if private["source"] == "ta":
         return _grade_ta(private, public, answer)
-    if private["source"] == "pb":
+    if private["source"] in ("pb", "ub"):
         return _grade_pb(private, public, answer)
+    if private["source"] == "ck":
+        return _grade_ck(private, public, answer)
     qtype = private["qtype"]
     if qtype == "fill_blank":
         return _grade_blank(private, target, answer)
@@ -192,8 +194,8 @@ def _grade_ta(private: dict, public: dict, answer) -> Graded:
 
 
 def _grade_pb(private: dict, public: dict, answer) -> Graded:
-    """A placement question (placement_bank.py): one choice, judged by the answer key the
-    instance keeps. "Not sure" is an answer of its own. What a wrong choice does is the
+    """A placement question (placement_bank.py) or a Unit 1 practice question (unit_bank.py):
+    one choice, judged by the answer key the instance keeps. "Not sure" is an answer of its own. What a wrong choice does is the
     bank's own word, not reviewed: a detail of the record, never a misconception."""
     if getattr(answer, "kind", None) != "choice":
         raise GradingError("Choose one of the answers.")
@@ -209,6 +211,31 @@ def _grade_pb(private: dict, public: dict, answer) -> Graded:
     text = labels[answer.option_id]
     return Graded("pick", outcome, answer.option_id, text, public.get("pick") or "option", [],
                   solved={"choice": answer.option_id, "text": text} if right else None, detail=detail)
+
+
+def _grade_ck(private: dict, public: dict, answer) -> Graded:
+    """A question of the check bank (check_bank.py): one choice, or the lines of a program in an
+    order, judged by the answer key the instance keeps."""
+    labels = {c["id"]: c["label"] for c in public.get("choices") or []}
+    ids, kind = private["ids"], getattr(answer, "kind", None)
+    if public.get("pick") == "order":
+        if kind != "order":
+            raise GradingError("Arrange the lines in order.")
+        blocks = list(answer.blocks)
+        if len(set(blocks)) != len(blocks) or not set(blocks) <= set(ids):
+            raise GradingError("Use the lines on the board, each at most once.")
+        if len(blocks) != public["slots"]:
+            raise GradingError(f"This program has {public['slots']} lines.")
+        own = [ids[b] for b in blocks]
+        right, ref, text = own in private["orders"], ",".join(blocks), "\n".join(labels[b] for b in blocks)
+        detail = {"lab_choice": ",".join(own)}
+    else:
+        if kind != "choice" or answer.option_id not in ids:
+            raise GradingError("Choose one of the answers.")
+        own = ids[answer.option_id]
+        right, ref, text, detail = own == private["answer"], answer.option_id, labels[answer.option_id], {"lab_choice": own}
+    return Graded("pick", "correct" if right else "wrong", ref, text, public.get("pick") or "option", [],
+                  solved={"choice": ref, "text": text} if right else None, detail=detail)
 
 
 def _lab_value(task) -> int | None:

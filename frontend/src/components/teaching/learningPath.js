@@ -27,10 +27,17 @@ export function nextCard({ mira, unfinished, suggestion, units }) {
   }
   if (first?.do !== 'lesson') return null;
   if (suggestion?.operation === first.operation) {
-    return { tag: 'Suggested', title: unitName(suggestion), activity: suggestion.activity ?? null, text: suggestion.reason };
+    return { tag: 'Suggested', title: unitName(suggestion), ...exerciseOf(suggestion), text: suggestion.reason,
+      ...(suggestion.note ? { note: suggestion.note } : {}) };
   }
   const unit = units.find(u => u.operations.some(o => o.operation === first.operation));
   return unit ? { tag: null, title: unitName(unit), text: unit.progress.done > 0 ? unit.progress.text : null } : null;
+}
+
+/** The suggested exercise by name, unless the reason beside it names it already: { activity }, and
+ * `check` when it is one question without hints, which practises nothing. */
+export function exerciseOf({ activity, reason, kind }) {
+  return { activity: activity && !reason?.includes(activity) ? activity : null, ...(kind === 'check' ? { check: true } : {}) };
 }
 
 /** What Mira says in her bubble. The card under her holds the end of her message (the reason,
@@ -64,10 +71,23 @@ export const nowHeard = (learner, key) => { heard.add(heardId(learner, key)); };
 
 /** A move as a request. `begin`: the placement's own first move, sent right after it.
  * `receipt`: the one of the map it was pressed on (an older one can still be open in another
- * window); no other page has one. */
+ * window); no other page has one. A move can say which way in it is and what it opens with
+ * (`choice`, `card`): both go along as they came. */
 export function stepOf(move, receipt = null) {
   return move.do === 'placement' ? { body: placementBody(move.operation), begin: move.begin }
-    : { body: lessonBody(move.operation, receipt) };
+    : { body: lessonBody(move.operation, receipt, move) };
+}
+
+/** A move by what it does, not by its place: her suggestion can change while the page is open, and
+ * the button that stays keeps the focus and what was said on it. `at`: where it stands. */
+export const moveAt = (at, { do: what, operation, begin, choice, card }) =>
+  [at, what, operation, begin, choice, card].filter(Boolean).join(':');
+
+/** What the profile suggests as a move: its button names the exercise (`card`, TA6.6 E). Null
+ * while a suggestion is only a unit: that one is opened from the map. */
+export function startOf(suggestion) {
+  if (!suggestion?.card || !suggestion.button) return null;
+  return { do: 'lesson', operation: suggestion.operation, label: suggestion.button, choice: 'suggestion', card: suggestion.card };
 }
 
 // One request at a time. `at` is the button that was pressed: it says "Opening…", and it is
@@ -76,13 +96,14 @@ export function stepOf(move, receipt = null) {
 // nothing on the server: `asks` holds its question and both choices (`asked`: the request it
 // is about, whichever choice was tried since), `says` its sentence. A yes can be answered
 // with a new question (another window opened something else): it takes the old one's place.
+// A suggestion that is gone (TA6.6 E) asks too: `asks.moves` are then the choices.
 
 export const IDLE = { at: null, step: null, sending: false, failed: false, chosen: null, asks: null, asked: null, says: null };
 
 export function openReducer(state, event) {
   switch (event.type) {
     case 'sent':        // from a button of the page (`at`), or from the open dialog (`chosen`)
-      return event.chosen
+      return event.chosen != null
         ? { ...state, step: event.step, chosen: event.chosen, sending: true, failed: false }
         : { ...IDLE, at: event.at ?? state.at, step: event.step, sending: true };
     case 'retried':
@@ -120,6 +141,9 @@ export function refusalOf(err) {
     // a unit can be opened again; the questions and a check that close are over
     const forGood = data.unfinished?.kind !== 'lesson';
     return { type: 'asks', asks: { title: data.title, text: data.detail, stay: data.choices.stay ?? null, go: data.choices.go, forGood } };
+  }
+  if (status === 409 && code === 'changed' && data?.moves?.length) {
+    return { type: 'asks', asks: { title: data.title, text: data.detail, moves: data.moves } };
   }
   if (status === 401) return { type: 'says', says: SIGNED_OUT };
   if (status === 403) return { type: 'says', says: CLOSED };

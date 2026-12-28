@@ -17,6 +17,8 @@ Who decides (`mode_for`):
                              builds the chosen item without touching the screen; `next`
                              issues it if it is ready, else the rule decides at once and
                              the row is `superseded` (fallback not_ready).
+                             A question withdrawn meanwhile (`evidence_invalidated`): the answer is
+                             kept and not used, and the rule decides from what is left.
            A planner failure (timeout, refusal, 429, the circuit open, invalid JSON) or a
            proposal the guards refuse runs the rule's proposal, computed from the same
            eligible set when the decision was asked (doc 8.4).
@@ -65,10 +67,16 @@ from ...models.teaching import LearnerProfile, TeachingDecision, TeachingEvent, 
 from . import actions as A
 from . import candidates as C
 from . import events as ev
-from . import guards, lesson_teacher, memory, planner, runtime
+from . import assessment, follow_ups, guards, lesson_teacher, memory, next_rules, planner, projection, runtime, tasks, unit_bank
 from .policies import POLICY_VERSION, Proposal
 
-VERSION = "d6"                  # d6 (TA6.6 B): a question found faulty says nothing to a planner, whichever run
+VERSION = "d10"                 # d10: a question about an idea carries the way to explain it, chosen from earlier lessons (`how`), and what
+                                # the reply has to keep to (`must`). d9: a lesson question's planner reads the conversation on it (labels, the student's words
+                                # laid over for the call only), and without its line Mira's own teaching runs, not
+                                # Group A's hint; what was tidied on an answer is on its verdict (`adjusted`).
+                                # d8 (TA6.6 E to G): an answer whose record was corrected meanwhile is kept and not
+                                # used (`evidence_withdrawn`). d7: what comes next under contract v3 (`path`: the learning map's
+                                # decision), and the versions of its rules; d6 (TA6.6 B): a question found faulty says nothing to a planner, whichever run
                                 # holds the correction; its last result reads `withdrawn`.
                                 # d5 (TA6.5 C): lesson questions under contract v2, Mira's words checked, the
                                 # question text held in memory only; d4: budget + rate checked before asking,
@@ -123,7 +131,15 @@ def versions(inp: dict | None = None) -> dict:
     record with a placement reads a newer one, memory.CONTEXT_PLACED)."""
     read = ((inp or {}).get("trace") or {}).get("context_version")
     return {"policy": POLICY_VERSION, "candidates": C.VERSION, "prompt": planner.PROMPT_VERSION,
-            "guards": guards.VERSION, "decisions": VERSION, "context": read or memory.CONTEXT_VERSION}
+            "guards": guards.VERSION, "decisions": VERSION, "context": read or memory.CONTEXT_VERSION,
+            **({"rules": next_rules.VERSION, "choice": next_step_version(), "projection": projection.VERSION,
+                "assessment": assessment.VERSION, "rubric": assessment.RUBRIC_VERSION, "follow_ups": follow_ups.rule(),
+                "unit_bank": unit_bank.VERSION} if runtime.path_on() else {})}
+
+
+def next_step_version() -> str:
+    from . import next_step as steps
+    return steps.VERSION
 
 
 # Plans no model ever decides: a challenge's fixed list, a placement-first run's route.
@@ -170,7 +186,8 @@ def snapshot(db: Session, run, state: dict) -> C.Snapshot:
     exposures: dict[str, dict] = {}
     for payload in db.execute(select(TeachingEvent.payload).where(*scope, TeachingEvent.kind == "item_issued")
                               ).scalars():
-        for key in ((payload or {}).get("target_keys") or {}).values():
+        keys = (payload or {}).get("target_keys") or {}
+        for key in [*keys.values(), *tasks.shown_keys((payload or {}).get("item_key"), keys)]:
             exposures.setdefault(key, {"issued": 0})["issued"] += 1
     closed = []
     gone = ev.withdrawn(db, run.user_id, run.module_id, run.scope)
@@ -240,6 +257,39 @@ def _profile_context(db: Session, run: TeachingRun, cards: list[dict], goal: str
     hide = ("allowed_actions", "candidates") + (("as_of_seq",) if memory_mode(run) == "none" else ())
     ctx = {k: v for k, v in out["context"].items() if k not in hide}     # a position in the whole record is history too
     return {"context": ctx, "trace": out["trace"]}
+
+
+def how_to_explain(db: Session, run: TeachingRun, topic: str, **now) -> dict | None:
+    """How to explain an idea now, from this learner's earlier lessons (memory.how_to_explain). Only for a
+    plan that may read them: the ablation and Group A get None and nothing is looked up."""
+    if memory_mode(run) != "structured" or topic not in memory.EXPLAINS:
+        return None
+    db.flush()
+    return memory.how_to_explain(memory.facts_of(db, run.user_id, module_id=run.module_id, scope=run.scope), topic,
+                                 as_of_seq=ev.last_seq(db, run.user_id, run.module_id, run.scope), **now)
+
+
+def still_explains(db: Session, run: TeachingRun, row: TeachingDecision) -> bool:
+    """Does the way chosen for an explanation still rest on questions that count?"""
+    how = ((row.input or {}).get("_server") or {}).get("how")
+    return not how or not ev.withdrawn_after(db, run.user_id, run.module_id, run.scope, row.as_of_seq or 0) & set(how["instances"])
+
+
+def still_reads(db: Session, run: TeachingRun, row: TeachingDecision) -> bool:
+    """Would the model be told the same without the questions withdrawn since it was asked? Its context
+    is made twice from the facts it had, on the screen it had (the run has not moved since). A question
+    of this very plan is part of what it was told about the plan, too, and so is the one that was closed
+    last, in whichever plan (`situation.last_item`)."""
+    later = ev.withdrawn_after(db, run.user_id, run.module_id, run.scope, row.as_of_seq or 0)
+    if any(f.get("instance") in later for f in (run.state or {}).get("finished") or ()):
+        return False
+    if row.kind == "between" and ev.last_closed(db, run, row.as_of_seq or 0, whole=memory_mode(run) == "structured") in later:
+        return False
+
+    def told(gone) -> dict:
+        return memory.build_context(db, run.user_id, module_id=run.module_id, scope=run.scope, run_id=run.id, mode=memory_mode(run),
+                                    as_of_seq=row.as_of_seq, on_screen=True, withdrawn=gone)["context"]
+    return told(()) == told(later)
 
 
 def _session_max(state: dict) -> int:
@@ -334,7 +384,7 @@ def limit_reason(db: Session, run: TeachingRun) -> str | None:
     return None
 
 
-SERVER_KEYS = ("card_keys", "resources", "check", "declined", "reveal_ok", "helped") + lesson_teacher.SERVER
+SERVER_KEYS = ("card_keys", "resources", "check", "declined", "reveal_ok", "helped") + lesson_teacher.SERVER + ("cards", "own", "left")
 
 
 def create(db: Session, run: TeachingRun, *, kind: str, trigger: str, status: str, base_revision: int,
@@ -362,6 +412,8 @@ def create(db: Session, run: TeachingRun, *, kind: str, trigger: str, status: st
 def _shown(inp: dict) -> dict:
     if inp.get("contract") == "2":
         return lesson_teacher.shown(inp)
+    if next_step(inp):
+        return {"contract": "3", **{k: inp[k] for k in planner.PATH_SHOWN if k in inp}}
     return {k: inp[k] for k in ("kind", "trigger", "situation", "allowed_actions", "candidates", "hypotheses",
                                 "profile", "budget") if k in inp}
 
@@ -395,20 +447,33 @@ def lesson(inp: dict | None) -> bool:
     return (inp or {}).get("contract") == "2"
 
 
+def next_step(inp: dict | None) -> bool:
+    """Was this decision about what comes next (contract v3, pathway.asked)?"""
+    return (inp or {}).get("contract") == "3"
+
+
 def parse_output(inp: dict, out: dict):
-    return (guards.LessonOutput if lesson(inp) else guards.PlannerOutput)(**out)
+    return guards.OUTPUTS[(inp or {}).get("contract") or "1"](**out)
 
 
 def check(inp: dict, out: dict) -> guards.Verdict:
     """A stored or fresh answer against its own input, under its own contract."""
     if lesson(inp):
         return guards.check_lesson(guards.LessonOutput(**out), inp)
+    if next_step(inp):
+        return guards.check_path(guards.PathOutput(**out), inp)
     return guards.check(guards.PlannerOutput(**out), inp)
 
 
 def proposal_of(row: TeachingDecision, out: dict) -> Proposal:
     """A checked planner answer -> the server's Proposal (ids resolved server-side)."""
     inp = full_input(row)
+    if next_step(inp):                  # the card itself is the server's (pathway.of_model), and so is what it is for
+        return Proposal(out["decision"], rule="agent", reason=out.get("reason") or "", reason_code=out["reason_code"],
+                        candidate=out["candidate_id"], hypotheses=list(out.get("hypotheses") or []),
+                        evidence=list(out.get("evidence_ids") or []),
+                        basis={"target_kc": out.get("target_kc"),
+                               "expected_observation": next(c["expect"] for c in inp["cards"] if c["id"] == out["candidate_id"])})
     action, cid = out["action"], out.get("candidate_id")
     if lesson(inp):
         return Proposal(action, rule="agent", reason=out.get("reason") or "", reason_code=out.get("reason_code"),
@@ -416,7 +481,8 @@ def proposal_of(row: TeachingDecision, out: dict) -> Proposal:
                         evidence=list(out.get("evidence_ids") or []), strategy=out.get("strategy"),
                         diagnosis=out.get("diagnosis"), delivery=out.get("delivery"),
                         basis={"target_kc": out.get("target_kc"),
-                               "expected_observation": out.get("expected_observation")})
+                               "expected_observation": out.get("expected_observation"),
+                               **({"how": inp["how"]} if inp.get("how") else {})})
     p = Proposal(action, rule="agent", reason=out.get("reason") or "", reason_code=out.get("reason_code"),
                  candidate=cid, hypotheses=list(out.get("hypotheses") or []),
                  evidence=list(out.get("evidence_ids") or []), basis={"target_kc": out.get("target_kc")})
@@ -490,7 +556,8 @@ def finish(db: Session, decision_id: str, result: planner.Result) -> str:
         verdict = check(inp, result.output)
     else:
         verdict = guards.reject(result.error or "provider_error", result.detail)
-    row.verdict = verdict.as_dict()
+    tidied = (result.extra or {}).get("adjusted")
+    row.verdict = dict(verdict.as_dict(), **({"adjusted": tidied} if tidied else {}))
     row.error = None if verdict.ok else verdict.reason
     row.resolved_at = ev.now()
     if row.status == "shadow_calling":
@@ -534,7 +601,8 @@ def replay(db: Session, decision_id: str) -> dict:
     if row.proposal is None:
         return {"id": row.id, "stored": row.verdict, "now": row.verdict, "same": True}
     now = check(full_input(row), row.proposal).as_dict()
-    return {"id": row.id, "stored": row.verdict, "now": now, "same": now == row.verdict}
+    stored = {k: v for k, v in (row.verdict or {}).items() if k != "adjusted"}     # the answer on the row is the tidied one
+    return {"id": row.id, "stored": row.verdict, "now": now, "same": now == stored}
 
 
 # ── the teacher's view (plain words, admin only) ───────────────────────────────
@@ -542,6 +610,11 @@ def replay(db: Session, decision_id: str) -> dict:
 def _words(row: TeachingDecision, p: dict | None, cid_key: str = "candidate") -> str | None:
     """A proposal in words: the action and the exercise's title (between), or what the
     resource is (inside an item). Never a key or an internal id."""
+    if p and next_step(row.input) and p.get("decision"):       # the model's own answer: the card it named
+        card = next((c for c in full_input(row).get("cards") or [] if c["id"] == p.get("candidate_id")), None)
+        return f"{p['decision']}: {_card_words(card)}" if card else p["decision"]
+    if p and (p.get("basis") or {}).get("path"):
+        return f"{p['basis']['path']['for']}: {_card_words(p['basis']['path'])}"
     if not p or not p.get("action"):
         return None
     action = p["action"]
@@ -561,6 +634,23 @@ def _words(row: TeachingDecision, p: dict | None, cid_key: str = "candidate") ->
         return f"{head}: “{words}”" if words else head
     r = C.resource(cid) if cid else None
     return f"{action}: {r[2]}" if r else action
+
+
+def _card_words(card: dict) -> str:
+    """What a card of next_step.py is, for a teacher: the exercise, its skill and whether help is allowed."""
+    if card["for"] == "review":
+        return f"{card.get('skill')} is kept for later"
+    if card["for"] == "move_on":
+        return f"Unit {next_step_unit(card['unit'])}"
+    what = f"“{card['title']}”"
+    if card.get("skill") and card["for"] != "continue":
+        what += f" for {card['skill']}"
+    return what + {"check": ", without hints", "practice": ", with hints"}.get(card["for"], "")
+
+
+def next_step_unit(unit: str) -> int:
+    from .placement_report import UNIT
+    return UNIT[unit][0]
 
 
 # Why the model's choice was refused, or why the rule decided, in a teacher's words.
@@ -584,6 +674,9 @@ REASON_SAYS = {
     "overclaim": "Mira's line claimed mastery or labelled the student",
     "vague": "Mira's line gave a stuck student nothing new",
     "repeated": "Mira's line repeated what she had just said, or asked again the way that had not helped",
+    "not_asked": "the next question was wanted at once; the rule decided without asking the model",
+    "changed": "what the model chose is no longer possible; the rule decided",
+    "evidence_withdrawn": "a question it could have rested on was withdrawn before it was used; the rule decided from the answers that are left",
 }
 DETAIL_SAYS = {
     "budget": "this plan's model calls were used up", "declined": "the student had said they would fix it themselves",
@@ -598,10 +691,27 @@ DETAIL_SAYS = {
     "other_lines": "it pointed at the other lines", "bug_line_text": "it quoted the bug's line",
     "bug_line_code": "it quoted code only the bug's line has", "fix": "it gave the fix",
     "order_pair": "it quoted two steps in a working order", "order_first": "it said which step comes first",
-    "order_last": "it said which step comes last", "markup": "it held a link or markup",
+    "order_last": "it said which step comes last", "order": "it gave the order of the steps", "markup": "it held a link or markup",
     "empty_prompt": "an empty prompt to a stuck student", "empty_question": "an empty question",
+    "claims_mastery": "it said that something is mastered or learned", "reason_code_mismatch": "a reason the record does not give",
     "empty": "it said nothing", "said": "the same words as a recent line", "question": "the same question again",
+    "question_only": "it answered a question with a question", "no_fact": "it said nothing about this exercise",
+    "off_topic": "it did not speak of what they had asked about",
+    "their_own_exercise": "they had asked to see it on other numbers, and it would have run their own exercise",
+    "no_other_list": "they had asked to see it on other numbers, and it showed no other list",
+    "other_answer": "it said yes or no where their own list says the opposite",
+    "not_the_way_chosen": "it did not explain in the way chosen from what had helped this student before",
+    "what_happens": "it did not say what their own list shows would happen",
+    "question_again": "the question that had not helped, in other words",
     "strategy": "the same kind of move that had just not helped", "question_gone": "the typed question was lost",
+    "max_tokens": "it was cut off before its end", "schema_enforcement_failed": "it did not come in the agreed form", "refusal": "the model declined",
+}
+# What was tidied on a usable answer before it was checked and shown (guards.settle): only ever something left out.
+ADJUSTED_SAYS = {
+    "question_dropped": "its closing question was left out, because the student had just said they could not answer one",
+    "shortened": "it was a little too long and ends after a whole sentence", "title_dropped": "its title was too long",
+    "note_dropped": "its note for the teacher held code and was left out", "ask_is_explain": "it was named a question and is an explanation",
+    "candidate_dropped": "it named a resource beside an explanation that uses none",
 }
 
 
@@ -618,6 +728,8 @@ def says(reason: str | None, detail: str | None = None) -> str | None:
         return None
     words = REASON_SAYS.get(reason, reason.replace("_", " "))
     extra = DETAIL_SAYS.get(detail or "")
+    if (detail or "").startswith("claim:"):
+        extra = f"it said something points where it never did: {detail[len('claim:'):]}"
     return f"{words} ({extra})" if extra else words
 
 
@@ -634,7 +746,7 @@ def plain(row: TeachingDecision) -> dict:
         "policy": row.policy, "status": row.status, "executor": row.executor,
         "did": _words(row, ran),
         "rule": ran.get("rule") or rule.get("rule"),
-        "why": None if _on_lesson_question(row, ran, rule) else _student_why(ran, WHY),
+        "why": None if _on_lesson_question(row, ran, rule) else _told(row, ran) or _student_why(ran, WHY),
         "rule_would": _words(row, rule),
         "model_proposed": _words(row, prop, "candidate_id") if prop else None,
         "model_reason": prop.get("reason") if prop else None,
@@ -642,6 +754,7 @@ def plain(row: TeachingDecision) -> dict:
         "hypotheses": prop.get("hypotheses") if prop else ran.get("hypotheses"),
         "allowed": v.get("ok"), "refused_because": v.get("reason") if v and not v.get("ok") else None,
         "refused_says": says(v.get("reason"), v.get("detail")) if v and not v.get("ok") else None,
+        "adjusted": [ADJUSTED_SAYS.get(x, x) for x in v.get("adjusted") or []],
         "fallback": row.fallback_reason,
         "fallback_says": says(row.fallback_reason, v.get("detail") if v.get("reason") == row.fallback_reason else None),
         "latency_ms": row.latency_ms, "model": row.model, "usage": row.usage,
@@ -651,18 +764,27 @@ def plain(row: TeachingDecision) -> dict:
     return out
 
 
-SOURCES = ("live", "fake", "stand_in", "unrecorded", "fallback", "shadow", "rule", "waiting", "stale")
+SOURCES = ("live", "fake", "stand_in", "unrecorded", "fallback", "shadow", "rule", "learner", "waiting", "stale")
+GROUPS = {"rule": "Group A (rules, no model)", "agent_memory": "Group B (the planner, with memory)",
+          "agent": "the memory ablation (the planner reads this lesson's answers only; which questions were seen or explained "
+                   "before and where the course stands are the same for every group)"}
+
+
+def group_words(policy: str | None) -> str | None:
+    return GROUPS.get(policy, policy)
 
 
 def source_of(row: TeachingDecision) -> str:
     """Where the move a decision ran came from, kept apart in every view and report
     (TA6.5 section 9): `shadow` (the model only proposed, the rule acted), `waiting` (not
-    resolved yet), `stale` (the student moved first: nothing ran), `live` (the Anthropic
+    resolved yet), `stale` (the student moved first, or a question it rested on was withdrawn: nothing
+    ran), `live` (the Anthropic
     model's move ran), `fake` (a fake model's: the tests, the load test), `stand_in` (the
     demo's stand-in, no model), `unrecorded` (a model's move from before the client was
     kept), `fallback` (the model was asked, or would have been, and the rule ran in its
     place: a refusal, a failure, not ready, the budget, the model off), `rule` (no model
-    was meant to be asked)."""
+    was meant to be asked), `learner` (they chose the exercise: from the map, or the other way
+    on beside a result)."""
     if row.mode == "shadow" or (row.status or "").startswith("shadow"):
         return "shadow"
     if row.status in ("requested", "calling", "prepared"):
@@ -677,7 +799,18 @@ def source_of(row: TeachingDecision) -> str:
         return "unrecorded" if row.model else "stand_in"
     if row.fallback_reason or row.status == "superseded":
         return "fallback"
-    return "rule"
+    return "learner" if row.executor == "learner" else "rule"
+
+
+def _told(row: TeachingDecision, ran: dict) -> str | None:
+    """What the student read about why this comes next, for a move of next_step.py: the versioned
+    line for the reason. None where they chose it themselves, and for every other decision."""
+    from . import next_step as steps
+    card = (ran.get("basis") or {}).get("path")
+    if not card or row.executor == "learner":
+        return None
+    reasons = card["reasons"]
+    return steps.reason_text(card, card.get("reason") if card.get("reason") in reasons else reasons[0])
 
 
 def _on_lesson_question(row: TeachingDecision, ran: dict, rule: dict) -> bool:
@@ -687,7 +820,7 @@ def _on_lesson_question(row: TeachingDecision, ran: dict, rule: dict) -> bool:
         return False
     if lesson(row.input):
         return True
-    return str(ran.get("rule") or rule.get("rule") or "").startswith(("baseline.", "lesson."))
+    return str(ran.get("rule") or rule.get("rule") or "").startswith(("baseline.", "lesson.", "mira."))
 
 
 def _student_why(ran: dict, why_lines: dict) -> str | None:

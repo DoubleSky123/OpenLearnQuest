@@ -1,6 +1,6 @@
 {
  "_comment": "Written by tests/test_teaching_baseline_a.py --write: Group A's fixed students (the rule baseline, TA6.5) replayed through the demo sandbox. Read the diff when it changes: every line Mira says and every decision.",
- "version": "a3-2026-12-23",
+ "version": "a4-2026-12-27",
  "students": {
   "A1": {
    "name": "Clean through unit 1",
@@ -692,8 +692,8 @@
      ],
      "message": "Done.",
      "mira": {
-      "title": "Insert at Head: mastered",
-      "text": "Every step in a working order on the first try. That clean ordering pass marks Insert at Head as mastered on your learning path. The idea behind it: Link the new node to the old head before you move head. Save the old head before you cut it off.",
+      "title": "Insert at Head: done",
+      "text": "Every step in a working order on the first try. You put the whole operation in order without a mistake, so Insert at Head is done. It is checked too: every part was right on your own. The idea behind it: Link the new node to the old head before you move head. Save the old head before you cut it off.",
       "buttons": [
        "next"
       ],
@@ -766,8 +766,8 @@
      ],
      "message": "Done.",
      "mira": {
-      "title": "Insert into Empty List: mastered",
-      "text": "Every step in a working order on the first try. That clean ordering pass marks Insert into Empty List as mastered on your learning path. The idea behind it: Link the new node to the old head before you move head. Save the old head before you cut it off.",
+      "title": "Insert into Empty List: done",
+      "text": "Every step in a working order on the first try. You put the whole operation in order without a mistake, so Insert into Empty List is done. It is checked too: every part was right on your own. The idea behind it: Link the new node to the old head before you move head. Save the old head before you cut it off.",
       "buttons": [
        "next"
       ],
@@ -840,8 +840,8 @@
      ],
      "message": "Done.",
      "mira": {
-      "title": "Unit 1 complete",
-      "text": "Every step in a working order on the first try. That clean ordering pass marks Remove at Head as mastered on your learning path. Every operation in “Change the front” is mastered. Unit 2, “Walk to the node before”, is open on your path.",
+      "title": "Unit 1 is done",
+      "text": "Every step in a working order on the first try. You put the whole operation in order without a mistake, so Remove at Head is done. Every operation in “Change the front” is done now. Remove at Head is not checked yet. For that, every part has to be right on your own in a new question. Unit 2, “Walk to the node before”, is open on your path.",
       "buttons": [
        "next"
       ],

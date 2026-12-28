@@ -25,6 +25,8 @@ The Tutor Agent's records tool (services/teaching/, docs/tutor-agent/engineering
     d:/openLearnquest/venv/Scripts/python.exe teaching_tool.py compare [--since 2026-12-01] [--sheet blind.xlsx]
         [--seed 7]
     d:/openLearnquest/venv/Scripts/python.exe teaching_tool.py cost [--since 2026-12-01] [--json cost.json]
+    d:/openLearnquest/venv/Scripts/python.exe teaching_tool.py outcomes [--email student@example.edu]
+        [--since 2026-12-01] [--json outcomes.json]
     d:/openLearnquest/venv/Scripts/python.exe teaching_tool.py lines [--sheet lines.xlsx]
     d:/openLearnquest/venv/Scripts/python.exe teaching_tool.py assign student@example.edu [rule|agent|agent_memory
         --by sky --reason "synthetic account for the B group" --apply]
@@ -53,6 +55,10 @@ refold   fold profiles (and their episodes) again from their first fact under th
 legacy   what the course's own records say about a student, read as the agent would
          read them: context only, never independent evidence (the course never
          recorded which help a student saw).
+outcomes what came after each mistake or answer with help, counted by assigned group: the
+         next answer on their own, the same mistake again, another kind of question,
+         another operation, a week later, and the working time until it was right.
+         What was not seen is counted apart from what was wrong. No comparison of groups.
 assess   one subject (a skill KC.., op:<operation>, scope:<id>) judged now or as of
          fact N, from the whole history: result, what is missing, the evidence it
          accepted and the counter-evidence. With --ids, each id is checked as the
@@ -144,7 +150,7 @@ def status(db) -> None:
     print(f"facts: {db.execute(select(func.count()).select_from(TeachingEvent)).scalar()}")
     profiles = list(db.execute(select(LearnerProfile)).scalars())
     by_version = Counter(p.state_version or "(not projected)" for p in profiles)
-    behind = sum(1 for p in profiles if p.projected_seq != p.last_seq or p.state_version != proj.source_version())
+    behind = sum(1 for p in profiles if p.projected_seq != p.last_seq or not proj.kept(p))
     print(f"profiles: {len(profiles)} {dict(by_version)}; behind this projection ({proj.source_version()}): {behind}")
     rows = Counter(db.execute(select(LearningEvidence.source_version)).scalars())
     print(f"evidence rows: {dict(rows) or 0}")
@@ -165,7 +171,7 @@ def status(db) -> None:
     rp = assessment.rubric_check()
     print(f"rubric {assessment.RUBRIC_VERSION}: {'holds together' if not rp else '; '.join(rp[:5])}; "
           + (f"reviewed by {rb['reviewed_by']}" if rb.get("reviewed_by") else "DRAFT, not reviewed by a teacher"))
-    print("finding a starting point and the learning profile:")
+    print("finding a starting point, the learning profile and what comes next:")
     for name, data in _placement_files():
         who = f"reviewed by {data['reviewed_by']}" if data.get("reviewed_by") else "DRAFT, not reviewed by a teacher"
         waits = len(data.get("waits_for_the_teacher") or ())
@@ -173,8 +179,10 @@ def status(db) -> None:
 
 
 def _placement_files() -> list[tuple[str, dict]]:
-    from app.services.teaching import placement_bank, placement_engine, placement_report
-    return [("questions", placement_bank.load()), ("rules", placement_engine.load()), ("words", placement_report.words())]
+    from app.services.teaching import assessment, check_bank, next_rules, placement_bank, placement_engine, placement_report, unit_bank
+    return [("questions", placement_bank.load()), ("rules", placement_engine.load()), ("words", placement_report.words()),
+            ("next steps", next_rules.load()), ("Unit 1 short questions", unit_bank.load()),
+            ("checks on one's own", check_bank.load()), ("when something is checked", assessment.rubric())]
 
 
 def check(db, email: str | None) -> int:
@@ -227,7 +235,7 @@ def _say(state: dict) -> None:
 def show(db, email: str) -> None:
     for p in _profiles(db, email):
         print(f"scope {p.scope}:")
-        _say(proj.state_of(p) if p.state_version == proj.source_version() else proj.rebuild(db, p)[0])
+        _say(proj.state_of(p) if proj.kept(p) else proj.rebuild(db, p)[0])
 
 
 def _rename(value, aliases: dict):
@@ -398,7 +406,7 @@ def bank_cmd(kc: str | None) -> int:
         for g in assessment.bank_gaps(k):
             print(f"  NO ITEMS CAN MEET: {g['what']} (have {g['have']}, need {g['need']})")
         for m in r["skills"][k].get("relevant_mids") or []:
-            ops, families = assessment._counter_reach(m, assessment.RUBRIC_VERSION, catalog.VERSION)
+            ops, families = assessment._counter_reach(m, {}, set(), assessment.RUBRIC_VERSION, catalog.VERSION)
             print(f"  {m}: offered on {len(ops)} operations, {len(families)} families")
     return 0
 
@@ -654,6 +662,19 @@ def cost_cmd(db, since: str | None, out: Path | None) -> int:
     return 0
 
 
+def outcomes_cmd(db, email: str | None, since: str | None, out: Path | None) -> int:
+    """What came after each difficulty, by assigned group (TA6.6 section 8). Read-only; no model
+    call. Learners are counted, never named."""
+    from datetime import datetime
+    from app.services.teaching import outcomes
+    rep = outcomes.report(db, _profiles(db, email), datetime.fromisoformat(since) if since else None)
+    print("\n".join(outcomes.lines(rep)))
+    if out:
+        out.write_text(json.dumps(rep, indent=2, default=str), encoding="utf-8")
+        print(f"wrote {out}")
+    return 0
+
+
 def compare_cmd(db, since: str | None, sheet: Path | None, seed: int) -> int:
     import random
     import statistics
@@ -679,6 +700,8 @@ def compare_cmd(db, since: str | None, sheet: Path | None, seed: int) -> int:
         print(f"      {n:>4}  {k}")
     fallbacks = Counter(r.fallback_reason for r in asked if r.fallback_reason)
     print(f"  the rule ran instead: {dict(fallbacks) or 0}")
+    gone = set(db.execute(select(TeachingEvent.decision_id).where(TeachingEvent.kind == "suggestion_dropped")).scalars())
+    print(f"  chosen by the model, then dropped before it was on screen: {sum(r.executor == 'agent' and r.id in gone for r in asked)}")
     same_action = sum(1 for r in proposed if r.proposal.get("action") == (r.rule_proposal or {}).get("action"))
     same_both = sum(1 for r in proposed if r.proposal.get("action") == (r.rule_proposal or {}).get("action")
                     and (r.proposal.get("candidate_id") or None) == ((r.rule_proposal or {}).get("candidate") or None))
@@ -773,6 +796,12 @@ _MISSING = [("need_families", {"need": 3, "have": 1}), ("need_facets", {}), ("ne
             ("need_targeted_counterevidence", {}), ("recheck_due", {"window_days": 30}),
             ("insufficient_bank", {}), ("steps", {}), ("end_to_end", {}), ("boundary", {"case": "one_node"}),
             ("skills", {"ids": ["KC01", "KC02"]}), ("operations", {"ids": ["insertAtTail"]})]
+
+
+# what Mira suggests next: the lines that say how a question went or what is still open, and the ones that give an answer
+_NEXT_CLAIMS = ("next:reason", "next:cause", "next:mistake", "next:missed", "next:remaining", "next:later", "next:map", "next:outcome",
+                "next:checked", "next:repeat")
+_NEXT_ANSWERS = ("next:tell", "next:lost")
 
 
 def student_lines() -> list[dict]:
@@ -886,6 +915,17 @@ def student_lines() -> list[dict]:
         add(where, key, text, "claim")
     for where, key, text in learning_path.texts():
         add(where, key, text, "claim" if key.startswith(_MAP_CLAIMS) and not key.endswith(":title") else None)
+    # what Mira suggests next (TA6.6 phases E to G) and Unit 1's short questions: the same words in every group
+    from app.services.teaching import next_rules
+    for where, key, text in next_rules.texts():
+        add(where, key, text, "answer" if key.startswith(_NEXT_ANSWERS) or ":tell:" in key or (key.startswith("ub:") and key.endswith(":hint"))
+            else "claim" if key.startswith(_NEXT_CLAIMS) else None)
+    # the checks for what an operation still needs, and "done" and "checked" in the same words on every page
+    from app.services.teaching import check_bank, standing
+    for where, key, text in check_bank.texts():
+        add(where, key, text, "answer" if ":tell:" in key else None)
+    for where, key, text in standing.texts():
+        add(where, key, text, "claim")
     # Group B on a lesson question: the model writes Mira's words (checked by delivery.py,
     # never listed here); these are the fixed words around them
     from app.services.teaching import lesson_teacher
@@ -906,14 +946,17 @@ def student_lines() -> list[dict]:
 
 
 def open_decisions() -> list[dict]:
-    """What a teacher still has to decide about finding a starting point, the learning profile and
-    the map (TA6.6): the question, and what the code does until then. A learner sees none of this."""
-    from app.services.teaching import placement_engine, placement_report
+    """What a teacher still has to decide about finding a starting point, the learning profile, the
+    map and what Mira suggests next (TA6.6): the question, and what the code does until then. A
+    learner sees none of this."""
+    from app.services.teaching import next_rules, placement_engine, placement_report
     out = [{"part": "Finding a starting point: the questions and the rules", "about": d["about"], "now": d["now"],
             "key": f"placement_rules: decision {d['decision']} of the Phase A list" if d.get("decision") else "placement_rules"}
            for d in placement_engine.load()["waits_for_the_teacher"]]
     return out + [{"part": "The learning profile and the suggested unit", "about": about, "now": now, "key": "placement_report"}
-                  for about, now in placement_report.decisions()]
+                  for about, now in placement_report.decisions()] + [
+        {"part": "What Mira suggests next", "about": d["about"], "now": d["now"], "key": "next_rules"}
+        for d in next_rules.load()["waits_for_the_teacher"]]
 
 
 def misconception_texts() -> list[dict]:
@@ -923,6 +966,44 @@ def misconception_texts() -> list[dict]:
     from app.services import misconceptions as mc
     return [{"id": m.id, "unit": m.unit, "operations": ", ".join(sorted(m.mutants)), "belief": m.belief,
              "correction": m.correction} for m in mc.CATALOG.values()]
+
+
+def check_questions() -> list[dict]:
+    """The check bank as a teacher reads it: one row per question, with what it counts for."""
+    from app.services import curriculum
+    from app.services.static_questions import TEMPLATES
+    from app.services.teaching import assessment, check_bank, next_rules
+    unit = {op: n for n, u in enumerate(curriculum.UNITS, 1) for op in u.ops}
+    said: dict[str, list[tuple[str, str]]] = {}
+    for _, key, text in check_bank.texts():
+        item, part = key.split(":")[0] + ":" + key.split(":")[1], key.split(":", 2)[2]
+        said.setdefault(item, []).append((part, text))
+    out = []
+    for key, it in check_bank.items().items():
+        op, shows, parts = it["operation"], it["shows"], dict(said[key])
+        cases = {c["id"]: c["say"]
+                 for c in assessment.rubric()["operations"][op].get("boundary_cases") or ()}
+        counts = [f"The step: {TEMPLATES[op]['pseudocode'][shows['line']]}"] if shows.get("line") is not None else []
+        counts += [f"The special case: {cases[shows['case']]}"] if shows.get("case") else []
+        counts += ["The whole operation, in order"] if shows.get("whole") else []
+        lists = [f"{name}: {' -> '.join(map(str, values)) or 'empty'}" for name, values in it["board"]["lists"]]
+        lists += [f"{k}: {it['board'][k]}" for k in ("value", "index") if it["board"].get(k) is not None]
+        lists += [f"already done: {line}" for line in it["board"].get("run") or ()]
+        if it["kind"] == "order":
+            code, right = ["(lines to put in order)", *it["lines"], *(f"{x}   (does not belong)" for x in it["extra"])], \
+                [" / ".join(it["lines"][i] for i in order) for order in it["orders"]]
+            wrong = []
+        else:
+            good = {o.get("id") for o in it["options"] if o.get("right")}
+            choices = {k.split(":", 1)[1]: v for k, v in parts.items() if k.startswith("choice:")}
+            tells = {k.split(":", 1)[1]: v for k, v in parts.items() if k.startswith("tell:") and k != "tell:works"}
+            code = it["code"]
+            right = [v for k, v in choices.items() if k in good or k not in tells]
+            wrong = [f"{choices[k]}  →  {v}" for k, v in tells.items()]
+        out.append({"id": key, "unit": unit[op], "operation": TEMPLATES[op]["title"], "skill": next_rules.skill_words(it["skill"])["name"],
+                    "shows": "\n".join(counts) or "The skill alone", "question": f"{parts['title']}\n{parts['prompt']}",
+                    "list": "\n".join(lists), "code": "\n".join(code), "right": "\n".join(right), "wrong": "\n".join(wrong), "works": it["works"]})
+    return sorted(out, key=lambda r: r["unit"])
 
 
 def lines_cmd(sheet: Path | None) -> int:
@@ -954,9 +1035,11 @@ def lines_cmd(sheet: Path | None) -> int:
             "there to look up.",
             "Not on that sheet: the fixed words of the pages themselves (for example the line above the units "
             "on the map that says what Started, Done and Checked mean) and what the model writes live in Group B.",
+            "Sheet 'Check questions': the 84 questions that are only used to check an operation or a skill, one "
+            "row each: the list, the code, what a student reads after each choice, and what an answer counts for.",
             "Sheet 'Misconceptions': how each wrong idea and its correction are worded.",
-            "Sheet 'Decisions': what is still open about finding a starting point, the learning profile and the "
-            "learning map, and what the program does until you decide.",
+            "Sheet 'Decisions': what is still open about finding a starting point, the learning profile, the "
+            "learning map and what Mira suggests next, and what the program does until you decide.",
             "",
             "Fill in only the yellow columns:",
             "  Your check: OK (keep it), Change (write the new wording next to it), or Remove.",
@@ -985,7 +1068,7 @@ def lines_cmd(sheet: Path | None) -> int:
             c.alignment = Alignment(wrap_text=True, vertical="top")
         for row in data:
             ws.append(row)
-        for col, w in zip("ABCDEFGHIJK", widths):
+        for col, w in zip("ABCDEFGHIJKLMNO", widths):
             ws.column_dimensions[col].width = w
         for r in ws.iter_rows(min_row=2):
             for c in r:
@@ -1011,6 +1094,12 @@ def lines_cmd(sheet: Path | None) -> int:
     for i, r in enumerate(rows, 2):
         if r["risk"] == "high":
             ws[f"B{i}"].fill = red
+    wc, asked = wb.create_sheet("Check questions"), check_questions()
+    table(wc, ["#", "Unit", "Operation", "Skill", "What a right answer counts for", "Question", "The list", "The code", "Right answer",
+               "Wrong choices, and what the student reads", "What the student reads when it is right", "Id (developer)", "Your check", "Your wording", "Note"],
+          [[i, r["unit"], r["operation"], r["skill"], r["shows"], r["question"], r["list"], r["code"], r["right"], r["wrong"], r["works"], r["id"],
+            "", "", ""] for i, r in enumerate(asked, 1)],
+          (5, 6, 18, 24, 34, 40, 26, 38, 30, 60, 44, 10, 12, 40, 30), ["M", "N", "O"], "OK,Change,Remove")
     wm = wb.create_sheet("Misconceptions")
     table(wm, ["#", "Id (developer)", "Unit", "Operations", "The wrong idea (belief)", "The right idea (correction)",
                "Your check", "Your wording", "Note"],
@@ -1090,6 +1179,10 @@ def main() -> int:
     cs = sub.add_parser("cost", help="what the planner's calls cost: by policy, mode, live / fake / fallback / shadow")
     cs.add_argument("--since", help="only decisions from this date (YYYY-MM-DD)")
     cs.add_argument("--json", type=Path, help="also write the report as JSON")
+    oc = sub.add_parser("outcomes", help="what came after a mistake or help: on their own, again, elsewhere, later (TA6.6)")
+    oc.add_argument("--email")
+    oc.add_argument("--since", help="only from this date (YYYY-MM-DD)")
+    oc.add_argument("--json", type=Path, help="also write the counts as JSON")
     asg = sub.add_parser("assign", help="a student's teaching policy; with a policy and --apply, change it (TA6.5)")
     asg.add_argument("email")
     asg.add_argument("policy", nargs="?", choices=("rule", "agent", "agent_memory"))
@@ -1139,6 +1232,8 @@ def main() -> int:
             return compare_cmd(db, args.since, args.sheet, args.seed)
         if args.cmd == "cost":
             return cost_cmd(db, args.since, args.json)
+        if args.cmd == "outcomes":
+            return outcomes_cmd(db, args.email, args.since, args.json)
         if args.cmd == "assign":
             return assign_cmd(db, args.email, args.policy, args.by, args.reason, args.apply)
         return legacy_preview(db, args.email)

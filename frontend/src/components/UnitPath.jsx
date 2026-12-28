@@ -378,7 +378,7 @@ export default function UnitPath({
             {onMapNow ? <span style={{ visibility: totals ? 'visible' : 'hidden' }}>
               Show each idea once, then move on · {totals?.units_done ?? 0} of {totals?.units ?? 5} units done
             </span> : <>
-              Show each idea once, then move on · {summary?.units_mastered ?? 0}/{summary?.total_units ?? 5} units mastered
+              Show each idea once, then move on · {summary?.units_mastered ?? 0}/{summary?.total_units ?? 5} units done
             </>}
           </p>
         </div>

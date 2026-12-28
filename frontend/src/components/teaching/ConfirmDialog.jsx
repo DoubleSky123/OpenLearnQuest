@@ -72,7 +72,8 @@ export default function ConfirmDialog({ title, text, onClose, held = false, open
 
 /**
  * What can stand between a press and an open lesson (useOpenRun): the server's question
- * before it closes work under way, with its choices, or its sentence about why not.
+ * before it closes work under way, with its choices, or its sentence about why not. Or the
+ * suggestion that was pressed is gone (TA6.6 E): what Mira suggests now, and the unit itself.
  * Nothing has changed on the server while it is up. `onClose`: nothing will.
  */
 export function OpenRunDialog({ opening, opener, onClose }) {
@@ -88,7 +89,9 @@ export function OpenRunDialog({ opening, opener, onClose }) {
     );
   }
   if (!asks) return null;
-  const choices = [
+  const choices = asks.moves ? asks.moves.map((move, i) => (
+    <Choice key={i} id={i} label={move.label} primary={i === 0} opening={opening} />
+  )) : [
     <Choice key="go" id="go" label={asks.go.label} primary={!asks.forGood} opening={opening} />,
     asks.stay
       ? <Choice key="stay" id="stay" label={asks.stay.label} primary={asks.forGood} opening={opening} />
@@ -110,6 +113,21 @@ function Choice({ id, label, opening, primary = false }) {
       className={`lm-btn${primary ? ' is-primary' : ''}${mine && opening.sending ? ' is-waiting' : ''}`}
       onClick={() => (mine && opening.failed ? opening.retry() : opening.choose(id))}>
       {mine && opening.sending ? 'Opening…' : mine && opening.failed ? 'Try again' : label}
+    </button>
+  );
+}
+
+/** A button that opens something: it says so while the answer is on its way, and offers the
+ * same request again when none came. It keeps the focus all along (never `disabled`). */
+export function OpenButton({ at, opening, onPress, children, about = null, primary = false, look = 'lm-btn', ...more }) {
+  const mine = opening.at === at && !opening.asks && !opening.says;
+  const waiting = mine && opening.sending;
+  return (
+    <button type="button" aria-disabled={opening.sending || undefined} {...more}
+      className={`${look}${primary ? ' is-primary' : ''}${waiting ? ' is-waiting' : ''}`}
+      onClick={e => onPress(at, e.currentTarget, e)}>
+      {waiting ? 'Opening…' : mine && opening.failed ? 'Try again' : children}
+      {about && <span className="sr-only"> {about}</span>}
     </button>
   );
 }
