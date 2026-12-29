@@ -169,7 +169,8 @@ def test_the_line_1_click_asks_the_planner_with_the_evidence_and_never_the_answe
     assert inp["this_answer"]["step"] == "line 1"
     assert "[WHAT THE LINES THEY RULED OUT DO] Lines 1-1" in inp["run"]["text"] and "curr → 72" in inp["run"]["text"]
     assert "NOT seen" in inp["run"]["note"]
-    assert inp["smaller_example"]["list"] == "head → 10 → 20 → NULL"      # smaller than theirs, which has three
+    assert inp["smaller_example"]["list"] == "head → 4 → 9 → 2 → NULL"    # the one list of this turn, run by the server
+    assert "tiny_example" not in raw and all(set(st) == {"code", "then"} for st in inp["smaller_example"]["steps"])
     assert any("finding the line IS the exercise" in r and "(line 1)" in r for r in inp["disclosure"])
     assert "Only the answer itself is held back" in inp["disclosure"][0]   # the rest is teaching, and is asked for
     assert inp["step_hint"] and "Never answer it" in inp["step_hint"]["use"]
@@ -225,8 +226,8 @@ PROFILES = {
     "failed_similar": {
         "context": {"episodes": [{"alias": "EP1", "summary": "Find the bug in a walk: missed, after two hints."}]},
         "trace": {"aliases": {"EP1": "ep_1"}},
-        "move": mira("smaller_example", "worked_step", "On a separate list, 10 → 20 → NULL: `curr` starts at "
-                     "10, moves to 20, and stops at 20 because its `next` is NULL.",
+        "move": mira("smaller_example", "worked_step", "On a separate list, 4 → 9 → 2 → NULL, `p` starts at "
+                     "4 and moves on, one node at a time. Every step follows one arrow.",
                      diagnosis="procedural", evidence_ids=["EP1"], code="simplify"),
         "shows": ("game_teach", "example"),
     },
@@ -255,7 +256,8 @@ def test_four_students_click_line_1_and_each_gets_the_move_their_record_calls_fo
     t = turn(tutor)
     words = prof["move"]["delivery"]
     assert tutor.db.get(TeachingRun, tutor.view["run_id"]).state["turn"]["key"] == key
-    assert t["text"] == words["text"] and t.get("question") == words.get("question")
+    assert t["text"].startswith(words["text"]) and t.get("question") == words.get("question")
+    assert t["text"] == words["text"] or prof["move"]["action"] == "smaller_example" and "\n1. `" in t["text"]      # her words, then the list as it was run
     assert helps(tutor) == [(kind, "teacher")]
     assert tutor.view["task"]["phase"] == "line"                            # still looking for the bug
     assert "createNode(40)" not in json.dumps(tutor.view)
@@ -598,8 +600,8 @@ def test_the_final_hint_stays_the_rules(tutor, third):
     tutor.fake.answer = teach(
         mira("explain", "consequence", "The server ran it: the goal list is not what it builds."),
         mira("explain", "contrastive_explanation", "Compare the list it builds with the goal, one arrow at a time."),
-        mira("smaller_example", "worked_step", "On a smaller list, 10 → 20 → NULL, the same pick leaves the "
-             "arrows as they were.") if third == "model" else (lambda inp: "not a reply that can be used"))
+        (lambda inp: mira("smaller_example", "worked_step", f"On another list, {inp['smaller_example']['list']}, take it one "
+                          "arrow at a time.")) if third == "model" else (lambda inp: "not a reply that can be used"))
     open_b(tutor, emotion="confused")
     wrong = answer(tutor, right=False)
     for _ in range(3):
@@ -692,7 +694,7 @@ def _guard(item_key="op:insertAtTail:find_bug", *, edit=line1, prog=None, final_
         edit(private, public)
     prog = prog or {"solved": {}, "attempts": {}, "wrong": {}, "helps": [], "picks": []}
     return private, lesson_teacher.guard_material(private, prog, final_ok=final_ok, said=list(said), runs=[],
-                                                   example=lesson_teacher.example_board(private))
+                                                   example=None)
 
 
 CLICKED = {"solved": {}, "attempts": {"line": 1}, "wrong": {"line": 1}, "helps": [],
@@ -779,7 +781,7 @@ def test_the_final_hint_frees_the_step_it_shows_and_nothing_else():
         later = f"Line {rest[0]['line'] + 1} reads `{rest[0]['filled']}`."
         assert delivery.check({"text": later}, g, stuck=False, needs_words=True) == ("unsafe_content", "blank_line")
     closed = lesson_teacher.guard_material(priv, {"solved": {}, "picks": []}, final_ok=False, said=[], runs=[],
-                                           example=lesson_teacher.example_board(priv))      # the same question
+                                           example=None)      # the same question
     assert delivery.check({"text": line}, closed, stuck=False, needs_words=True) == ("unsafe_content", "blank_line")
     # the options on the board are names the student sees: naming one is no invention
     shown = priv["slots"][priv["order"][0]]["labels"].values()

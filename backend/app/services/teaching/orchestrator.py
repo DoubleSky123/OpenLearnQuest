@@ -2821,7 +2821,9 @@ class Now:
     s: tutoring.Scene
     video: dict | None
     solution: bool
-    how: dict | None = None                       # the way to explain it that this learner's earlier lessons speak for
+    how: dict | None                              # the way to explain it that this learner's earlier lessons speak for
+    line: tutoring.Line                           # what she says without a model
+    example: dict | None                          # the one small list of this moment: hers, the model's and the checks'
 
 
 def _mira(run: TeachingRun) -> bool:
@@ -2878,14 +2880,16 @@ def _now(m: Move, trigger: str, r: tutoring.Reading | None = None) -> Now:
     how = _way_to_explain(m, trigger, r, s, talk)
     if how:                                             # new numbers, not those of the example they had
         s = replace(s, avoid=(*s.avoid, *how["numbers"]))
-    return Now(r, s, video, whole, how)
+    line = tutoring.teach(trigger, r, s, talk, pick=lesson_teacher.last_wrong(prog, s.target), priv=priv, prog=prog, video=video, solution=whole,
+                          offered=bool(_game_state(m).get("solution_said")), how=how)
+    return Now(r, s, video, whole, how, line, tutoring.one_example(line, r, s, talk, how))
 
 
 def _way_to_explain(m: Move, trigger: str, r: tutoring.Reading | None, s: tutoring.Scene, talk: dict) -> dict | None:
     """The way to explain the idea they ask about, chosen once for the model's line and for the one that
     takes its place. Only on practice (a check gets no help), and only from what this plan may read."""
-    topic = tutoring.asks_what_it_is(r, talk, memory.EXPLAINS) if trigger == "question" and s.phase != "done" else None
-    if topic is None or not _game_item(m.state, m.inst):
+    topic = tutoring.asks_what_it_is(r, talk) if trigger == "question" and s.phase != "done" else None
+    if topic is None or topic not in tutoring.in_play(r, talk, s) or not _game_item(m.state, m.inst):
         return None
     priv, prog = m.inst.private_grading, m.state["progress"]
     return decisions.how_to_explain(m.db, m.run, topic, here=m.inst.id, possible=tutoring.possible(topic, priv, prog, s, talk),
@@ -2896,7 +2900,7 @@ def _heard(m: Move, target: str | None, r: tutoring.Reading) -> dict:
     """A typed message onto the conversation's labels, and what it says of the last explanation as a fact
     of its own (`explanation_feedback`): the next lesson can read that, and never their words."""
     talk = _talk(m)
-    for f in tutoring.feedback(talk, target, r, memory.EXPLAINS) if _mira(m.run) else ():
+    for f in tutoring.feedback(talk, target, r) if _mira(m.run) else ():
         m.facts.add("explanation_feedback", dict(f, item_key=m.inst.item_key, version=tutoring.VERSION), instance_id=m.inst.id,
                     decision_id=f["source"]["decision"])
     return tutoring.heard(talk, m.facts.revision, target, r)
@@ -2908,15 +2912,11 @@ STRATEGY_OF = {"effect": "consequence", "why_wrong": "consequence", "idea": "con
 
 
 def _mira_rule(m: Move, trigger: str, now: Now) -> Proposal:
-    """What Mira teaches without a model: tutoring.teach on this moment, read by the same checks as a
+    """What Mira teaches without a model: tutoring.teach on this moment (`now.line`), read by the same checks as a
     model's line. She goes on from what was said, and never answers with a list of what she can do."""
     st, inst = m.state, m.inst
     priv, prog = inst.private_grading, st["progress"]
-    talk = _talk(m)
-    target = now.s.target
-    pick = lesson_teacher.last_wrong(prog, target)
-    line = tutoring.teach(trigger, now.r, now.s, talk, pick=pick, priv=priv, prog=prog, video=now.video, solution=now.solution,
-                          offered=bool(_game_state(m).get("solution_said")), how=now.how)
+    line = now.line
     text, title, question, basis = line.text, line.title, line.question, {"how": now.how} if now.how else {}
     lost, before = _lost_here(m) if trigger == "wrong_answer" else (None, False)
     game = _game_state(m)
@@ -2924,6 +2924,7 @@ def _mira_rule(m: Move, trigger: str, now: Now) -> Proposal:
         need = f" {tutoring._need(now.s)}" if tutoring._need(now.s) else ""
         text, title, question = f"{chain.contrast(lost)}{need}", next_rules.words()["repeat"]["title"], None
         basis["chain"] = {"say": "contrast", **chain.facts(lost)}
+        line = replace(line, what=((now.s.ideas[0], "board"),), example=None)       # said in place of her line: what that explained was not
     g = lesson_teacher.guard_material(priv, prog, final_ok=False, said=[], runs=[], example=None, asked_line=now.r.line if now.r else None,
                                       theirs=(now.r.proposes,) if now.r and now.r.proposes and now.r.reasoned else ())
     found = delivery.leaks(" ".join(x for x in (title, text, question) if x), g)
@@ -2932,8 +2933,8 @@ def _mira_rule(m: Move, trigger: str, now: Now) -> Proposal:
         title, text, question = "Where things stand", " ".join(x for x in (tutoring._now(now.s), tutoring._need(now.s)) if x) or tutoring._hunt_way(now.s), None
         line = tutoring.Line(title, text, kind="held")
     example = any(w == "example" for _, w in line.what) and trigger != "wrong_answer" and line.kind not in ("video", "definition")
-    basis["mira"] = {"version": tutoring.VERSION, "kind": line.kind, "what": [list(x) for x in line.what], "job": line.job, "example": line.example,
-                     **({"numbers": numbers} if (numbers := tutoring.numbers_of(line, now.s, talk)) else {}), "video": now.video if line.video or (now.video and now.r is not None and now.r.has("video")) else None}
+    basis["mira"] = {"version": tutoring.VERSION, "kind": line.kind, "what": [list(x) for x in line.what], "job": line.job, "example": (line.example or {}).get("key"),
+                     **({"numbers": list(line.example["values"])} if line.example else {}), "video": now.video if line.video or (now.video and now.r is not None and now.r.has("video")) else None}
     return Proposal("smaller_example" if example else "explain", rule=f"mira.{line.kind}", basis=basis,
                     reason_code="answer_question" if trigger == "question" else "offer_help" if trigger == "help" else "diagnose_hypothesis",
                     reason="Mira’s own teaching, no model: it goes by this exercise, its run and what was said before.",
@@ -2952,16 +2953,14 @@ def _told(m: Move, p: Proposal, executor: str, target: str | None, teaches: dict
                       ref=ref, numbers=b.get("numbers") or ())
     else:
         text = f"{t.get('text') or ''} {t.get('question') or ''}"
-        ideas = teaches.get("ideas") or []
+        ideas, shows = teaches.get("ideas") or [], teaches.get("shows") or {}
         what = ([] if p.action in ("retry", "offer") else [[i, "animation"] for i in ideas[:1]] if p.action == "demonstrate" else
-                [[i, "hint"] for i in ideas[:1]] if p.action == "hint" else tutoring.taught_by(text, p.strategy, ideas, talk))
-        shown = {int(x) for x in re.findall(r"(?<![\w.])\d+(?!\w)", text)}
-        tiny = next((x for x in teaches.get("tiny") or [] if x["values"] and set(x["values"]) <= shown), None)
+                [[i, "hint"] for i in ideas[:1]] if p.action == "hint" else tutoring.taught_by(text, p.strategy, ideas, shows))
+        tiny = shows.get("example")
+        tiny = tiny if tiny and delivery.explains(text, tiny["idea"], "example", shows) else None        # its steps were there, not only its numbers
         how = (p.basis or {}).get("how")
         if how:                                            # held against the words that were delivered (delivery.keeps)
             what = [[how["topic"], tutoring.WAY_OF[how["method"]]]]
-        elif tiny and p.action not in ("retry", "offer", "demonstrate", "hint"):      # what it showed, whatever it was called
-            what = [[i, "example" if i == tiny["idea"] else w] for i, w in what]
         tutoring.told(talk, rev, target, by="model", what=what, video=video, job=bool(what) and p.action != "demonstrate",
                       example=tiny["key"] if tiny else None, ref=ref, numbers=tiny["values"] if tiny else ())
     _solution_due(m)
@@ -3135,7 +3134,7 @@ def _lesson_input(m: Move, trigger: str, cls: str | None = None, text: str | Non
         used=decisions.used(m.db, m.run.id), decisions_max=decisions.MAX_DECISIONS,
         helps=ev.assistance(ev.of_instance(m.db, inst.id)), question_class=cls, asked=text,
         lost=chain.facts(lost) if lost is not None else None, seen_before=before,
-        reading=now.r, scene=now.s, video=now.video, solution=now.solution, instance=inst.id, how=now.how)
+        reading=now.r, scene=now.s, video=now.video, solution=now.solution, instance=inst.id, how=now.how, example=now.example)
 
 
 def _decide_lesson(m: Move, trigger: str, *, cls: str | None = None, text: str | None = None,

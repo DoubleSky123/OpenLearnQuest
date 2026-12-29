@@ -262,7 +262,7 @@ def _profile_context(db: Session, run: TeachingRun, cards: list[dict], goal: str
 def how_to_explain(db: Session, run: TeachingRun, topic: str, **now) -> dict | None:
     """How to explain an idea now, from this learner's earlier lessons (memory.how_to_explain). Only for a
     plan that may read them: the ablation and Group A get None and nothing is looked up."""
-    if memory_mode(run) != "structured" or topic not in memory.EXPLAINS:
+    if memory_mode(run) != "structured":
         return None
     db.flush()
     return memory.how_to_explain(memory.facts_of(db, run.user_id, module_id=run.module_id, scope=run.scope), topic,
@@ -706,11 +706,12 @@ DETAIL_SAYS = {
     "strategy": "the same kind of move that had just not helped", "question_gone": "the typed question was lost",
     "max_tokens": "it was cut off before its end", "schema_enforcement_failed": "it did not come in the agreed form", "refusal": "the model declined",
 }
-# What was tidied on a usable answer before it was checked and shown (guards.settle): only ever something left out.
+# What was tidied on a usable answer before it was checked and shown (guards.settle): something left out, or the run's own steps put in.
 ADJUSTED_SAYS = {
     "question_dropped": "its closing question was left out, because the student had just said they could not answer one",
     "shortened": "it was a little too long and ends after a whole sentence", "title_dropped": "its title was too long",
     "note_dropped": "its note for the teacher held code and was left out", "ask_is_explain": "it was named a question and is an explanation",
+    "own_steps_replaced": "the steps of the small list stand as the server ran them",
     "candidate_dropped": "it named a resource beside an explanation that uses none",
 }
 

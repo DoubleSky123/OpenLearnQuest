@@ -639,19 +639,42 @@ def _fact_result(r: dict, e: dict) -> str:
     return r["classification"]
 
 
-# ── how an idea is explained next (TA6.6, the pilot: one idea) ─────────────────
+# ── how an idea is explained next (TA6.6): one loop for every idea (concepts.TOPICS) ─────────────────
 
-HOW_VERSION = "hw1"
-EXPLAINS = {"pointer": "KC02"}           # the idea, and the skill whose answers say how it goes on without her
+HOW_VERSION = "hw2"                      # hw2: every idea; a skill is looked at only where its questions are about the idea
 REACTIONS = ("still_confused", "reports_understanding", "unknown")
+# An idea that Mira explains is not a skill that is assessed. This says only whose answers, given alone, may speak for an
+# idea: idea -> {skill: the kinds of question that are about it, or None for all of them}. DRAFT, no teacher has read it.
+# An idea that is missing here (null, list, reach, place, keep) has no such question: what they said is all there is.
+MEASURED_BY: dict[str, dict[str, frozenset[str] | None]] = {
+    "pointer": {"KC02": None}, "node": {"KC01": None}, "link": {"KC03": None}, "walk": {"KC05": None},
+    "alias": {"KC02": frozenset({"predict.copied_place", "predict.other_name_stays"})},
+    "before": {"KC06": frozenset({"walk.stop_before_index", "walk.stop_before_last", "choose.stop_before_the_removed"})},
+    "save": {"KC07": frozenset({"remove.save_old_head", "remove.save_target", "free.save_next_then_free", "choose.save_before_free"})},
+    "order": {"KC07": frozenset({"order.insertAtHead", "order.removeAtHead", "order.deleteEntireList", "find.head_insert_order", "predict.order_overwrite"})},
+    "head": {"KC08": frozenset({"insert.move_head"}), "KC09": frozenset({"remove.advance_head"})},
+    "free": {"KC09": frozenset({"remove.free_saved", "free.clear_head"})},
+    "base": {"KC10": frozenset({"sort.base_case"})},
+    "cycle": {"KC11": frozenset({"cycle.start", "cycle.loop", "cycle.result", "order.detectCycle"})},
+    "halves": {"KC11": frozenset({"sort.split_start", "sort.find_middle"})},
+    "dummy": {"KC11": frozenset({"merge.dummy_head", "merge.result"})},
+    "merge": {"KC11": frozenset({"merge.loop", "order.mergeSortedLists"}), "KC12": frozenset({"merge.attach_rest"})},
+}
+
+
+def measures(row: dict, topic: str) -> bool:
+    """Is this answer about the idea, so that it may say how the idea goes on without her?"""
+    skills = MEASURED_BY.get(topic, {})
+    return row["kc_id"] in skills and (skills[row["kc_id"]] is None or row["family_id"] in skills[row["kc_id"]])
 
 
 def what_explaining_did(events: list[dict], topic: str, *, as_of_seq: int, withdrawn=()) -> dict:
     """What this learner's record says about explaining this idea, from facts up to `as_of_seq` and without
     questions found faulty. Three things that are never added up:
       said     what they said of each explanation (`explanation_feedback`), the latest for each way
-      right, missed   their latest first try on a new question about the skill, without help, that was
-               right; and their latest miss without help. Neither says which explanation caused it
+      right, missed   their latest first try on a new question about the idea (`measures`), without help, that
+               was right; and their latest miss without help. Neither says which explanation caused it.
+               None for an idea that no question measures
       each of these with `later`: a day or more after the last explanation they spoke of"""
     seen = [e for e in events if e["seq"] <= as_of_seq]
     purpose = {e["instance_id"]: e["payload"].get("purpose") for e in seen if e["kind"] in ("item_issued", "candidate_prepared") and e.get("instance_id")}
@@ -673,7 +696,7 @@ def what_explaining_did(events: list[dict], topic: str, *, as_of_seq: int, withd
                            state={**projection.empty(), "invalid": sorted(gone)})[1]
 
     def last(classes) -> dict | None:
-        r = next((r for r in reversed(rows) if r["is_primary"] and r["kc_id"] == EXPLAINS[topic] and r["classification"] in classes), None)
+        r = next((r for r in reversed(rows) if r["is_primary"] and measures(r, topic) and r["classification"] in classes), None)
         if r is None:
             return None
         return {"ref": r["event_id"], "seq": seq[r["event_id"]], "instance": r["instance_id"],
@@ -684,14 +707,15 @@ def what_explaining_did(events: list[dict], topic: str, *, as_of_seq: int, withd
 def how_to_explain(events: list[dict], topic: str, *, as_of_seq: int, here: str, possible=(), used=(), lost: bool = False,
                    withdrawn=()) -> dict | None:
     """How to explain an idea to this learner now, from what explaining it did before (pure). None when no
-    earlier exercise says anything about it, or a definition has not failed: then she teaches as always.
+    earlier exercise says anything about it, or no explanation has failed: then she teaches as always.
     `here`: the exercise on screen; `possible`: the ways it can be explained there; `used`: the ways
     already used on it; `lost`: they say they are lost now.
-      a new question on the skill right at first try, without help, since they last were confused
+      a new question on the idea right at first try, without help, since they last were confused
                                           -> less help: what it is in a sentence, and they look themselves
-      a definition had left them confused -> a new example where the last one was clear to them;
-                                             their own list where nobody knows whether it was, where it was
-                                             not, or where they missed a question on the skill since
+      an explanation had left them confused -> the way that was clear to them, whichever it was (a new
+                                             example, a picture ...); their own list where nobody knows of
+                                             one, or where they missed a question on the idea since; and
+                                             never a way that had failed
     That something came right later never counts for the explanation before it: one success cannot say
     what caused it. It only says that less help may be enough."""
     did = what_explaining_did(events, topic, as_of_seq=as_of_seq, withdrawn=withdrawn)
@@ -700,23 +724,24 @@ def how_to_explain(events: list[dict], topic: str, *, as_of_seq: int, here: str,
     said, right, missed = did["said"], did["right"], did["missed"]
     failed = {m for m, x in said.items() if x["reaction"] == "still_confused"}
     confused_at = max([x["seq"] for x in did["all"] if x["reaction"] == "still_confused"], default=0)
-    example, definition = said.get("example"), said.get("definition")
-    level = "full"
+    example = said.get("example")
+    level, clear = "full", None
     if right and not lost and "definition" not in used and right["instance"] != here and right["seq"] > max(confused_at, (missed or {}).get("seq", 0)):
         method, because, rests, level = "definition", "right_on_their_own", [right], "light"
-    elif "definition" not in failed:
+    elif not failed:
         return None
     else:
-        clear = bool(example) and example["reaction"] == "reports_understanding"
-        since = clear and missed is not None and missed["seq"] > example["seq"]
-        order = [*(["example"] if clear and not since else []), "board", "contrast", "picture", *(["example"] if not clear or since else [])]
+        clear = max((m for m, x in said.items() if x["reaction"] == "reports_understanding" and m != "definition"), key=lambda m: said[m]["seq"], default=None)
+        since = clear is not None and missed is not None and missed["seq"] > said[clear]["seq"]
+        others = [m for m in ("board", "contrast", "picture", "example") if m != clear]
+        order = [*others, clear] if since else [clear, *others]
         method = next((m for m in order if m in possible and m not in used and m not in failed), None)
         if method is None:
             return None
-        because = ("example_was_clear" if method == "example" and clear and not since else "missed_since" if since else
-                   "example_was_clear_used" if clear else "example_did_not_help" if "example" in failed else "example_unknown")
-        rests = [definition, *([example] if example else []), *([missed] if since else [])]
-    return {"version": HOW_VERSION, "topic": topic, "method": method, "level": level, "because": because, "evidence": [x["ref"] for x in rests],
+        because = ("missed_since" if since else "was_clear" if method == clear else "was_clear_used" if clear else
+                   "example_did_not_help" if "example" in failed else "example_unknown")
+        rests = [*sorted((x for m, x in said.items() if m in failed or m in (clear, "example")), key=lambda x: x["seq"]), *([missed] if since else [])]
+    return {"version": HOW_VERSION, "topic": topic, "method": method, "level": level, "because": because, "clear": clear, "evidence": [x["ref"] for x in rests],
             "instances": sorted({x["instance"] for x in rests}), "numbers": list(example["numbers"]) if example else [],
             "record": {"said": {m: x["reaction"] for m, x in sorted(said.items())},
                        **{k: None if x is None else "a_day_later" if x["later"] else "within_a_day" for k, x in (("right_on_their_own", right), ("missed_on_their_own", missed))}}}

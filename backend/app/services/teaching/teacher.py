@@ -32,7 +32,7 @@ from ...models.teaching import (LearnerProfile, LearningEpisode, LearningEvidenc
                                 TeachingInstance, TeachingRun)
 from .. import curriculum
 from .. import misconceptions as mc
-from . import assessment, catalog, cost, decisions, placement_first, projection, tasks, turns
+from . import assessment, catalog, concepts, cost, decisions, placement_first, projection, tasks, turns
 from .contracts import DEFAULT_SCOPE
 
 ANSWERS = ("answer_graded", "probe_answered", "repair_performed")
@@ -291,6 +291,10 @@ PLACE_WORDS = {"start": "started the questions that find a starting point",
                "finish": "stopped the questions that find a starting point", "wish": "came from another unit's card"}
 
 
+def _idea_words(topic: str | None) -> str:
+    return concepts.TOPICS[topic].name if topic in concepts.TOPICS else str(topic)
+
+
 def _unit_words(unit_id: str | None) -> str:
     n = next((i for i, u in enumerate(curriculum.UNITS, 1) if u.id == unit_id), None)
     return f"Unit {n} ({curriculum.UNITS[n - 1].title})" if n else "a unit"
@@ -350,7 +354,7 @@ def fact_words(e: TeachingEvent, titles: dict[str, str]) -> str:
         "item_closed": f"{title}: finished ({p.get('how') or 'closed'})",
         "run_started": ("opened the questions that find a starting point" if p.get("placement") else "started the plan"),
         "suggestion_dropped": "what had been chosen for next was dropped before it was on screen",
-        "explanation_feedback": (f"{title}: {REACTION_WORDS.get(p.get('reaction'), 'spoke of')} Mira’s explanation of a {p.get('topic')} "
+        "explanation_feedback": (f"{title}: {REACTION_WORDS.get(p.get('reaction'), 'spoke of')} Mira’s explanation of {_idea_words(p.get('topic'))} "
                                  f"({METHOD_WORDS.get(p.get('method'), p.get('method'))})"),
         "unit_chosen": f"chose {_unit_words(p.get('unit'))} on the map",
         "profile_shown": "had their learning profile on screen",       # the page said so: nothing the student did

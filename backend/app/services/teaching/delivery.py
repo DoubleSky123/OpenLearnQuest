@@ -32,7 +32,9 @@ bring about, how a name and an arrow behave, another list, one option after the 
                   student's picks do not have; or a place that was never true: "head points
                   to 20", "10 → 30", "the last node is 20" on a list where, in no program
                   that was run for this question, a name or an arrow ever led there (TA6.6 F).
-                  A sentence with "if", "should", "not" and the like is not read as a claim
+                  A sentence with "if", "should", "not" and the like is not read as a claim.
+                  Or a statement about lists in general that the catalog rules out: "NULL is
+                  another node", "the order does not matter" (misstatements.contradicts)
   overclaim       mastery, a score or a label about the student ("you've mastered",
                   "careless", "90%")
   vague           an empty prompt ("What do you think?", "Try again", "the other lines")
@@ -51,6 +53,8 @@ evaluation, TA6.5 phase E). Every check is a pure function of the line and the
 from __future__ import annotations
 
 import re
+
+from . import concepts, misstatements
 
 MAX_TEXT = 900
 MAX_QUESTION = 240
@@ -162,11 +166,14 @@ def _distinct(token: str) -> bool:
 
 def _has(code: str, text: str) -> bool:
     """Is this code in the text, whole (spaces and backticks aside)? `head` is not in `head.next`."""
+    rx = _code(code)
+    return bool(rx) and re.search(rx, str(text or "").replace("`", "")) is not None
+
+
+def _code(code: str) -> str:
+    """The pattern of this code, whole; empty for none."""
     atoms = re.findall(r"\w+|[^\w\s]", str(code or "").replace("`", "").rstrip("; "))
-    if not atoms:
-        return False
-    rx = r"(?<![\w.])" + r"\s*".join(map(re.escape, atoms)) + r"(?![\w(])(?!\.\w)"
-    return re.search(rx, str(text or "").replace("`", "")) is not None
+    return r"(?<![\w.])" + r"\s*".join(map(re.escape, atoms)) + r"(?![\w(])(?!\.\w)" if atoms else ""
 
 
 def _gives(text: str, token: str) -> bool:
@@ -415,7 +422,8 @@ def leaks(text: str, g: dict) -> str | None:
     return None if g.get("open_book") else _unsafe(text, g)
 
 
-def _ungrounded(text: str, g: dict) -> str | None:
+def unknown(text: str, g: dict) -> str | None:
+    """A number or a name in code that is nowhere on this turn: not on their board, not in its small list."""
     allowed = set(g.get("numbers") or [])
     for m in _NUMBER.finditer(text):
         if int(m.group()) not in allowed:
@@ -473,6 +481,72 @@ def _wrong_claim(text: str, g: dict) -> str | None:
     return None
 
 
+_EARLIER = re.compile(r"^\W*first\b|\bat first\b|\bfirst\s+(?:is|points?|goes|on|at)\b|\bat the (?:start|beginning)\b|\b(?:before|starts?|started|began|begins?|was|were|had)\b", re.I)
+_BOX = r"(?:the\s+)?(?:node\s+|box\s+)?"
+
+
+def _wrong_step(text: str, g: dict) -> str | None:
+    """A sentence about this turn's small list that its run does not bear out (`g["example"]`). Its steps are
+    put into the reply by the server (guards.settle). What she says of them is held against the list as it
+    stood after the step quoted on that line, else from the step reached so far on: `_wrong_claim` only knows
+    that a name was there at some time, so two steps told the wrong way round would pass."""
+    ex = g.get("example") or {}
+    run, mine, numbers = ex.get("run") or [], set(ex.get("names") or []), {str(n) for n in ex.get("numbers") or []}
+    if not run:
+        return None
+    names = "|".join(sorted({k for f in run for k in f["points"]}, key=len, reverse=True))
+    goes = re.compile(rf"(?<![\w.])`?({names})`?\s+(?:[a-z]+\s+){{0,3}}?(?:from\s+{_BOX}{_SPOT}\s+)?(?:to|at|on|onto)\s+{_BOX}{_SPOT}"
+                      rf"(?:,?\s+(?:and\s+)?then\s+(?:[a-z]+\s+)?(?:to|at|on|onto)\s+{_BOX}{_SPOT})?") if names else None
+    holds = re.compile(rf"(?<![\w.])`?((?:{names})(?:\.next)?)`?\s+{_HOW}(?:holds?|gets?|becomes?|equals?|=)\s+{_SPOT}") if names else None
+
+    def at_step(f: dict, who: str):
+        """Where it leads then: a value, None for NULL, "" when it is not there yet."""
+        name, _, rest = who.partition(".")
+        spot = f["links"].get(who, "") if who.isdigit() else f["points"].get(name, "")
+        return f["links"].get(str(spot), "") if rest and spot not in ("", None) else "" if rest else spot
+
+    def claims(s: str):
+        for rx in (_POINTS, _IS_AT, _OUT_OF, *([holds] if holds else [])):
+            yield from ((m.start(), m.group(1), m.group(2), False) for m in rx.finditer(s))
+        for m in goes.finditer(s) if goes else ():
+            yield from ((m.start(k), m.group(1), m.group(k), k == 2) for k in (2, 3, 4) if m.group(k))      # "from" there: where it was
+        for m in _ARROWS.finditer(s):
+            spots = [x.strip("` ") for x in re.split(r"→|->", m.group())]
+            yield from ((m.start(), a, b, False) for a, b in zip(spots, spots[1:]) if b.isdigit() or b.upper() == "NULL")
+    at = 0
+    for line in text.split("\n"):
+        quoted = [(m.start(), i) for i, f in enumerate(run) if f["code"] for m in re.finditer(_code(f["code"]), line)]
+        begin = 0
+        for s in _sentences(line):
+            begin = line.find(s, begin)
+            early = bool(_EARLIER.search(s))
+            for pos, who, where, was in sorted(claims(s)):
+                known = who.partition(".")[0]
+                if not (known in mine or who in numbers or where in numbers and re.fullmatch(names or "(?!)", known)):
+                    continue                             # about their own list
+                if s.rstrip("`\"' ").endswith("?") or _NO_CLAIM.search(s[:pos]):
+                    continue
+                want = int(who) if where == "itself" and who.isdigit() else None if where.upper() == "NULL" else int(where) if where.isdigit() else where
+                before = [q for q in quoted if q[0] < begin + pos]
+                spots = [at_step(f, who) for f in run]
+                there = [i for i, x in enumerate(spots) if x == want and x != ""]
+                if was:
+                    there = [i for i in there if i < len(run) - 1]
+                elif before:                             # the step quoted last (the same code can stand there twice)
+                    code = run[max(before)[1]]["code"]
+                    there = [i for i in there if run[i]["code"] == code]
+                elif early and len({x for x in spots if x != ""}) > 1:       # "first", "before": not where it is only at the end
+                    there = [i for i in there if i < len(run) - 1]
+                else:
+                    there = [i for i in there if i >= at]
+                if not there:
+                    return f"step:{who}→{where}"
+                at, early = there[0], False
+        if quoted:
+            at = max(at, max(i for _, i in quoted))
+    return None
+
+
 # moves that show the student's own exercise, or none at all: no answer to "show me on other numbers"
 NOT_ANOTHER_LIST = ("demonstrate", "hint", "offer")
 _KIND_WORDS = r"(?:(?:that(?:[’']?s| is)\s+)?(?:an?\s+)?(?:really\s+|very\s+)?(?:good|great|nice|fair|excellent|sharp)\s+(?:question|thinking|point|idea|thought)|sure|ok|okay|hi|let[’']?s see)"
@@ -484,10 +558,53 @@ _IS_LOST = re.compile(r"\b(?:unreachable|out of reach|los(?:e|es|t|ing)|gone|no 
 _COUNTING = re.compile(r"^\s*\d+[.)]\s|\b(?:line|step|slot|position)\s+\d+", re.I | re.M)
 
 
-def _shows(text: str, values: list[int]) -> bool:
-    """Is this small list walked through: at least two of its numbers, not counting numbered lines?"""
+def names_list(text: str, values) -> bool:
+    """Does it speak of this small list: two of its numbers? That is no example yet (`explains`)."""
     said = {int(n) for n in _NUMBER.findall(_COUNTING.sub(" ", text))}
     return len(said & set(values)) >= 2
+
+
+_GOES_ON = re.compile(r"^\W*(?:it|its|that|this|there|they|from (?:there|it)|follow (?:it|that))\b", re.I)
+_LIKENED = re.compile(r"\b(?:is|are|it[’']s|works?|just|bit)\s+like\b|^like\b|\bthink of\b|\bimagine\b|\bpicture\s+(?:a|an|two|the|it)\b|\bas if\b", re.I)
+_SETS_APART = re.compile(r"\b(?:not|no|never|nothing|but|different\w*|instead|whereas|while|only|two|arrays?)\b|n[’']t\b", re.I)
+
+
+def explains(text: str, topic: str, method: str, shows: dict) -> bool:
+    """Is this idea really explained in this way in these words? Used for the way that was chosen, for the
+    list they asked to see and for what goes on record. `shows` (lesson_teacher.shows): what there
+    was to show, the server's own.
+      example   every step of the small list stands there with what it did, as it was run; numbers of
+                it, however many, are not the example
+      board     each thing looked up on their own list is said, who and where in one sentence (or in the next,
+                when that goes on about it), and the idea is spoken of
+      contrast  the two sides that get mixed up, set apart in one sentence or two that follow each other
+      picture   something of everyday life that it is likened to
+      definition  always: every other way says what it is, too"""
+    if method == "example":
+        ex = shows.get("example") or {}
+        return ex.get("idea") == topic and bool(ex["rows"]) and all(row in text for row in ex["rows"])
+    said = _sentences(text)
+    if method == "board":
+        pairs = (shows.get("board") or {}).get(topic)
+        near = [x if i + 1 == len(said) or not _GOES_ON.search(said[i + 1]) else f"{x} {said[i + 1]}" for i, x in enumerate(said)]
+        return bool(pairs) and bool(re.search(concepts.TOPICS[topic].asks, text, re.I)) and all(
+            any(_spoken(who, x) and _spoken(where, x) for x in near) for who, where in pairs)
+    if method == "contrast":
+        a, b = concepts.APART[topic]
+        near = [" ".join(said[i:i + 2]) for i in range(len(said))]
+        return any(_SETS_APART.search(x) and re.search(rf"(?<!\w)(?:{a})(?!\w)", x, re.I) and re.search(rf"(?<!\w)(?:{b})(?!\w)", x, re.I) for x in near)
+    if method == "picture":
+        return any(_LIKENED.search(x) for x in said) or len(concepts.pictured(topic) & set(re.findall(r"[a-z]+", text.lower()))) >= 2
+    return True
+
+
+def _spoken(what: str, text: str) -> bool:
+    return bool(re.search(rf"(?<![\w.]){re.escape(what)}(?![\w])", _COUNTING.sub(" ", text), re.I if what == "NULL" else 0))
+
+
+def explained(text: str, topic: str, shows: dict) -> str:
+    """The way this idea was explained in these words: what they add to saying what it is."""
+    return next((m for m in ("example", "board", "contrast", "picture") if explains(text, topic, m, shows)), "definition")
 
 
 def keeps(d: dict | None, must: dict) -> tuple[str, str] | None:
@@ -506,30 +623,15 @@ def keeps(d: dict | None, must: dict) -> tuple[str, str] | None:
                 return "ungrounded", "other_answer"
             if not any(_IS_LOST.search(s) for s in said):
                 return "vague", "what_happens"
-    if must.get("other_list") and not any(_shows(text, x) for x in must["other_list"]):
+    shows, how = must.get("shows") or {}, must.get("how")
+    if must.get("other_list") and not explains(text, shows["example"]["idea"], "example", shows):
         return "vague", "no_other_list"
-    if must.get("how") and not _in_that_way(text, must["how"]):
+    if how and not (explains(text, how["topic"], how["method"], shows) and (how["level"] != "light" or len(text.split()) <= LIGHT_WORDS)):
         return "vague", "not_the_way_chosen"
     return None
 
 
-LIGHT_WORDS = 70
-
-
-def _in_that_way(text: str, how: dict) -> bool:
-    """Was it explained in the way that was chosen? Read off the words that reach the student: an example
-    walks through the small list it was given, their board is `head` and the nodes it leads to, and the
-    other ways bring no list of their own. Less help is short as well."""
-    if how["method"] == "example":
-        return any(_shows(text, x) for x in how["lists"])
-    if any(_shows(text, x) for x in how["others"]):
-        return False
-    if how["method"] == "board":
-        said = {int(n) for n in _NUMBER.findall(_COUNTING.sub(" ", text))}
-        return bool(re.search(r"\bhead\b", text)) and set(how["board"]) <= said
-    if how["method"] == "contrast":
-        return bool(re.search(r"\b(?:arrow|link|next)\b", text, re.I)) and bool(re.search(r"\b(?:name|label|pointer|variable)\b", text, re.I))
-    return how["level"] != "light" or len(text.split()) <= LIGHT_WORDS
+LIGHT_WORDS = 70             # less help is short as well
 
 
 def answers(d: dict | None, g: dict, about=(), ideas=()) -> str | None:
@@ -541,7 +643,7 @@ def answers(d: dict | None, g: dict, about=(), ideas=()) -> str | None:
     if len(re.findall(r"[A-Za-z0-9_']+", said)) < ANSWER_WORDS:
         return "question_only"
     names = {n for n in g.get("names") or [] if len(n) > 2}
-    if not (CONCEPT.search(said) or names & set(_IDENT.findall(said)) or
+    if not (CONCEPT.search(said) or any(re.search(rx, said, re.I) for rx in ideas) or names & set(_IDENT.findall(said)) or
             {int(n) for n in _NUMBER.findall(said)} & set(g.get("numbers") or [])):
         return "no_fact"
     if (about or ideas) and not any(re.search(rf"(?<!\w){re.escape(a)}(?!\w)", said, re.I if a == "NULL" else 0) for a in about) \
@@ -608,12 +710,15 @@ def check(d: dict | None, g: dict, *, stuck: bool, needs_words: bool) -> tuple[s
             return "unsafe_content", unsafe
     elif _LINK.search(whole):
         return "unsafe_content", "markup"
-    ungrounded = _ungrounded(whole, g)
+    ungrounded = unknown(whole, g)
     if ungrounded:
         return "ungrounded", ungrounded
-    claim = _wrong_claim(whole, g)
+    claim = _wrong_claim(whole, g) or _wrong_step(d.get("text") or "", g)
     if claim:
         return "ungrounded", claim
+    false = misstatements.contradicts("\n".join(x for x in (d.get("title"), d.get("text"), d.get("question")) if x))
+    if false:                                               # of lists in general, not of this one: "NULL is another node"
+        return "ungrounded", f"false:{false}"
     if _OVERCLAIM.search(whole):
         return "overclaim", "words"
     vague = _vague(d, stuck=stuck, needs_words=needs_words)

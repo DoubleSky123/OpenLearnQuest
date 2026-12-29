@@ -5,8 +5,9 @@ the job of every line of every operation. DRAFT words: no teacher has read them 
 Two readers:
   tutoring.py      Group B's own fallback: when the model gives nothing usable, a student who
                    asked what a pointer is still gets told what a pointer is
-  the lesson input the model is handed the same notes for the ideas in play (`note`), so
-                   that a second explanation can take another way than the first
+  the lesson input the model is handed the same words for the ideas in play (`note`), so
+                   that a second explanation can take another way than the first, and the one
+                   small list of the turn (`example`), the same that the fallback shows
 
 Nothing here is an answer. A tiny list is never copied out of a book: it is run by
 pseudo_exec each time, and what each line changed is read off the run (`steps`), so a
@@ -20,7 +21,7 @@ from dataclasses import dataclass, field
 
 from .. import pseudo_exec as px
 
-VERSION = "co2"
+VERSION = "co6"          # co6: more of the words a beginner asks about an idea with ("alias", "unreachable", "a fake node"). co5: every idea can be shown on the student's own list (`BOARDS`), and has the two sides that get mixed up (`APART`)
 POOL = (4, 9, 2, 7, 5, 8, 3, 6, 1, 12, 14, 16, 18)       # the tiny lists' numbers: the first ones not on the board
 WAYS = ("words", "example", "picture", "contrast")        # in the order they are tried
 
@@ -66,7 +67,7 @@ _T = [
           "after it, or to NULL if there is none. These arrows are what holds the list together.",
           "Picture a treasure hunt. Each box holds a number and a slip that says where the next box is. Change one slip, "
           "and everyone who follows the trail from there ends up somewhere else.",
-          "`something.next = ...` changes the arrow inside one box. `name = ...` only puts a name on another box. The "
+          "A line that writes to `next` changes the arrow inside one box. A line that writes to a name only puts that name on another box. The "
           "first can take nodes out of the list or bring them in. The second leaves every arrow as it was.",
           (Tiny(3, ("p = head;", "p.next = NULL;"), "One arrow changed, the one out of {a}. {b} and {c} still exist, "
                                                     "but a walk from `head` no longer meets them."),
@@ -101,15 +102,15 @@ _T = [
           ("pointer", "reach")),
     Topic("node", "what a node is", r"\bnodes?\b|\bbox(?:es)?\b|\bcreatenode\b|\bnewnode\b",
           "A node is one box of the list. It holds a value and one arrow, `next`, to the box after it. `createNode` makes "
-          "a new box. That box is not in the list until an arrow, or `head`, leads to it.",
+          "a new box, and that box is not in the list until an arrow, or `head`, leads to it.",
           "A node is like a railway carriage: something inside, and one hook at the back. A new carriage on another "
           "track is not part of the train yet.",
-          "A node and the name that points to it are two things. `newNode` is the label on the box, not the box. Two "
+          "A node and the name that points to it are two things. The name is a label on the box, not the box. Two "
           "names can point to the same node, and it is still one node.",
           (Tiny(2, ("a = createNode({v});",), "The new box exists, but a walk from `head` still meets only {a} and {b}."),
            Tiny(1, ("a = createNode({v});", "b = a;"), "Two names, still only one new box.")),
           ("link", "alias")),
-    Topic("walk", "how a walk along the list works", r"\bloops?\b|\bwhile\b|\bwalk\w*\b|\btravers\w*\b|\bcurr\b|\bstops?\b|\bcondition\b",
+    Topic("walk", "how a walk along the list works", r"\bloops?\b|\bwhile\b|\bwalk\w*\b|\b(?:go|goes|going) (?:through|along) (?:the|a|all|every|each)\b|\btravers\w*\b|\bcurr\b|\bstops?\b|\bcondition\b",
           "To walk a list, put a name on the first node and keep moving it along the arrow, one node at a time. The "
           "condition of the loop is checked before every step: while it is true, the walk takes one more step. When it "
           "is false, the walk stops where it stands.",
@@ -120,7 +121,7 @@ _T = [
           (Tiny(3, ("p = head;", "while (p != NULL) p = p.next;"), "This walk went past the last node: `p` holds no node any more."),
            Tiny(3, ("p = head;", "while (p.next != NULL) p = p.next;"), "This walk stopped on {c}, because no node comes after it.")),
           ("before", "null")),
-    Topic("before", "why you stand on the node before", r"\b(?:nodes?|one|box|stand\w*|stop\w*|just|right)\s+before\b|\bbefore\s+(?:it\b|the\s+(?:node|one|position|last|target|spot|place)\b)|\bprevious\b|\bpredecessor\b|\bsecond[- ]to[- ]last\b|\bbehind\b",
+    Topic("before", "why you stand on the node before", r"\b(?:nodes?|one|box|stand\w*|stop\w*|just|right)\s+before\b|\bstand(?:ing)?\s+on\s+the\s+node\b|\bbefore\s+(?:it\b|the\s+(?:node|one|position|last|target|spot|place)\b)|\bprevious\b|\bpredecessor\b|\bsecond[- ]to[- ]last\b|\bbehind\b",
           "The arrows only go forward. The arrow that has to change belongs to the node before the place you are working "
           "on, so that is where the walk has to stop. From a node you cannot go back to the one before it.",
           "To take a carriage out of a train you work on the hook of the carriage in front of it, not on the carriage itself.",
@@ -129,7 +130,7 @@ _T = [
           (Tiny(3, ("p = head;", "p.next = p.next.next;"), "`p` stood on {a}, the node before {b}. That was enough to take {b} out."),),
           ("walk", "link")),
     Topic("reach", "how to check what can still be reached",
-          r"\breach\w*\b|\bstill (?:get|find|see)\b|\blos[et]\w*\b|\bget lost\b|\bdisappear\w*\b|\bgone\b|\bhow (?:can|do) i check\b|\bout of reach\b",
+          r"\breach\w*\b|\bunreach\w*\b|\bstill (?:get|find|see|(?:in|part of) (?:the|my|a) (?:linked )?list)\b|\blos[et]\w*\b|\bget lost\b|\bdisappear\w*\b|\bgone\b|\b(?:nothing|no (?:arrow|name|pointer)) (?:points|leads) (?:to|there)\b|\bhow (?:can|do) i check\b|\bout of reach\b",
           "Walk the list by hand. Put a finger on the node `head` points to, say its value, follow its arrow, and go on "
           "until you meet NULL. Every value you said is still in the list. A node you never came to is out of reach, "
           "unless some other name still points to it.",
@@ -141,29 +142,29 @@ _T = [
            Tiny(3, ("p = head;", "p.next = NULL;"), "Walk from `head`: {a}, then NULL. {b} and {c} are out of reach, although nothing deleted them.")),
           ("order", "link")),
     Topic("order", "why the order of the lines matters", r"\border\b|\bfirst\b|\bbefore\b|\bafter\b|\bearlier\b|\blater\b|\bsequence\b",
-          "Each line works on what the lines before it left. A node stays in reach only while a name or an arrow leads "
+          "Each line starts from what the lines before it left. A node stays in reach only while a name or an arrow leads "
           "to it. So a line that changes the last way to a node has to wait until something else holds on to that node.",
           "When you move along a climbing wall you take the new hold first and let go of the old one afterwards. The "
           "other way round you fall, even if both moves are right.",
-          "The same lines in another order can give another list. A line is never right or wrong by itself, only at its "
+          "The same lines in another order can give another list. So no line can be judged by itself, only at its "
           "place: ask what the names point to at the moment it runs.",
           (Tiny(2, ("head = NULL;", "p = head;"), "By the time `p` was set, `head` had already let go. {a} and {b} are out of reach."),
            Tiny(2, ("p = head;", "head = NULL;"), "Here `p` took hold first, so {a} and {b} can still be reached.")),
           ("reach", "save")),
     Topic("alias", "what it means when one node has two names",
-          r"\btwo (?:names|pointers|variables)\b|\bsame node\b|\bboth (?:names|pointers|point)\b|\bcop(?:y|ies|ied)\b|\breassign\w*\b|\bother name\b",
+          r"\balias(?:es|ed|ing)?\b|\b(?:two|2|several|second|many) (?:different )?(?:names?|pointers?|variables?|labels?)\b|\bsame node\b|\bboth (?:names|pointers|point)\b|\bcop(?:y|ies|ied)\b|\breassign\w*\b|\bother name\b",
           "Two names can point to the same node. Giving one of them a new place moves only that name, the other one still "
           "points where it did. What they share is the node: change its arrow through one name, and you see the change "
           "through the other name too.",
           "Two sticky notes on the same box. Move one note, and the other stays. Change what is inside the box, and both "
           "notes lead to the changed box.",
-          "`q = p` copies where `p` points. It makes no second node, and it does not tie the two names together: later "
-          "moves of `p` do nothing to `q`.",
+          "Giving a name the place of another one copies where that one points. It makes no second node, and it does not "
+          "tie the two names together: later moves of the one do nothing to the other.",
           (Tiny(2, ("p = head;", "q = p;", "p = p.next;"), "Moving `p` did nothing to `q`: it still points to {a}."),
            Tiny(2, ("p = head;", "q = p;", "q.next = NULL;"), "The arrow was changed through `q`. Look at {a} through `p`, and you find the same changed arrow.")),
           ("pointer", "link")),
-    Topic("save", "why a node is saved in a spare name", r"\btemp\b|\bsav(?:e|es|ed|ing)\b|\bkeep(?:s|ing)?\b|\bhold(?:s|ing)?\b|\bspare\b",
-          "`temp` is a spare name. It takes hold of a node just before the only arrow or name that leads there is "
+    Topic("save", "why a node is saved in a spare name", r"\btemp\b|\bsav(?:e|es|ed|ing)\b|\bkeep(?:s|ing)?\b(?! (?:its|their|going|trying|moving|walking|seeing|getting|asking|track))|\b(?:extra|spare) (?:pointer|name|variable|label)s?\b|\bhold(?:s|ing)?\b|\bspare\b",
+          "A spare name takes hold of a node just before the only arrow or name that leads there is "
           "changed. It copies nothing and changes nothing: it is a second way to reach the same node.",
           "It is like keeping a thumb in a book while you turn to another page. The thumb changes nothing, but it is how "
           "you get back.",
@@ -181,7 +182,7 @@ _T = [
           (Tiny(2, ("p = head.next;", "head.next = NULL;", "free(p);"), "First nothing in the list leads to {b} any more, then its memory goes."),
            Tiny(2, ("free(head.next);",), "{b}’s memory is gone, but the arrow out of {a} still leads there. Following it is an error.")),
           ("save", "link")),
-    Topic("cycle", "how a loop in a list is found", r"\bcycles?\b|\bloops? back\b|\bslow\b|\bfast\b|\bcircle\b|\bmeet\b|\bround\b",
+    Topic("cycle", "how a loop in a list is found", r"\bcycles?\b|\bloops? back\b|\b(?:find|finds|finding|detect|detects|detecting|has|have) (?:a |the )?loops?\b|\bloops? in (?:a|the|my|this) (?:linked )?list\b|\bslow\b|\bfast\b|\bcircle\b|\bmeet\b|\bround\b",
           "A list has a cycle when an arrow leads back to an earlier node. A walk along it never meets NULL. One name "
           "moves one node at a time, the other two. Without a cycle the faster one reaches the end. With a cycle both go "
           "round, and the faster one comes to the same node as the slower one.",
@@ -201,7 +202,7 @@ _T = [
           (Tiny(4, ("s = head; f = head.next;", "s = s.next; f = f.next.next;"),
                 "One round: `s` stands on {b}, the last node of the first half, and `f` is at the end."),),
           ("cycle", "link")),
-    Topic("base", "why a function that calls itself needs a stop", r"\brecurs\w*\b|\bbase case\b|\bcall(?:s|ing)? itself\b|\balready sorted\b",
+    Topic("base", "why a function that calls itself needs a stop", r"\brecurs\w*\b|\bonly (?:has )?one node\b|\bbase case\b|\bcall(?:s|ing)? itself\b|\balready sorted\b",
           "A function that calls itself needs a case where it stops. A list with no node or one node is already sorted, "
           "so it can be given back as it is. Without that case the calls would never end.",
           "It is like opening nested dolls: you stop at the smallest one, because there is nothing left to open.",
@@ -209,7 +210,7 @@ _T = [
           (Tiny(2, (), "It is cut into {b} and {a}. Each half is one node, so each is sorted already and comes back as it is, still holding "
                        "that node. Then the two are joined: {a} → {b}. A half that came back with nothing would be missing here.", chains=("ba", "ab")),),
           ("halves", "merge")),
-    Topic("merge", "how two sorted lists are joined", r"\bmerg\w*\b|\bsmaller\b|\bsort(?:ed|ing)?\b|\bl1\b|\bl2\b|\bcompar\w*\b",
+    Topic("merge", "how two sorted lists are joined", r"\bmerg\w*\b|\bsorted halves\b|\bjoin(?:s|ed|ing)? (?:two|the two|both)\b|\bsmaller\b|\bsort(?:ed|ing)?\b|\bl1\b|\bl2\b|\bcompar\w*\b",
           "Both lists are sorted, so the smallest number that is left is always at the front of one of them. Compare only "
           "those two, hang the smaller one behind the result, and move on in the list it came from. When one list is used "
           "up, what is left of the other is already in order.",
@@ -218,7 +219,7 @@ _T = [
           (Tiny(4, (), "In front stand {b} and {a}: {a} is smaller, so it comes first. Now {b} against {c}: {b} comes next. Then {d} against {c}: "
                        "{c}. Only {d} is left, and it goes to the end: {a} → {b} → {c} → {d}.", chains=("bd", "ac", "abcd")),),
           ("dummy", "link")),
-    Topic("dummy", "what the dummy node is for", r"\bdummy\b|\bplaceholder\b|\banchor\b",
+    Topic("dummy", "what the dummy node is for", r"\bdummy\b|\b(?:fake|extra|0) (?:node|box)\b|\bnode in front of the (?:result|list|answer)\b|\bplaceholder\b|\banchor\b",
           "The dummy node is a placeholder in front of the result. With it the first real node is attached in the same "
           "way as every other one. It is not part of the answer: the real list begins right behind it.",
           "It is like the empty first page of a notebook: it is there so that every real page can be glued to one before it.",
@@ -233,8 +234,8 @@ _T = [
           (Tiny(3, ("p = head;", "for (int i = 0; i < 1; i++) p = p.next;"), "One step from position 0: `p` stands at position 1, on {b}."),),
           ("before", "walk")),
     Topic("keep", "what has to stay true after every line",
-          r"\bstay(?:s)? true\b|\binvariant\w*\b|\bproperty\b|\balways\b|\bafter each (?:change|line|step)\b",
-          "One thing should hold after every line: each node you still need can be reached from some name by following "
+          r"\bstay(?:s)? true\b|\binvariant\w*\b|\bproperty\b|\balways\b|\bafter (?:each|every) (?:change|line|step)\b|\blooks? broken\b",
+          "This should hold after every line: each node you still need can be reached from some name by following "
           "arrows. Check it after each change, not only at the end. If a node has no way in any more, that line came too "
           "early or its arrow leads to the wrong place.",
           "Like changing trains with children: before you move, make sure every hand is still being held.",
@@ -244,6 +245,11 @@ _T = [
           ("reach", "order")),
 ]
 TOPICS: dict[str, Topic] = {t.id: t for t in _T}
+# a mistake they keep making on the open step (`Open.mistake`, the idea behind it) -> the lists that show what it does,
+# before the idea's own. link: NULL where a line has to set an arrow
+MISTAKEN = {"link": (
+    Tiny(2, ("p = head;", "p.next = NULL;"), "At the start a walk from `head` met {a} and {b}. Now it stops at {a}: {b} still exists, but no arrow leads to it."),
+    Tiny(2, ("t = head.next;", "head.next = NULL;"), "A walk from `head` now stops at {a}. No arrow leads to {b} any more, only the name `t` still holds on to it."))}
 # the names on the boards, for "what is curr?": what each one stands for, never where it has to point
 NAMES = {
     "curr": "`curr` is short for “current”. It is the name that walks along the list and says which node you are looking at now.",
@@ -256,6 +262,99 @@ NAMES = {
     "l1": "`l1` is the name of the first list: it points to the node at its front, as `head` does when there is only one list.",
     "l2": "`l2` is the name of the second list: it points to the node at its front, as `head` does when there is only one list.",
 }
+
+
+@dataclass(frozen=True)
+class Board:
+    """An idea shown on the student's own list as it stands now. `{…}` = what was looked up there
+    (tutoring.on_board): a line that needs something their list has not got is not used. `says`: the
+    pairs that make it this explanation, "who → where"; `look`: what they can look for themselves."""
+    text: str
+    says: str
+    look: str | None = None
+
+
+# idea -> its lines, the first one that fits the list is taken. None for an idea: it has no such line
+BOARDS: dict[str, tuple[Board, ...]] = {
+    "pointer": (Board("On your board, `{front}` is a pointer: a name that tells you which node to look at. It tells you to start at {a}. Trace the arrow out "
+                      "of {a}: it leads to {a_to}. That arrow belongs to the node at {a}, not to `{front}`.", "{front} → {a}; {a} → {a_to}",
+                      "Follow `{front}` on your own board: which node does it tell you to look at?"),),
+    "link": (Board("On your list, the node at {a} has one arrow, its `next`, and it leads to {b}. Go on from node to node and you come to {end}. Its arrow "
+                   "leads to NULL, because no node comes after it.", "{a} → {b}; {end} → NULL", "On your own board, where does the arrow out of {a} lead?"),
+             Board("On your list, the node at {one} has one arrow, its `next`. It leads to NULL, because no node comes after {one}.", "{one} → NULL",
+                   "On your own board, where does the arrow out of {one} lead?")),
+    "list": (Board("Your own board shows one. `{front}` says where it begins: at {a}. From there the arrows lead on: {walked}. These nodes, joined by their "
+                   "arrows, are the linked list.", "{front} → {a}; {a} → {a_to}"),),
+    "null": (Board("On your list, follow the arrows from `{front}`: {walked}. The arrow out of {end} leads to NULL, because no node comes after {end}. "
+                   "NULL only says that the list ends there. It is not one more node.", "{end} → NULL"),
+             Board("On your board, `{empty}` holds NULL now. So the list has no node: there is no value to read there and no arrow to follow.", "{empty} → NULL")),
+    "head": (Board("On your list, `{head}` points to {a}, so the list begins there, and a walk goes {walked}. `{head}` itself is only the name. The node is the "
+                   "box with {a} in it.", "{head} → {a}", "On your own board, which node does `{head}` point to?"),
+             Board("On your board, `{empty}` holds NULL now. There is no first node, so the list is empty.", "{empty} → NULL")),
+    "node": (Board("On your list, {a} is in one node. That node holds two things: the value {a}, and one arrow, which leads to {b}. {b} is in a node of its "
+                   "own, with its own arrow.", "{a} → {b}", "On your own board, what does the first node hold, and where does its arrow lead?"),
+             Board("On your list, {one} is in one node. That node holds two things: the value {one}, and one arrow, which leads to NULL.", "{one} → NULL",
+                   "On your own board, what does the first node hold, and where does its arrow lead?")),
+    "walk": (Board("On your list, a walk starts at {a}, because `{front}` points there. One step follows the arrow out of {a} to {b}. Step by step it goes "
+                   "{walked}, and at NULL there is no node left to step to.", "{front} → {a}; {a} → {b}; {end} → NULL",
+                   "Walk your own list from `{front}`: which nodes do you meet before NULL?"),
+             Board("On your list, a walk starts at {one}, because `{front}` points there. The arrow out of {one} leads to NULL, so there is no second step.",
+                   "{front} → {one}; {one} → NULL", "Walk your own list from `{front}`: which nodes do you meet before NULL?"),
+             Board("On your list, a walk starts at {a}, because `{front}` points there. Step by step it meets {met}, and the arrow out of {last} leads back to "
+                   "{back}. So this walk never comes to NULL.", "{front} → {a}; {last} → {back}", "Walk your own list from `{front}`: which nodes do you meet?")),
+    "before": (Board("On your list, the arrow that leads to {only} is inside the node at {a}. And from {only} no arrow leads back to {a}. So to change what leads "
+                     "to {only}, you have to stand on {a}, the node before it.", "{a} → {only}", "On your own board, inside which node is the arrow that leads to {only}?"),),
+    "reach": (Board("Walk your own list from `{front}`: {walked}. Every node you meet can still be reached. You do not meet {out} on that walk: only the name "
+                    "`{out_name}` leads to it.", "{front} → {a}; {out} → {out_name}"),
+              Board("Walk your own list from `{front}`: {walked}. Every node you meet can still be reached. After a line has run, walk again in the same way: a "
+                    "node you no longer meet is out of reach, unless another name leads to it.", "{front} → {a}; {a} → {a_to}")),
+    "order": (Board("Every line finds your list as the lines before it left it. Right now `{front}` leads to {a}, and the arrow there leads to {a_to}. A line that "
+                    "runs after `{front}` moved finds another node there, and no longer {a}.", "{front} → {a}; {a} → {a_to}",
+                    "On your own board, which node does `{front}` lead to at this moment?"),),
+    "alias": (Board("On your board, `{twin1}` and `{twin2}` both point to {twin}. That is two names for one node. Move one of them, and the other still points to "
+                    "{twin}.", "{twin1} → {twin}; {twin2} → {twin}", "On your own board, which node has two names?"),
+              Board("On your board, `{front}` points to {a}, and no other name does. If a second name were put on {a} as well, there would be two names and still "
+                    "one node {a}. Moving one of them would leave the other on {a}.", "{front} → {solo}", "On your own board, does any node have two names?")),
+    "save": (Board("On your list, {only} is reached through the arrow out of {a}. If that arrow changes while no name holds {only}, {only} is out of reach. A spare "
+                   "name that took hold of {only} before that still leads to it.", "{a} → {only}", "On your own board, which arrow leads to {only}?"),),
+    "free": (Board("On your list, the arrow out of {a} leads to {b}. If `free` gave back the memory of {b} right now, that arrow would not change: it would lead to "
+                   "a node that must not be read any more.", "{a} → {b}", "On your own board, what still leads to {b}?"),),
+    "cycle": (Board("On your list, the arrow out of {last} leads back to {back}. A walk from `{front}` meets {met}, then {back} again, and so on. It never comes to "
+                    "NULL. That is a cycle.", "{last} → {back}", "Walk your own list from `{front}`: do you come to NULL, or back to a node you have met?"),
+              Board("On your list, a walk from `{front}` goes {walked}. It comes to NULL, so no arrow leads back to an earlier node, and there is no cycle.",
+                    "{end} → NULL", "Walk your own list from `{front}`: do you come to NULL, or back to a node you have met?")),
+    "halves": (Board("Your own list has {n} nodes: {walked}. Its first half is {half1}, its second half is {half2}. So when the faster name runs out of list, the "
+                     "slower one has to stand on {mid}, the last node of the first half.", "{mid} → {second}", "On your own list, which node is the last one of the first half?"),),
+    "base": (Board("Take your own list as one that has to be sorted: {walked}. It has {n} nodes, so it is cut. A piece with only one node, such as {a} alone, is "
+                   "already sorted. There the function stops and gives it back as it is.", "{a} → {b}", "How many nodes does your own list have, and would it have to be cut?"),),
+    "merge": (Board("In front of your two lists stand {l1} and {l2}. {small} is the smaller one, so it comes next in the result. Only the list it came from moves "
+                    "on, and then the two front nodes are compared again.", "{l1} → {l2}", "On your own board, which of the two front nodes is smaller?"),),
+    "dummy": (Board("On your board, `{dummy}` points to the placeholder, the box with {zero} in it. It stands in front of the result: the first real node is attached "
+                    "behind it, and the real list begins there.", "{dummy} → {zero}", "On your own board, what does `{dummy}` point to?"),),
+    "place": (Board("On your list, `{front}` points to {a}, so {a} is at position 0. One step along the arrow out of {a} is {b}, so {b} is at position 1.",
+                    "{front} → {a}; {a} → {b}"),),
+    "keep": (Board("Right now every node of your list can be reached: start at `{front}` and you walk {all}. Do the same walk after each line. If you no longer "
+                   "meet a node that you still need, that line came too early or its arrow leads to the wrong place.", "{front} → {a}; {a} → {a_to}"),),
+}
+# the two sides that get mixed up, as words: who sets them apart speaks of both in one sentence (delivery.explains)
+# what it is in one sentence, where the first sentence of `words` alone does not say it
+IN_SHORT = {
+    "null": "NULL means “no node”: an arrow that leads to NULL ends the list.",
+    "before": "The arrow that has to change belongs to the node before the place you are working on, and from a node you cannot go back.",
+    "reach": "Walk the list from its front, one arrow at a time: every node you meet can still be reached.",
+    "halves": "One name takes one step while the other takes two, so when the faster one runs out of list, the slower one stands at the middle.",
+    "keep": "Each node you still need can be reached from some name by following arrows: that has to stay true after every line.",
+}
+_NAME, _ARROW, _BOX = r"names?|labels?|pointers?|variables?", r"arrows?|links?|next", r"nodes?|box(?:es)?"
+APART: dict[str, tuple[str, str]] = {
+    "pointer": (_NAME, _ARROW), "link": (_NAME, _ARROW), "list": (r"arrays?", r"linked|arrows?|walk"), "null": (r"null|it", r"0|zero|empty node|delet\w*"),
+    "head": (r"head|names?", r"first node|nodes?"), "node": (_NAME, _BOX), "walk": (r"on a node|off the end|stepped off|last node", r"after (?:me|it|you)|last node|different places"),
+    "before": (r"behind|back|take out|remove", r"arrows?|way|before"), "reach": (r"out of reach|reach\w*|points? to|find", r"delet\w*|free|memory"),
+    "order": (r"lines?", r"another order|other order|by itself|its place"), "alias": (r"cop\w+|names?", r"second node|new node|together"),
+    "save": (r"sav\w+", r"mov\w+"), "free": (r"out of the list|arrows?|leading", r"memory|two jobs"), "cycle": (r"same node|meet\w*", r"numbers?|values?"),
+    "halves": (r"middle", r"split\w*|cut\w*|runs on"), "base": (r"stops?", r"sorts?"), "merge": (r"cop\w+", r"arrows?|nodes?"), "dummy": (r"dummy|0|placeholder", r"values?|read|answer"),
+    "place": (r"positions?", r"stops?|earlier|fewer"), "keep": (r"half-way|broken|normal", r"never|need\w*|normal"),
+}
 _ASKS = {t.id: re.compile(t.asks, re.I) for t in _T}
 # looked for in this order; what is more particular first ("two names" is not just "pointer")
 _FIND = ("alias", "keep", "reach", "cycle", "halves", "base", "dummy", "merge", "null", "save", "free", "before", "place",
@@ -267,6 +366,11 @@ def about(text: str | None, most: int = 3) -> list[str]:
     return [t for t in _FIND if text and _ASKS[t].search(text)][:most]
 
 
+def spans(topic: str, text: str) -> list[tuple[int, int]]:
+    """Where a sentence speaks of one idea."""
+    return [m.span() for m in _ASKS[topic].finditer(text)]
+
+
 def in_order(topics, text: str) -> list[str]:
     """The same ideas in the order the sentence names them."""
     return sorted(topics, key=lambda t: m.start() if (m := _ASKS[t].search(text or "")) else 10 ** 6)
@@ -274,7 +378,7 @@ def in_order(topics, text: str) -> list[str]:
 
 def in_short(topic: str) -> str:
     """What it is, in one sentence: before a picture or an example, so that the question is answered first."""
-    return re.split(r"(?<=[.!?])\s+(?=[A-Z`])", TOPICS[topic].words, maxsplit=1)[0]
+    return IN_SHORT.get(topic) or re.split(r"(?<=[.!?])\s+(?=[A-Z`])", TOPICS[topic].words, maxsplit=1)[0]
 
 
 def patterns(ideas) -> list[str]:
@@ -504,12 +608,15 @@ def _told_list(tiny: Tiny, values: list[int]) -> dict:
 
 def _fit(topic: str, open_lines, seen) -> list[Tiny]:
     secret = getattr(open_lines, "secret", ())
-    return [x for x in TOPICS[topic].tiny if not mirrors(x, open_lines, secret) and key(x) not in (seen or ())]
+    shows = MISTAKEN[topic] if getattr(open_lines, "mistake", None) == topic else ()
+    return [x for x in (*shows, *TOPICS[topic].tiny) if not mirrors(x, open_lines, secret) and key(x) not in (seen or ())]
 
 
 class Open(tuple):
-    """The lines still to be worked out (server-only), with the code only they have (`secret`)."""
+    """The lines still to be worked out (server-only), with the code only they have (`secret`) and the
+    idea behind the mistake they keep making there (`mistake`, tutoring.scene)."""
     secret: tuple[str, ...] = ()
+    mistake: str | None = None
 
     @classmethod
     def of(cls, lines, seen=(), also=()) -> "Open":
@@ -528,16 +635,47 @@ def key(tiny: Tiny) -> str:
 
 def example(topic: str, avoid=(), open_lines=(), seen=()) -> dict | None:
     """The first tiny list of an idea that does not show the line the student is working on, and
-    that they have not had on this exercise (`seen`)."""
+    that they have not had on this exercise (`seen`), run: {"idea", "key", "list", "values", "steps", "see", "frames"}."""
     fit = _fit(topic, open_lines, seen) if topic in TOPICS else []
-    return dict(steps(fit[0], avoid) or {}, key=key(fit[0])) if fit else None
+    ran = steps(fit[0], avoid) if fit else None
+    return dict(ran, idea=topic, key=key(fit[0])) if ran else None
 
 
-def example_text(ex: dict) -> str:
-    if not ex["steps"]:
-        return f"Take {'two tiny lists' if ' and ' in ex['list'] else 'a tiny list'} with other numbers: {ex['list']}.\n{ex['see']}"
-    rows = "\n".join(f"{i}. `{s['code']}` → {s['then']}." for i, s in enumerate(ex["steps"], 1))
-    return f"Take a tiny list with other numbers: {ex['list']}.\n{rows}\n{ex['see']}"
+def example_text(ex: dict, intro: bool = True, see: bool = True) -> str:
+    """The list, what the run did after every step, and what to take from it: the only place these steps are written."""
+    first = f"Take {'two tiny lists' if ' and ' in ex['list'] else 'a tiny list'} with other numbers: {ex['list']}."
+    rows = [f"{i}. `{s['code']}` → {s['then']}." for i, s in enumerate(ex["steps"], 1)]
+    return "\n".join([*([first] if intro else []), *rows, *([ex["see"]] if see or not rows else [])])
+
+
+def run_of(ex: dict) -> list[dict]:
+    """The run, step by step: [{"code" (None before the first), "points": {name: value}, "links": {value: value}}]."""
+    return [{"code": st["code"] if st else None, "points": {k: value.get(v) for k, v in f["pointers"].items()},
+             "links": {str(n["value"]): value.get(n["next"]) for n in f["nodes"]}}
+            for st, f in zip((None, *ex["steps"]), ex["frames"]) for value in [{n["id"]: n["value"] for n in f["nodes"]}]]
+
+
+def on_board(topic: str, found: dict) -> dict | None:
+    """The idea on their own list, from what was looked up there: {"text", "says": [(who, where)], "look"}."""
+    for b in BOARDS.get(topic, ()):
+        try:
+            return {"text": b.text.format_map(found), "says": [tuple(x.strip() for x in p.split("→")) for p in b.says.format_map(found).split(";")],
+                    "look": b.look.format_map(found) if b.look else None}
+        except KeyError:
+            continue
+    return None
+
+
+def pictured(topic: str) -> frozenset[str]:
+    """The everyday words of an idea's picture: those that no explanation in words uses."""
+    return _words(TOPICS[topic].picture) - _PLAIN_WORDS
+
+
+def _words(s: str) -> frozenset[str]:
+    return frozenset(w for w in re.findall(r"[a-z]+", s.lower()) if len(w) > 3)
+
+
+_PLAIN_WORDS = _words(" ".join(f"{t.words} {t.contrast} {' '.join(x.see for x in t.tiny)}" for t in _T)) | {"think", "picture", "like", "look", "says", "were", "they"}
 
 
 def ways(topic: str, open_lines=(), seen=()) -> tuple[str, ...]:
@@ -552,34 +690,29 @@ def explain(topic: str, way: str, avoid=(), open_lines=(), seen=()) -> str | Non
         return None
     if way == "example":
         ex = example(topic, avoid, open_lines, seen)
-        return example_text(ex) if ex and ex.get("list") else None
+        return example_text(ex) if ex else None
     return {"words": t.words, "picture": t.picture, "contrast": t.contrast}.get(way)
 
 
-def note(topic: str, avoid=(), open_lines=(), seen=()) -> dict:
-    """The same for the model: true words and a run list it may use, never an answer."""
+def note(topic: str) -> dict:
+    """The same words for the model, never an answer. The list to show is not here: there is one a turn."""
     t = TOPICS[topic]
-    out = {"idea": topic, "name": t.name, "in_words": t.words, "often_mixed_up": t.contrast, "picture": t.picture}
-    ex = example(topic, avoid, open_lines, seen)
-    if ex and ex.get("list"):
-        out["tiny_example"] = {"list": ex["list"], "steps": ex["steps"], "see": ex["see"], "frames": ex["frames"], "key": ex["key"], "values": ex["values"]}
-    return out
+    return {"idea": topic, "name": t.name, "in_words": t.words, "often_mixed_up": t.contrast, "picture": t.picture}
 
 
-def true_places(notes, known: dict) -> dict:
-    """`known` (lesson_teacher.true_places: where names and arrows ever led) with the tiny lists of
-    these notes: what they show is true as well."""
+def true_places(ex: dict | None, known: dict) -> dict:
+    """`known` (lesson_teacher.true_places: where names and arrows ever led) with this turn's small
+    list: what its run shows is true as well."""
     points, links = ({k: list(v) for k, v in known[x].items()} for x in ("points", "links"))
 
     def add(into: dict, name: str, value) -> None:
         have = into.setdefault(name, [])
         if value not in have:
             have.append(value)
-    for n in notes or ():
-        for f in (n.get("tiny_example") or {}).get("frames") or ():
-            value = {x["id"]: x["value"] for x in f["nodes"]}
-            for name, nid in f["pointers"].items():
-                add(points, name, value.get(nid))
-            for x in f["nodes"]:
-                add(links, str(x["value"]), value.get(x["next"]))
+    for f in (ex or {}).get("frames") or ():
+        value = {x["id"]: x["value"] for x in f["nodes"]}
+        for name, nid in f["pointers"].items():
+            add(points, name, value.get(nid))
+        for x in f["nodes"]:
+            add(links, str(x["value"]), value.get(x["next"]))
     return {"points": points, "links": links}

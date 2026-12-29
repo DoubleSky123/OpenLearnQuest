@@ -3741,7 +3741,7 @@
     "revision": 5,
     "instance_id": "ti_5a0000000000000000000006",
     "intent": "explain",
-    "text": "Thanks for saying so. Let’s look at it in another way. A node is one box of the list. It holds a value and one arrow, `next`, to the box after it. `createNode` makes a new box. That box is not in the list until an arrow, or `head`, leads to it.",
+    "text": "Thanks for saying so. Let’s look at it in another way. A node is one box of the list. It holds a value and one arrow, `next`, to the box after it. `createNode` makes a new box, and that box is not in the list until an arrow, or `head`, leads to it.",
     "anchor": {
      "kind": "slot",
      "id": "line0"
@@ -4462,7 +4462,7 @@
     },
     "buttons": [],
     "title": "A tiny example",
-    "help_id": "th_5a0000000000000000000031",
+    "help_id": "th_5a0000000000000000000032",
     "answers_question": true
    },
    "lesson": {
@@ -4660,13 +4660,13 @@
     },
     "buttons": [],
     "title": "Another way to see it",
-    "help_id": "th_5a000000000000000000003a",
+    "help_id": "th_5a000000000000000000003c",
     "video": {
      "id": "PsTvZ_htHT8",
      "title": "Linked Lists Explained Visually",
      "url": "https://www.youtube.com/watch?v=PsTvZ_htHT8",
      "focus": "The overall shape of a singly linked list — head, the chain of next pointers, and null at the end",
-     "help_id": "th_5a000000000000000000003c"
+     "help_id": "th_5a000000000000000000003e"
     },
     "answers_question": true
    },
@@ -5301,9 +5301,9 @@
     "other_orders": false,
     "idea": {
      "name": "what a node is",
-     "text": "A node is one box of the list. It holds a value and one arrow, `next`, to the box after it. `createNode` makes a new box. That box is not in the list until an arrow, or `head`, leads to it."
+     "text": "A node is one box of the list. It holds a value and one arrow, `next`, to the box after it. `createNode` makes a new box, and that box is not in the list until an arrow, or `head`, leads to it."
     },
-    "help_id": "th_5a0000000000000000000045"
+    "help_id": "th_5a0000000000000000000048"
    },
    "thread": [
     {
@@ -5400,7 +5400,7 @@
     },
     "buttons": [],
     "title": "The whole solution",
-    "help_id": "th_5a0000000000000000000045"
+    "help_id": "th_5a0000000000000000000048"
    },
    "lesson": {
     "operation": "insertAtHead",
@@ -5586,9 +5586,9 @@
     "other_orders": false,
     "idea": {
      "name": "what a node is",
-     "text": "A node is one box of the list. It holds a value and one arrow, `next`, to the box after it. `createNode` makes a new box. That box is not in the list until an arrow, or `head`, leads to it."
+     "text": "A node is one box of the list. It holds a value and one arrow, `next`, to the box after it. `createNode` makes a new box, and that box is not in the list until an arrow, or `head`, leads to it."
     },
-    "help_id": "th_5a0000000000000000000045"
+    "help_id": "th_5a0000000000000000000048"
    },
    "thread": [
     {
@@ -5867,9 +5867,9 @@
     "other_orders": false,
     "idea": {
      "name": "what a node is",
-     "text": "A node is one box of the list. It holds a value and one arrow, `next`, to the box after it. `createNode` makes a new box. That box is not in the list until an arrow, or `head`, leads to it."
+     "text": "A node is one box of the list. It holds a value and one arrow, `next`, to the box after it. `createNode` makes a new box, and that box is not in the list until an arrow, or `head`, leads to it."
     },
-    "help_id": "th_5a0000000000000000000045"
+    "help_id": "th_5a0000000000000000000048"
    },
    "thread": [
     {

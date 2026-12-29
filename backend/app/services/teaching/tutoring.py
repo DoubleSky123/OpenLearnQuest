@@ -34,9 +34,9 @@ import time
 from dataclasses import dataclass, replace
 
 from .. import pseudo_exec as px
-from . import baseline, chain, concepts, grading, questions
+from . import baseline, chain, concepts, delivery, grading, questions
 
-VERSION = "t4"                   # t4: how an idea is explained can be chosen from earlier lessons (`_as_chosen`); "what if this moved there" is answered yes or no
+VERSION = "t8"                   # t8: a question is about what stands behind its "what is", "how does", "explain"; "in a linked list" only says where (`_idea_asked`). t7: how an idea is explained next goes for every idea of the catalog, on their own list too (`on_their_board`); what a reply is put on record as is read off its words (`taught_by`). t6: NULL again and again where an arrow is set decides the small list (`_null_again`). t5: one small list a turn, for her own words, the model and the checks (`one_example`). t4: how an idea is explained can be chosen from earlier lessons (`_as_chosen`); "what if this moved there" is answered yes or no
 LOG_KEEP = 16                    # moments of the conversation kept for the exercise
 WORDS_KEEP = 8                   # the student's own sentences held in memory for the exercise
 WORDS_CHARS = 500
@@ -100,7 +100,7 @@ _STILL = re.compile(r"\bstill\b|\bagain\b|\beven (?:after|now|with)\b|\bsame (?:
 _DEFINES = re.compile(r"\bwdym\b|\bwhat(?:[’']?s| is| are| does| do| exactly)\b|\bmean(?:s|ing)?\b|\bdefin(?:e|ition)\b|\bwhat an?\b|\bexplain\s+(?:what\s+)?(?:a|an|the)?\s*\w+\s*[.?!]*$", _F)
 _NOT_DEFINES = re.compile(r"\bwhat (?:is|[’']s) (?:wrong|the (?:problem|matter|difference|answer|point))\b|\bwhat (?:do|should|can|will|would) i\b|\bwhat (?:does|did) my\b", _F)
 _EXAMPLE = re.compile(
-    r"\bexamples?\b|\bdemonstrat\w*\b|\b(?:other|different|smaller|new|simple) (?:numbers|values|list)\b|\b(?:smaller|simpler|easier|tiny|tinier)\b|"
+    r"\bexamples?\b|\bdemonstrat\w*\b|(?<!gives a )(?<!give a )(?<!makes a )(?<!make a )(?<!get a )\b(?:other|different|smaller|new|simple) (?:numbers|values|list)\b|\b(?:smaller|simpler|easier|tiny|tinier)\b|"
     r"\banother list\b|\b(?:small|tiny|short|easy|simple)\s+(?:one|case|version)\b|\b(?:draw|picture|diagram|visuali[sz]e)\b|\bstep by step\b|\bone (?:small |little |single )?(?:step|change|thing)\b|"
     r"\bwalk me through\b|\bshow me (?:how|what|a|an|one|two)\b|\bshow what happens\b", _F)
 _CLAIM = re.compile(r"\b(?:i see|(?:got|get) it|o+h+|a+h+|ok|okay|right)\b[,.!: ]+(?:so|then)\b|\bi (?:think|thought|guess|guessed|believe|assume[ds]?|figured?|picked|chose|expected|would say)\b|"
@@ -132,7 +132,7 @@ _A_THING = re.compile(r"\b(?:nodes?|box(?:es)?|numbers?|values?|rest|list|tail|p
 _LOST_WHAT = re.compile(r"\s+(?:the|my|a|an|all|it|them|node|nodes|everything|\d+)\b", _F)
 _PHRASES = re.compile(
     r"\b(?:understand|understood|know|get|got|see|learn(?:ed|t)?|remember|follow)\s+(?:absolutely\s+|basically\s+|almost\s+)?nothing\b|"
-    r"\bnothing\s+(?:makes?|is making|clicks?|clicked|helps?|helped|works?|worked|you\b)|\bstill\s+nothing\b|^\s*nothing[\s.!]*$|"
+    r"\bnothing\s+(?:makes?|is making|clicks?|clicked|helps?|helped|works?|worked|you\b)|\bstill\s+nothing\b|^\s*nothing[\s.!]*$|\bwhile\s+(?:i|we|you|im|it)\b|"
     r"^\W*(?:(?:ok(?:ay)?|so|and|now)\W+)?next\W*$|\bkeep\s+(?:going|trying|it up)\b|\bback\s+later\b|\btoo\s+(?:fast|slow)\b|\bslow(?:er|ly)\b|\bslow down\b|"
     r"\b(?:do|go|doing)\s+next\b|\bnext\s+(?:step|question|one|time|hint|exercise|lesson|thing)\b|\bfirst\s+(?:time|of all|off)\b|\bat first\b|\bin the first place\b|"
     r"\b(?:never|haven[’']?t|not)\s+(?:\w+\s+){0,4}?before(?=\s*(?:[.!?,;]|$))|"
@@ -225,6 +225,7 @@ class Reading:
     settled: tuple[str, ...] = ()            # ideas they say they have got, next to what they still ask ("*": the last one explained)
     no_questions: bool = False               # "stop asking me questions"
     still_there: int | str | None = None     # "did I lose node 7?", "is anything gone?" (all): the board says
+    asks_idea: bool = False                  # it asks about one idea itself, not about a step: `topics` is that idea
 
     def has(self, *kinds: str) -> bool:
         return any(k in self.kinds for k in kinds)
@@ -465,20 +466,130 @@ def read(text: str | None, names=(), options=(), last: str | None = None) -> Rea
         return Reading(("chat",), says=("break", None) if _BREAK.search(t) else None)
     got, rest = _settled(t)
     if not got or not rest:
-        return replace(_read(t, names, options, last), settled=got, no_questions=quiet)
+        r = _read(t, names, options, last)
+        return replace(_not_asked(r) if got else r, settled=got, no_questions=quiet)
     names = tuple(n for n in names if re.search(rf"(?<!\w){re.escape(str(n))}(?!\w)", rest))
     r = _read(rest, names, options, last)
     if r.kinds == ("other",) and r.topics:              # "pointers make sense, just not NULL"
         r = replace(r, kinds=("confused",))
     if r.kinds == ("other",) and "?" not in rest and not _NEEDS_IT.search(rest):      # nothing more is asked
-        return replace(_read(t, names, options, last), settled=got, no_questions=quiet)
+        return replace(_not_asked(_read(t, names, options, last)), settled=got, no_questions=quiet)
     return replace(r, settled=tuple(x for x in got if x not in r.topics), no_questions=quiet)
+
+
+def _not_asked(r: Reading) -> Reading:
+    """"I get what NULL means now", "I already know what a list is, let's go on": the "what" in it asks nothing."""
+    if not r.has("definition"):
+        return r
+    kinds = tuple(k for k in r.kinds if k != "definition")
+    return replace(r, kinds=kinds if "understood" in kinds else (*kinds, "understood"), asks_idea=False)
+
+
+_TWO = re.compile(r"\b(?:and|or|vs|versus|differen\w*|between|than|compared?)\b", _F)
+_THIS_STEP = re.compile(r"\b(?:should|must|would|could|here|now|this|these|those|my|option|choice|block|exercise|question|answer)\b|"
+                        r"\bthat\b(?!\s+(?:every|each|an?|the|is|isn|are|has|have|it|always|holds?|points?|leads?|goes|you|we|i|there)\b)", _F)
+
+
+# where it is asked about, not what: "in a linked list", "in this code"
+_WHERE = re.compile(r"\s*\b(?:this|the)\s+(?:code|program)\b|(?<!\bstill)(?<!\bstill )\s*\b(?:in|inside|within|of|on|for|with|from|about|after)\s+(?:(?:a|an|the|this|that|my|your|our|these)\s+)?(?:(?:singly|normal|simple)\s+)?"
+                    r"(?:linked[- ]?lists?(?:\s+(?:code|program|merge|exercise))?|lists?|code|programs?|programming|exercise|lesson)\b(?!\s+(?:node|merge)\b)|\bin\s+the\s+middle\s+of\s+(?:the|this|my)\s+(?:code|program)\b|\bwhat\s+should\s+(?:i|we|you)\s+check\b", _F)
+# what a question is about stands right behind "what is", "explain", "I don't get"
+_ABOUT = re.compile(
+    r"\bwhat(?:[’']?s|\s+(?:exactly\s+|actually\s+|even\s+)?(?:is|are|does|do))\s+(?:meant\s+by\s+)?(?P<a>.+)|"
+    r"\b(?:explain|define|describe|meaning\s+of|definition\s+of|tell\s+me\s+(?:more\s+)?about|(?:confused|unsure|not\s+sure)\s+(?:about|by|what|how)|"
+    r"(?:don[’']?t|do\s+not|didn[’']?t|can[’']?t|cannot)\s+(?:\w+\s+)?(?:get|understand|know|see))\s+(?P<b>.+)|"
+    r"\b(?:how|why)\s+(?:does|do|is|are|did|can)\s+(?P<c>.+)|\b(?:what|how)\s+(?P<e>.+)", _F)
+_LEAD_IN = re.compile(r"^(?:(?:to\s+me|me|what|how|why|exactly|actually|really|even|is|are|does|do|we|you|have\s+to|need\s+to|need|call|use|there|the|a|an|meant\s+by|"
+                      r"(?:point|purpose|idea|job|use|role|meaning|definition|concept)\s+of|word|term)\s+)+", _F)
+# where the thing asked about ends: at a verb, or at a word that only says where or when
+_THEN = re.compile(r"(?:\([^)]*\))?\s+(?:is|are|does|do|did|means?|works?|looks?|has|have|gets?|comes?|happens?|used|called|supposed|in|inside|within|on|from|for|with|during|when|if|while|where|that|which|of|about|to|by|"
+                   r"actually|exactly|really|again|here|now)\b.*$|\([^)]*\)$", _F)
+_MEANS_WHEN = re.compile(r"\bwhat(?:[’']?s|\s+does|\s+is)\s+(?:it|that)\s+means?\s+(?:when|if|that|to|for)\b", _F)
+# a question for the whole idea that has no "what is" in it: "how does a linked list work", "explain NULL to me"
+_WHOLE = re.compile(r"\bhow\s+(?:does|do|is|are)\b[^.?!]*\b(?:work|works|function)\b|\bhow\b[^.?!]*\bworks?\s*[.?!]*$|\b(?:explain|describe|define|tell\s+me\s+(?:more\s+)?about)\b|"
+                    r"\b(?:don[’']?t|do\s+not|didn[’']?t|can[’']?t|cannot)\s+(?:\w+\s+)?(?:get|understand|know)\s+(?:(?:what|how|why)(?!\s+to\b)|the\s+(?:point|idea|purpose)\s+of)\b|\bhow\s+can\s+(?:one|a|two|an)\b|"
+                    r"\bwhy\s+(?:do|does)\s+(?:we|you|people|one)\s+(?:(?:have|need)\s+to\s+(?:call|use|have|write|save)|need\s+an?|use|call)\b|\bwhy\s+is\s+there\s+an?\b|\bhow\s+do(?:es)?\s+(?:a|an|every|each)\b|\bwhat\s+happens\s+(?:to|with)\s+an?\b|\bhow\s+is\s+an?\b[^.?!]*\bdifferent\s+from\b|\bwhy\s+(?:do|does)\s+(?:we|you|i|people|one|a\s+list)\s+(?:even\s+)?(?:need|use|have)\s+(?!to\b)|"
+                    r"^\W*(?:(?:so|but|ok|wait)\W+)?(?:is|are)\s+(?:an?\s+)?(?:\w+\s+)?\w+\s+(?:(?:just|really|also|always)\s+)*(?:the\s+same\s+as|like|the\s+first\s+node|an?)\b|\bdoes\s+(?:free|null|every|each)\b|\bstart\s+counting\b|"
+                    r"\bdo(?:es)?\s+(?:the\s+)?(?:positions?|index\w*|counting)\s+(?:start|begin|count)|\bdoes\s+it\s+(?:\w+\s+)?matter\s+(?:which|what|if|whether|in)\b|\bis\s+it\s+(?:ok|okay|fine|normal|bad|allowed)\s+(?:if|when)\b", _F)
+_OPEN_Q = re.compile(r"^\W*(?:(?:so|but|and|ok|okay|wait|hm+|then)[,\s]+)*(?:why|how|what)\b", _F)
+# ideas whose words speak of nothing else: any question about how or why is about the idea
+_OWN_WORDS = frozenset({"alias", "cycle", "halves", "base", "merge", "dummy", "place", "keep"})
+_OR_WHAT = re.compile(r"\bor\s+(?:something|what|not|more|just|is\s+it|\d+)\b[^.?!]*|\b\d+\s+or\s+\d+\b", _F)
+_MATTERS = re.compile(r"\bdoes\s+it\s+(?:\w+\s+)?matter\b[^.?!]*", _F)
+_WANTED = re.compile(r"\b(?:i|we)\s+(?:should|must|need|have\s+to|want\s+to)\s+(?:use|pick|choose|put|take|change)\b", _F)
+
+
+def _ideas_in(q: str) -> list[str]:
+    """The ideas a question names, without those whose words are only part of another one's: "two pointers" is
+    about one node with two names, "a loop in a list" not about a walk."""
+    spans = {x: concepts.spans(x, q) for x in concepts.about(re.sub(r"\([^)]*\)", " ", q), 19)}
+    out = [x for x, mine in spans.items() if not any(all(any(a <= c and d <= b and (a, b) != (c, d) for a, b in more) for c, d in mine) for y, more in spans.items() if y != x)]
+    if "alias" in out and {"cycle", "halves"} & set(out) and re.search(r"\btwo\b", q, _F):                  # "the two pointers meet"
+        out.remove("alias")
+    if "halves" in out and "cycle" in out and not re.search(r"\bcycles?\b|\bloops?\b|\bcircle\b", q, _F):         # the slow and the fast name find the middle too
+        out.remove("cycle")
+    return out
+
+
+def _subject(q: str) -> tuple[str, str] | None:
+    """(the one idea that stands where a question names its thing, those words): "What is a node" is about a
+    node, "what does the head pointer do" about `head`. None: none stands there, or two do."""
+    m = _ABOUT.search(q)
+    if m is None or _MEANS_WHEN.search(q):
+        return None
+    thing = _THEN.sub("", _LEAD_IN.sub("", re.sub(r"\bout of reach\b", "unreachable", next(x for x in m.groups() if x is not None), flags=_F).strip(" .?!,"))).strip()
+    thing = re.sub(r"\bslow and fast\b", "slow", thing, flags=_F)
+    if not thing or _TWO.search(thing) or _THIS_STEP.search(thing):
+        return None
+    ideas = _ideas_in(thing) or (["list"] if re.fullmatch(r"(?:singly\s+)?(?:linked[- ]?)?lists?", thing, _F) else [])
+    if len(ideas) > 1:                                      # "the `next` pointer", "a null pointer", "a linked list node", "the dummy node", "the head pointer"
+        ideas = [x for x in ideas if x not in ("pointer", "node", "list")] or [x for x in ideas if x == "node"] or ideas
+        ideas = [x for x in ideas if x not in _WEAK] or ideas
+    return (ideas[0], thing) if len(ideas) == 1 else None
+
+
+def _idea_asked(t: str, topics: list[str], names, defines: bool) -> str | None:
+    """The one idea they ask about. "What is a node in a linked list" is about a node: the rest says where. A
+    word like "node" gives way to an idea of its own ("what is the dummy node for"). For a question that is
+    no definition it has to be the very one the idea answers ("how a walk works", "why the order matters"), or
+    one for the whole idea ("explain NULL to me"), with nothing in it of this step."""
+    q = _WHERE.sub(" ", t)
+    if defines and len(topics) == 1:
+        return None if _WANTED.search(t) else topics[0]
+    q = _OR_WHAT.sub(" ", re.sub(r"\b(?:these|those|this|that)\s+(?=lines?\b[^.?!]*\border\b)", " ", q, flags=_F))
+    ideas = _ideas_in(q) or topics
+    whole = _WHOLE.search(q) is not None or bool({x for x in ideas if x not in _WEAK} and {x for x in ideas if x not in _WEAK and x != "list"} <= _OWN_WORDS
+                                                 and re.search(r"^\W*(?:(?:so|but|ok|okay|wait|and)\W+)*(?:what|why|how|(?:can|could)(?!\s+(?:we|i|you)\b)|does|do|is|are)\b|[.!?]\s*(?:what|why|how)\b", t, _F) and not _HINT.search(t))
+    if len(ideas) > 1 and _TWO.search(re.sub(r"\bslow and fast\b", "slow", q, flags=_F)) or _WANTED.search(t):
+        return None
+    if _THIS_STEP.search(re.sub(r"\bhow\s+does\s+(?:that|this|it)\s+work\b", " ", q, flags=_F)):
+        return None
+    word = re.search(r"\b(?:what|how|why)\b", q, _F)
+    fit = ideas if defines or whole else [x for x in ideas if word and concepts.TOPICS[x].name.split()[0] == word.group().lower()]
+    if set(fit) <= {"node", "head"} and set(ideas) - _WEAK - {"list"}:     # "what happens to a node when no arrow leads to it" is not about a node
+        fit = []
+    if _MEANS_WHEN.search(q):                               # "what does it mean when an arrow leads to NULL": the most particular one
+        fit = [x for x in fit if x not in _WEAK and x != "list"][:1] or fit
+
+    def own(some):                                          # a word like "node", "list" or "pointer" gives way to an idea of its own
+        return [x for x in some if x not in _WEAK and x not in ("list", "pointer")] or [x for x in some if x not in _WEAK and x != "list"] or [x for x in some if x != "list"] or some
+    each = [x for s in re.split(r"(?<=[.!?;])\s+", q) if (x := _subject(s))] if defines or whole else []
+    if len({thing for thing, _ in each}) > 1:               # two questions in one message, each about something else
+        return None
+    named = each[0] if each and (each[0][0] in ideas or each[0][0] not in concepts.about(q, 19)) else None
+    if named:
+        thing, words = named
+        other = own([x for x in _ideas_in(q.replace(words, " ")) if x not in _WEAK and x not in ("list", "pointer")]) if thing in _WEAK or thing == "list" else []
+        fit = other or [thing]
+    else:
+        fit = own(fit)
+    return fit[0] if len(fit) == 1 and all(fit[0] in concepts.about(n, 19) for n in names) else None
 
 
 def _read(t: str, names, options, last) -> Reading:
     kinds: list[str] = []
     own_way = bool(_NOT_TOLD.search(t)) or bool(re.search(r"\blet me (?:reason|think|try|work)\b", t, _F))
-    plain = _NOT_TOLD.sub(" ", t)
+    plain = _MATTERS.sub(" ", _NOT_TOLD.sub(" ", t))               # "does it matter which line goes first" asks for no answer
     topics = _ideas(t)
     cls = questions.classify(t)
     strong = [x for x in topics if x not in _WEAK]
@@ -514,7 +625,7 @@ def _read(t: str, names, options, last) -> Reading:
         kinds.append("example")
     if _ANIMATION.search(plain):
         kinds.append("animation")
-    verdict = _settle(t, topics)
+    verdict = _settle(t if "?" in t or not _OPEN_Q.match(t) else f"{t}?", topics)       # "why does the order matter", typed without the mark
     claim = bool(_CLAIM.search(t)) and (len(t.split()) >= 4 or "?" in t or bool(names)) and not ("unsure" in kinds and not topics and not names)
     if claim or verdict and verdict[0] != "asked":
         kinds.append("claim")
@@ -543,20 +654,26 @@ def _read(t: str, names, options, last) -> Reading:
     asks_name: tuple[str, ...] = ()
     if "definition" in kinds or _DEFINES.search(t) and not _NOT_DEFINES.search(t) and "why_wrong" not in kinds:
         asks_name = tuple(n for n in names if n in concepts.NAMES)[:2]
-        rest = _ideas(re.sub("|".join(rf"\b{n}\b" for n in asks_name), " ", t)) if asks_name else topics
+        rest = _ideas(_WHERE.sub(" ", re.sub("|".join(rf"\b{n}\b" for n in asks_name), " ", t))) if asks_name else topics
         if asks_name and "definition" not in kinds:
             kinds.append("definition")
         topics = concepts.in_order(rest or topics, t)
     if verdict and verdict[2] not in topics:
         topics = [verdict[2], *topics]
+    idea = _idea_asked(t, topics, names, "definition" in kinds) if ({"definition", "concept"} & set(kinds) or lost and _WHOLE.search(t)) and not (verdict or line or asks_name) else None
+    if idea:
+        topics = [idea]
+    elif "list" in topics and len(topics) > 1 and "list" not in _ideas(_WHERE.sub(" ", t)):          # "in a linked list" only says where
+        topics = [x for x in topics if x != "list"]
     wonders = _wonders(t) if where else None
-    pick = None if where else _proposed(plain, options)          # "what if it moved there" asks what would happen
+    general = idea and re.search(r"\bin\s+(?:an?|any|every)\s+(?:singly\s+)?(?:linked[- ]?)?list\b", t, _F)        # "why do we need `head` in a linked list" picks nothing
+    pick = None if where or general else _proposed(plain, options)          # "what if it moved there" asks what would happen
     there = None
     if _THERE.search(t):
         there = int(m.group()) if (m := re.search(r"\b\d+\b", t)) else "all" if _ANY.search(t) else None
     return Reading(tuple(kinds) or ("other",), tuple(topics[:3]), tuple(names), line,
                    reasoned=claim and (bool(_REASON.search(t)) or len(t.split()) >= 9), on_their_own=own_way,
-                   verdict=verdict, if_moved=where, wonders=wonders, proposes=pick, again_video=video and bool(_AGAIN.search(t)), asks_name=asks_name,
+                   verdict=verdict, if_moved=where, wonders=wonders, proposes=pick, again_video=video and bool(_AGAIN.search(t)), asks_name=asks_name, asks_idea=bool(idea),
                    says=None if where or verdict else _says(t), still_there=there, same=None if where or verdict else _same_as(t))
 
 
@@ -638,7 +755,7 @@ def heard(talk: dict, rev: int, step: str | None, r: Reading) -> dict:
 
 def _names_an_idea(r: Reading) -> bool:
     """Is it about something of its own, or does it go on from what was asked before?"""
-    return bool(set(r.topics) - _WEAK) or bool(r.topics) and (r.has("definition") or not r.has("still_confused", "confused", "unsure", "example"))
+    return bool(set(r.topics) - _WEAK) or bool(r.topics) and (r.has("definition") or r.asks_idea or not r.has("still_confused", "confused", "unsure", "example"))
 
 
 def pressed(talk: dict, rev: int, step: str | None, what: str = "pressed the hint button") -> dict:
@@ -667,12 +784,12 @@ METHODS = {"words": "definition", "example": "example", "on_board": "board", "co
 WAY_OF = {m: w for w, m in METHODS.items()}
 
 
-def feedback(talk: dict, step: str | None, r: Reading, topics) -> list[dict]:
-    """What this message says about the last explanation of each of these ideas on this step, as labels:
+def feedback(talk: dict, step: str | None, r: Reading) -> list[dict]:
+    """What this message says about the last explanation of each idea on this step, as labels:
     still_confused, reports_understanding, or unknown when they only want to go on alone. Read before
     `heard`. Nothing when it speaks of something else, or when it was said already."""
     out = []
-    for topic in topics:
+    for topic in dict.fromkeys(e["idea"] for e in talk["told"]):
         e = next((e for e in reversed(talk["told"]) if e["idea"] == topic and e["way"] in METHODS and (step is None or e["step"] == step or topic in r.settled)), None)
         if e is None:
             continue
@@ -814,6 +931,10 @@ class Scene:
     def where(self) -> str:
         return f"Line {self.line + 1}" if self.line is not None else "This step"
 
+    @property
+    def mistake(self) -> str | None:
+        return getattr(self.open_lines, "mistake", None)
+
 
 def standing(frame: dict | None, operation: str) -> str | None:
     """Where the names point at this moment, in one sentence."""
@@ -883,7 +1004,18 @@ def scene(priv: dict, prog: dict, hint: str | None = None) -> Scene:
     ideas = (*(j[1] if j else ()), *(t for t in concepts.of_operation(op) if not j or t not in j[1]))
     if phase == "order":
         ideas = ("order", *(t for t in ideas if t != "order"))
+    if phase in ("blank", "fix") and _null_again(prog, target, q["pseudocode"][line]):
+        open_lines.mistake, ideas = "link", tuple(dict.fromkeys(("link", "null", *ideas)))
     return Scene(phase, op, line, j[0] if j else None, tuple(ideas), before, avoid, open_lines, hint, target)
+
+
+def _null_again(prog: dict | None, target: str, line: str) -> bool:
+    """Is it NULL, not for the first time, where this line sets an arrow (`newNode.next = ___`)?"""
+    from .delivery import _ASSIGN
+    wrong = [p.get("choice") or "" for p in (prog or {}).get("picks") or [] if p.get("target") == target and p.get("outcome") == "wrong"]
+    made = [_ASSIGN.match(line.replace("___", c, 1) if "___" in line else c) for c in wrong]
+    null = [bool(m) and m.group(1).endswith(".next") and m.group(2) == "NULL" for m in made]
+    return sum(null) > 1 and null[-1]
 
 
 # ── what their answer does ─────────────────────────────────────────────────────
@@ -1162,10 +1294,23 @@ def library() -> dict[str, list[dict]]:
 
 
 def in_play(r: Reading | None, talk: dict, s: Scene) -> list[str]:
-    """The ideas this moment is about: what they name, else what was open before, else the step's."""
+    """The ideas this moment is about: what they name, else the mistake they went on making since they last
+    named one, else what was open before, else the step's."""
     was = (talk["open"] or {}).get("about") or []
+    if s.mistake and _missed_since(talk, s.target):
+        was = s.ideas[:2]
     named = list(r.topics) if r is not None and r.topics and (_names_an_idea(r) or not was) else []
     return named or list(was) or list(s.ideas[:2])
+
+
+def _missed_since(talk: dict, step: str | None) -> bool:
+    """Did they answer this step wrong after they last asked about an idea by name?"""
+    for e in reversed(talk["log"]):
+        if e.get("did") == "answered" and e.get("step") == step:
+            return True
+        if e.get("did") == "asked" and (set(e["about"]) - _WEAK or e["about"] and "definition" in e["kinds"]):
+            return False
+    return True
 
 
 def pick_video(ideas, shown=(), blocked=(), operation: str | None = None) -> dict | None:
@@ -1247,13 +1392,13 @@ ASKED = {   # what a message does -> (what they did, in words, what helps now, m
     "answer_demand": ("ask for the answer", None, False),
     "definition": ("ask what a word means", "Say at once what it is, in everyday words, with a value or a name from their board. Then one sentence on "
                    "what it means for this step. A definition is never something to guess.", False),
-    "example": ("ask for an example", "Walk through teaching_notes' tiny_example (or smaller_example), one change at a time, one line for each, with "
-                "its own numbers. End with what to look for in their own step.", False),
+    "example": ("ask for an example", "Show smaller_example: write [example] on a line of its own, and its list and steps "
+                "are put there. Say what to watch in it, and end with what to look for in their own step.", True),
     "animation": ("ask for the animation", "Say that the Animation button shows the whole operation, one change at a time, and what to watch for in it.", False),
     "plain": ("ask for simpler words", "Say the one idea this rests on with an everyday picture, in two or three short sentences and without code. Then one "
               "sentence on what it means for their step.", False),
     "still_confused": ("say that it is still not clear", "What was explained did not reach them. Do not say it again in other words: explain the idea "
-                       "another way (a tiny list of its own, a picture, a contrast) or one smaller idea it rests on.", False),
+                       "another way (smaller_example, a picture, a contrast) or one smaller idea it rests on.", False),
     "confused": ("say that they do not understand", "Explain, from the smallest idea this step rests on. Ask them nothing about it.", False),
     "unsure": ("say that they do not know", "Make it smaller: say where things stand on their list now and what this step is for.", False),
     "why_wrong": ("ask why their answer is wrong", "Say what it does on their list (`run`) and why that is a problem here.", False),
@@ -1271,7 +1416,7 @@ ASKED = {   # what a message does -> (what they did, in words, what helps now, m
 
 # ── one idea, explained the way that this learner's earlier lessons speak for ──
 
-def asks_what_it_is(r: Reading | None, talk: dict, topics) -> str | None:
+def asks_what_it_is(r: Reading | None, talk: dict) -> str | None:
     """The idea they ask about, or are lost about, when their message asks for nothing else that would
     decide how to answer it. An example, a video, simpler words, their own idea or a question about
     the board come first: then nothing is chosen for them."""
@@ -1281,27 +1426,73 @@ def asks_what_it_is(r: Reading | None, talk: dict, topics) -> str | None:
         return None
     lost = r.has("confused", "still_confused", "unsure")
     about = r.topics if r.topics and (_names_an_idea(r) or not lost) else (talk["open"] or {}).get("about") or () if lost else ()
-    return about[0] if len(about) == 1 and about[0] in topics and (lost or r.has("definition")) else None
+    return about[0] if len(about) == 1 and about[0] in concepts.TOPICS and (lost or r.has("definition") or r.asks_idea) else None
 
 
-def on_their_board(priv: dict, prog: dict, s: Scene) -> tuple[str, list[int]] | None:
-    """What a pointer is, shown on their own list as it stands now, and the values it spoke of: where
-    `head` leads, and that the arrow there belongs to the node."""
+def _found(priv: dict, prog: dict, s: Scene) -> dict:
+    """What can be said of their own list as it stands now, looked up there: {name of the fact: value}. A
+    fact that does not hold on this list is not in it, so no line that needs it can be said."""
     f = (_board_now(priv, prog, s) if s.line is not None else None) or concepts.start(s.operation, baseline.board(priv["question"]))
-    node = {n["id"]: n for n in f["nodes"]}
-    first = node.get(f["pointers"].get("head"))
-    if first is None or first["freed"]:
-        return None
-    then = node.get(first["next"])
-    what = f"On your board, `head` is a pointer: a name that tells you which node to look at. It tells you to start at {first['value']}."
-    arrow = f"Trace the arrow out of {first['value']}: it leads to {then['value'] if then else 'NULL'}. That arrow belongs to the node at {first['value']}, not to `head`."
-    return f"{what} {arrow}", [first["value"], *([then["value"]] if then else [])]
+    live, at = {n["id"]: n for n in f["nodes"] if not n["freed"]}, f["pointers"]
+    value = {k: n["value"] for k, n in live.items()}
+    front = "head" if "head" in at else "l1"
+    out: dict = {}
+    if "dummy" in at and at["dummy"] in live:
+        out.update(dummy="dummy", zero=value[at["dummy"]])
+    one, two = (value.get(at.get(x)) for x in ("l1", "l2"))
+    if s.operation == "mergeSortedLists" and None not in (one, two) and one != two:
+        out.update(l1=one, l2=two, small=min(one, two))
+    if front not in at:
+        return out
+    if at[front] is None:
+        return dict(out, empty=front) if front == "head" else out
+    met, end = concepts.walk(f, front)
+    if end == "nowhere" or len(set(value.values())) != len(value):         # a deleted node on the way, or two nodes one number could mean
+        return out
+    ids = [next(k for k, v in value.items() if v == x) for x in met]
+    into = {k: [n["value"] for n in live.values() if n["next"] == k] for k in live}
+    held = {k: [n for n, v in at.items() if v == k] for k in live}
+    a, last = met[0], met[-1]
+    out.update(front=front, a=a, a_to=met[1] if len(met) > 1 else "NULL" if end == "end" else a, last=last, met=concepts._names([str(x) for x in met]))
+    if front == "head":
+        out["head"] = front
+    if len(met) > 1:
+        out["b"] = met[1]
+    if end == "end":
+        out.update(end=last, walked=" → ".join([*map(str, met), "NULL"]))
+        alone = s.operation != "mergeSortedLists"        # one list on the board, so "your list" is all of it
+        if alone:
+            out["all"] = out["walked"]
+        if len(met) == 1:
+            out["one"] = a
+        elif alone:
+            k = (len(met) + 1) // 2                      # as the bank's own program cuts it: the first half is the longer one
+            out.update(n=len(met), half1=" → ".join(map(str, met[:k])), half2=" → ".join(map(str, met[k:])), mid=met[k - 1], second=met[k])
+        if len(met) > 1 and into[ids[1]] == [a]:
+            out["only"] = met[1]
+        lone = [k for k in live if value[k] not in met and len(held[k]) == 1 and not into[k]]
+        if alone and len(lone) == 1:
+            out.update(out=value[lone[0]], out_name=held[lone[0]][0])
+    else:
+        out["back"] = value[live[ids[-1]]["next"]]
+    twin = next((k for k in live if len(held[k]) == 2), None)
+    if twin is not None:
+        out.update(twin=value[twin], twin1=held[twin][0], twin2=held[twin][1])
+    elif held[ids[0]] == [front]:
+        out["solo"] = a
+    return out
+
+
+def on_their_board(topic: str, priv: dict, prog: dict, s: Scene) -> dict | None:
+    """The idea shown on their own list as it stands now (concepts.BOARDS), or None where that list does
+    not show it: then it is explained in another way, never with a line about something else."""
+    return concepts.on_board(topic, _found(priv, prog, s))
 
 
 def possible(topic: str, priv: dict, prog: dict, s: Scene, talk: dict) -> tuple[str, ...]:
     """The ways this idea can be explained on this exercise now, as they are called on record."""
     ways = concepts.ways(topic, s.open_lines, talk["examples"])
-    return tuple(METHODS[w] for w in ways) + (("board",) if on_their_board(priv, prog, s) else ())
+    return tuple(METHODS[w] for w in ways) + (("board",) if on_their_board(topic, priv, prog, s) else ())
 
 
 def tried(talk: dict, topic: str) -> tuple[str, ...]:
@@ -1310,17 +1501,23 @@ def tried(talk: dict, topic: str) -> tuple[str, ...]:
 
 
 HOW = {     # the way chosen -> what the model is asked to do; the server's own line does the same (`_as_chosen`)
-    "example": "Say in one sentence what a {topic} is. Then show it on teaching_notes' tiny_example, with its own numbers and not theirs, one change at a time.",
-    "board": "Explain what a {topic} is on their own list: where `head` leads, and the arrow from that node to the next one. Use no other list.",
-    "contrast": "Say in one sentence what a {topic} is. Then set the name apart from the arrow inside a node: often_mixed_up.",
-    "picture": "Say in one sentence what a {topic} is. Then use the everyday picture. Use no other list.",
-    "definition": "Say in one or two short sentences what a {topic} is, and stop there. Let them look at their own board for the rest. Use no other list."}
+    "example": "Say in one sentence {name}. Then write [example] on a line of its own, and after it what smaller_example shows.",
+    "board": "Explain {name} on their own list, with what on_their_list says of it. Use no other list.",
+    "contrast": "Say in one sentence {name}. Then set apart the two things that get mixed up here, in one sentence: often_mixed_up.",
+    "picture": "Say in one sentence {name}. Then use the everyday picture. Use no other list.",
+    "definition": "Say in one or two short sentences {name}, and stop there. Let them look at their own board for the rest. Use no other list."}
 WHY = {"right_on_their_own": "They got a new question on this right at the first try, without help, in the meantime: less help may be enough.",
-       "example_was_clear": "Earlier a definition alone left them confused, and they said an example had made it clear.",
-       "example_was_clear_used": "Earlier a definition alone left them confused. The example that was clear to them then has been shown again here.",
-       "example_unknown": "Earlier a definition alone left them confused. Whether an example helped is not known.",
-       "example_did_not_help": "Earlier a definition alone left them confused, and so did an example.",
-       "missed_since": "Earlier a definition alone left them confused. They said an example had made it clear, and missed a question on this after that."}
+       "was_clear": "Earlier {failed} left them confused, and they said {clear} had made it clear.",
+       "was_clear_used": "Earlier {failed} left them confused. They said {clear} had made it clear, but that was used here already or does not fit here.",
+       "example_unknown": "Earlier {failed} left them confused. Whether an example helped is not known.",
+       "example_did_not_help": "Earlier {failed} left them confused.",
+       "missed_since": "Earlier {failed} left them confused. They said {clear} had made it clear, and missed a question on this after that."}
+IN_WORDS = {"definition": "a definition alone", "example": "an example", "board": "their own list", "contrast": "setting it apart from what it is mixed up with", "picture": "an everyday picture"}
+
+
+def _why(how: dict) -> str:
+    failed = [IN_WORDS[m] for m in IN_WORDS if how["record"]["said"].get(m) == "still_confused"]
+    return WHY[how["because"]].format(failed=" and ".join(failed), clear=IN_WORDS.get(how.get("clear")))
 
 
 def _as_chosen(how: dict, s: Scene, talk: dict, priv: dict, prog: dict, need: str | None, tail: str | None, lost: bool) -> Line | None:
@@ -1329,18 +1526,17 @@ def _as_chosen(how: dict, s: Scene, talk: dict, priv: dict, prog: dict, need: st
     name = concepts.TOPICS[topic].name
     title, short = name[0].upper() + name[1:], None if tried(talk, topic) else concepts.in_short(topic)        # said once on an exercise
     lead = ANOTHER[min(talk["lost"], len(ANOTHER)) - 1] if lost and talk["rounds"] else None
+    got = on_their_board(topic, priv, prog, s)
     if how["level"] == "light":
-        return Line(title, concepts.in_short(topic), "Follow `head` on your own board: which node does it tell you to look at?" if on_their_board(priv, prog, s) else None,
-                    ((topic, "words"),), "definition")
+        return Line(title, concepts.in_short(topic), got["look"] if got else None, ((topic, "words"),), "definition")
     if way == "on_board":
-        got = on_their_board(priv, prog, s)
-        return Line(title, _fit([lead, got[0], need, tail]), None, ((topic, way),), "definition", job=bool(need)) if got else None
+        return Line(title, _fit([lead, got["text"], need, tail]), None, ((topic, way),), "definition", job=bool(need)) if got else None
     text = _way(talk, s, topic, way)
     return Line(title, _fit([lead, short, text, need, tail]), None, ((topic, way),), "concept", job=bool(need)) if text else None
 
 
 def this_turn(trigger: str, r: Reading | None, s: Scene, talk: dict, *, tries: int = 0, solution: bool = False, moved: str | None = None,
-              idea: dict | None = None, board: str | None = None, how: dict | None = None) -> dict:
+              idea: dict | None = None, board: str | None = None, how: dict | None = None, on_list: str | None = None) -> dict:
     """What this moment asks of a teacher, worked out from what the student did and from the
     conversation: the model gets it as a brief, `teach` follows the same one. `ask`: may the reply
     end on a question? Not when the student has just said that they cannot answer one."""
@@ -1364,7 +1560,7 @@ def this_turn(trigger: str, r: Reading | None, s: Scene, talk: dict, *, tries: i
         now = ("They have tried this step several times. Tell them that the card under the code can show the whole solution, worked through line by line, "
                "and explain what decides this step." if solution else
                "Do not pick it for them yet. Say so in half a sentence and without blame, then teach what decides it: where things stand and what the step has to "
-               "bring about, or a tiny example of the idea.")
+               "bring about, or smaller_example.")
     out = {"they": they + (f" (and {', and '.join(more)})" if more else ""), "now": now, "ask": ask and not talk["lost"]}
     clear = [concepts.TOPICS[i].name for i in r.settled if i in concepts.TOPICS]
     if r.settled:
@@ -1380,7 +1576,9 @@ def this_turn(trigger: str, r: Reading | None, s: Scene, talk: dict, *, tries: i
     if idea:
         out["their_option"] = idea
     if how:
-        out.update(now=HOW[how["method"]].format(topic=how["topic"]), why_this_way=WHY[how["because"]] + " Do not speak of this to them.", ask=how["level"] == "light")
+        out.update(now=HOW[how["method"]].format(name=concepts.TOPICS[how["topic"]].name), why_this_way=_why(how) + " Do not speak of this to them.",
+                   **({"on_their_list": on_list} if on_list and how["method"] == "board" else {}),
+                   ask=how["level"] == "light" or how["method"] == "example" and not talk["lost"])     # they can answer it from the list just shown
     return _known(out, s, talk, r, solution)
 
 
@@ -1402,20 +1600,32 @@ def _known(out: dict, s: Scene, talk: dict, r: Reading | None, solution: bool) -
 
 
 def notes(r: Reading | None, s: Scene, talk: dict, most: int = 2) -> list[dict]:
-    """True words and a run list for the ideas in play, for the model to teach with."""
+    """True words for the ideas in play, for the model to teach with."""
     ideas = list(dict.fromkeys([*in_play(r, talk, s), *s.ideas]))[:most]
-    return [concepts.note(i, s.avoid, s.open_lines, talk["examples"]) for i in ideas if i in concepts.TOPICS]
+    return [concepts.note(i) for i in ideas if i in concepts.TOPICS]
 
 
-def taught_by(text: str, strategy: str | None, ideas: list[str], talk: dict) -> list[list[str]]:
-    """What a line of the model's explained, for what comes after it: the ideas in play that it speaks
-    of, and in which way."""
-    way = {"contrastive_explanation": "contrast", "smaller_example": "example", "worked_step": "example", "consequence": "board",
-           "brief_feedback": "board"}.get(strategy or "", "words")
-    spoken = [i for i in ideas if i in concepts.about(text, 19)] or ideas[:1]
-    if way == "words" and spoken and "words" in used(talk, spoken[0]):
-        way = "picture"
-    return [[i, way] for i in spoken[:2]]
+def one_example(line: "Line", r: Reading | None, s: Scene, talk: dict, how: dict | None = None) -> dict | None:
+    """The one small list of this turn, run by the server: the model is shown it, its words are held
+    against it, and it is the one the fallback shows (`line`). When the fallback shows none, the
+    first that fits what they are about; none when the way chosen for them is another one."""
+    if line.example or how and how["method"] != "example":
+        return line.example
+    ideas = dict.fromkeys([*in_play(r, talk, s), *s.ideas])
+    return next((e for i in ideas if (e := concepts.example(i, s.avoid, s.open_lines, talk["examples"]))), None)
+
+
+def taught_by(text: str, strategy: str | None, ideas: list[str], shows: dict) -> list[list[str]]:
+    """What a line of the model's explained, for what comes after it: the ideas in play that it speaks of,
+    and the small list whose steps are in it. In which way is read off the words that reached the
+    student (delivery.explained), whatever she called it. Only what their own answer does is a matter of
+    the strategy: that is no way to explain an idea (`METHODS`)."""
+    spoken = ([i for i in ideas if i in concepts.about(text, 19)] or ideas[:1])[:2]
+    listed = (shows.get("example") or {}).get("idea")
+    if listed and listed not in spoken and delivery.explains(text, listed, "example", shows):
+        spoken.append(listed)
+    ways_ = {i: WAY_OF[delivery.explained(text, i, shows)] for i in spoken}
+    return [[i, "board" if strategy in ("consequence", "brief_feedback") and w != "example" else w] for i, w in ways_.items()]
 
 
 # ── the fallback's line ────────────────────────────────────────────────────────
@@ -1434,7 +1644,7 @@ class Line:
     kind: str = "step"
     job: bool = False                                # said what the step has to bring about
     video: bool = False                              # it speaks of the video that goes with it
-    example: str | None = None                       # the tiny list it showed (concepts.key)
+    example: dict | None = None                      # the tiny list it showed (concepts.example)
 
 
 # after several tries, on the turn the whole solution can be opened (solution.NOTE_BOTH takes its place
@@ -1535,13 +1745,7 @@ def teach(trigger: str, r: Reading | None, s: Scene, talk: dict, *, pick: dict |
     if talk.get("no_questions"):                        # "stop asking me": she tells, and asks nothing
         out = replace(out, question=None)
     shown = next((concepts.example(i, s.avoid, s.open_lines, talk["examples"]) for i, w in out.what if w == "example"), None)
-    return replace(out, video=bool(video) and _watch(video) in out.text, example=(shown or {}).get("key"))
-
-
-def numbers_of(line: Line, s: Scene, talk: dict) -> list[int]:
-    """The numbers of the small list a line of hers showed."""
-    idea = next((i for i, w in line.what if w == "example"), None)
-    return list((concepts.example(idea, s.avoid, s.open_lines, talk["examples"]) or {}).get("values") or []) if idea and line.example else []
+    return replace(out, video=bool(video) and _watch(video) in out.text, example=shown)
 
 
 def _hunt_way(s: Scene) -> str:
@@ -1844,7 +2048,9 @@ def _answer(r: Reading, s: Scene, talk: dict, pick, priv, prog, video, solution,
         return _step_help(s, talk, pick, priv, prog, solution)
     card = "The card under the code can also show the whole solution now." if solution and lost else None
     here = _now(s) if r.names and not way and len(text) < 420 else None         # they named something on their board
-    if need is None and s.job and what and what[0][1] in ("picture", "contrast") and len(text) < 420:       # a picture is tied to the step it is for
+    if s.mistake and what and what[0] == (s.mistake, "example"):                # the small list, then what their own line is there for
+        need = _need(s)
+    elif need is None and s.job and what and what[0][1] in ("picture", "contrast") and len(text) < 420:       # a picture is tied to the step it is for
         here = " ".join(x for x in (here, f"Here that is line {s.line + 1}: it has to {s.job}.") if x)
     return Line(title, _fit([lead, moved, text, here, need, tail or card]), None, what, kind, job=bool(need))
 

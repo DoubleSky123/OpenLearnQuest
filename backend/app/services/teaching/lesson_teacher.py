@@ -18,7 +18,8 @@ What the model is shown (`build`), all of it facts the server holds:
                   lines they already ruled out, and only when they all come before it
                   (anything more would point at the bug); "the student has not seen
                   this run"
-  smaller_example a 3-node list the server picked and the same answer run on it
+  smaller_example the one small list of this turn, run by the server (tutoring.one_example):
+                  the fallback shows the same one, and Mira's words are held against it
   this_question   their answers and the verdicts, Mira's lines so far (and how each was
                   meant: the strategy), the help given and whether it was seen, a decline
   student         agent = this run only; agent_memory = the structured history
@@ -47,7 +48,6 @@ from . import baseline, chain, concepts, delivery, grading, tutoring
 CONTRACT = "2"
 RUN_CHARS = 1600                     # a run longer than this is cut (sortList's recursion)
 SAID_KEEP = 12                       # Mira's lines kept per question: the repetition check, the conversation, the page's earlier lines
-EXAMPLE_POOL = (10, 20, 30, 50, 60, 70)
 # typed questions Mira answers in Group B (how the page works / why this question: the reviewed replies)
 SUBSTANTIVE = ("content_help", "self_explanation", "other")
 BASE_NAMES = ("head", "NULL", "next", "value", "true", "false")
@@ -207,49 +207,6 @@ def run_for(priv: dict, prog: dict, pick: dict | None) -> dict:
     return {"text": _cap(text), "note": "The student has NOT seen this run. Use one relevant change from it."}
 
 
-def example_board(priv: dict) -> px.Instance | None:
-    """A list of the server's for the same program, as small as the idea allows: two nodes, three when a
-    walk or a position needs one in between. The new value stays theirs, because the code on the board
-    names it. The really tiny lists with other numbers are the teaching notes' (concepts.py)."""
-    op = priv["operation"]
-    real = baseline.board(priv["question"])
-    used = set(real.values) | set(real.l2 or ()) | ({real.value} if real.value is not None else set())
-    pool = [v for v in EXAMPLE_POOL if v not in used]
-    if len(pool) < 4:
-        return None
-    many = 0 if op == "insertIntoEmpty" else 3 if op in ("detectCycle", "sortList") else 2
-    index = None
-    if real.index is not None:
-        index = max(0, min(real.index, 2))
-        many = max(many, index + (1 if op == "removeAtPosition" else 0))
-    values = tuple(pool[:many])
-    if op == "sortList":
-        values = (values[1], values[0], values[2])
-    return px.Instance(values, value=real.value, index=index, l2=(pool[2], pool[3]) if op == "mergeSortedLists" else real.l2,
-                       cycle_to=None if real.cycle_to is None else min(real.cycle_to, many - 1))
-
-
-def example_for(priv: dict, prog: dict, pick: dict | None) -> dict | None:
-    inst = example_board(priv)
-    if inst is None:
-        return None
-    out = {"list": answer_run._board_text(priv["operation"], inst)}
-    if len(inst.values) >= len(baseline.board(priv["question"]).values):
-        out["note"] = "No shorter than their list: call it another list, not a smaller one."
-    if inst.value is not None:
-        out["new_value"] = inst.value
-    if inst.index is not None:
-        out["index"] = inst.index
-    if pick is not None:
-        try:
-            ran = _run_on(priv, prog, pick, inst.to_json())
-        except Exception:   # noqa: BLE001
-            ran = None
-        if ran:
-            out["run_of_their_answer"] = _cap(ran)
-    return out
-
-
 # ── the guard material (server-only) ──────────────────────────────────────────
 
 def _ints(*texts) -> set[int]:
@@ -272,9 +229,9 @@ def options_shown(priv: dict, prog: dict | None) -> list[str]:
 
 
 def guard_material(priv: dict, prog: dict, *, final_ok: bool, said: list[dict], runs: list[str | None],
-                   example: px.Instance | None, notes: list[dict] = (), theirs: tuple = (), asked_line: int | None = None) -> dict:
-    """What delivery.check reads. `notes`: the teaching notes, whose lists and names may be spoken of;
-    `theirs`: the option the student proposed with a reason; `asked_line`: the line they asked about."""
+                   example: dict | None, theirs: tuple = (), asked_line: int | None = None) -> dict:
+    """What delivery.check reads. `example`: this turn's small list, whose numbers, names and steps may be
+    spoken of; `theirs`: the option the student proposed with a reason; `asked_line`: the line they asked about."""
     q = priv["question"]
     ph = phase(priv, prog)
     qtype = priv["qtype"]
@@ -309,24 +266,23 @@ def guard_material(priv: dict, prog: dict, *, final_ok: bool, said: list[dict], 
     numbers |= {inst.index} if inst.index is not None else set()
     numbers |= set(range(0, max(len(lines), len(inst.values) + 1) + 1))
     numbers |= _ints(*lines, *picks, *options, *runs)
-    told = [x for n in notes if (e := n.get("tiny_example")) for x in (e["list"], e["see"], *(t for st in e["steps"] for t in (st["code"], st["then"])))]
-    numbers |= _ints(*told)
-    if example is not None:
-        numbers |= set(example.values) | ({example.value} if example.value is not None else set())
-        numbers |= {example.index} if example.index is not None else set()
+    steps = example["steps"] if example else []
+    numbers |= _ints(*((example["list"], example["see"]) if example else ()), *(t for st in steps for t in (st["code"], st["then"])))
+    numbers |= set(range(1, len(steps) + 1))
     g["numbers"] = sorted(numbers)
-    names = set(BASE_NAMES)
-    for text in list(lines) + list(picks) + list(options) + list(q.get("pseudocode") or []) + [
-            st["code"] for n in notes if n.get("tiny_example") for st in n["tiny_example"]["steps"]]:
-        names |= set(re.findall(r"[A-Za-z_]\w*", text or ""))
-    g["names"] = sorted(names)
-    g["true"] = concepts.true_places(notes, true_places(priv, prog, inst, example))
+    words = lambda texts: {w for t in texts for w in re.findall(r"[A-Za-z_]\w*", t or "")}
+    names = set(BASE_NAMES) | words([*lines, *picks, *options, *(q.get("pseudocode") or [])])
+    if steps:                                            # held against the run step by step (delivery._wrong_step)
+        run = concepts.run_of(example)
+        g["example"] = {"run": run, "numbers": list(example["values"]), "names": sorted({k for f in run for k in f["points"]} - names)}
+    g["names"] = sorted(names | words(st["code"] for st in steps))
+    g["true"] = concepts.true_places(example, true_places(priv, prog, inst))
     return g
 
 
-def true_places(priv: dict, prog: dict, board: px.Instance, example: px.Instance | None) -> dict:
-    """Every node a name ever pointed to and every place an arrow ever led, on the student's list
-    and on the smaller one: before anything ran, in a working program, in the code on screen and in
+def true_places(priv: dict, prog: dict, board: px.Instance) -> dict:
+    """Every node a name ever pointed to and every place an arrow ever led, on the student's list:
+    before anything ran, in a working program, in the code on screen and in
     each wrong answer of theirs. A line of Mira's that says otherwise is wrong (delivery)."""
     q, op = priv["question"], priv["operation"]
     programs: list[list[str]] = []
@@ -343,22 +299,19 @@ def true_places(priv: dict, prog: dict, board: px.Instance, example: px.Instance
     programs += [p for x in prog.get("picks") or [] if (p := baseline.program(priv, x.get("target"), x.get("choice") or ""))]
     points: dict[str, set] = {}
     links: dict[str, set] = {}
-    for inst in (board, example):
-        if inst is None:
+    for lines in [[], *programs[:12]]:
+        frames: list[dict] = [chain.start(op, board)]
+        try:
+            if lines:
+                px.run(op, lines, board, frames=frames)
+        except Exception:   # noqa: BLE001 - what cannot be run says nothing
             continue
-        for lines in [[], *programs[:12]]:
-            frames: list[dict] = [chain.start(op, inst)]
-            try:
-                if lines:
-                    px.run(op, lines, inst, frames=frames)
-            except Exception:   # noqa: BLE001 - what cannot be run says nothing
-                continue
-            for f in frames:
-                value = {n["id"]: n["value"] for n in f["nodes"]}
-                for name, nid in f["pointers"].items():
-                    points.setdefault(name, set()).add(value.get(nid))
-                for n in f["nodes"]:
-                    links.setdefault(str(n["value"]), set()).add(value.get(n["next"]))
+        for f in frames:
+            value = {n["id"]: n["value"] for n in f["nodes"]}
+            for name, nid in f["pointers"].items():
+                points.setdefault(name, set()).add(value.get(nid))
+            for n in f["nodes"]:
+                links.setdefault(str(n["value"]), set()).add(value.get(n["next"]))
     listed = {k: sorted(v, key=lambda x: (x is None, x)) for k, v in points.items()}
     return {"points": listed, "links": {k: sorted(v, key=lambda x: (x is None, x)) for k, v in links.items()}}
 
@@ -422,7 +375,7 @@ def disclosure(priv: dict, prog: dict, *, final_ok: bool, solution: bool = False
         rules = ["The question is finished and the answer is on screen: explain freely."]
     else:
         rules = ["Explain as much as they need: what their choice does, why it is a problem, what the step has to bring about, how names and arrows "
-                 "behave, another list with other numbers. It is fine when they can work the answer out from that. Only the answer itself is held back:"]
+                 "behave. It is fine when they can work the answer out from that. Only the answer itself is held back:"]
     if ph == "blank":
         rules.append(f"never say which option fills the blank on {step} or a later one, and never write that line filled in, in code or in words "
                      "(\"it has to point to ...\").")
@@ -449,14 +402,16 @@ def build(*, priv: dict, prog: dict, game: dict, trigger: str, hint: dict | None
           declined: bool, profile: dict, trace: dict, hypotheses: list[str], used: int, decisions_max: int,
           helps: list[dict], question_class: str | None = None, asked: str | None = None, lost: dict | None = None,
           seen_before: bool = False, reading: tutoring.Reading | None = None, scene: tutoring.Scene | None = None,
-          video: dict | None = None, solution: bool = False, instance: str | None = None, how: dict | None = None) -> dict:
+          video: dict | None = None, solution: bool = False, instance: str | None = None, how: dict | None = None,
+          example: dict | None = None) -> dict:
     """The whole input of one lesson decision: what the model is shown (SHOWN) and what
     only the server reads (SERVER, `trace`). `asked`: a typed question, looked at for the names in
     it and not kept. `lost`, `seen_before` (TA6.6 F): the part of the list their answer loses
     (chain.facts), and that an earlier question showed this mistake too. `reading`, `scene`: what the
     message does and where the exercise stands (tutoring.py); `video`: the one that goes with this
     reply; `solution`: the whole solution can be opened; `how`: the way to explain the idea they ask about,
-    chosen from this learner's earlier lessons (memory.how_to_explain), the same as for the fallback. The student's own sentences are never in
+    chosen from this learner's earlier lessons (memory.how_to_explain), the same as for the fallback;
+    `example`: this turn's small list (tutoring.one_example), the same as well. The student's own sentences are never in
     here: they are laid over `conversation` for the call itself (`spoken`)."""
     ph = phase(priv, prog)
     target = grading.open_target(priv, prog)
@@ -466,8 +421,6 @@ def build(*, priv: dict, prog: dict, game: dict, trigger: str, hint: dict | None
     pick = last_wrong(prog, target) if ph != "done" else last_wrong(prog, None)
     run = run_for(priv, prog, pick) if pick is not None else {"text": None,
                                                               "why_none": "They have not answered this step yet."}
-    ex = example_board(priv)
-    example = example_for(priv, prog, pick)
     q = priv["question"]
     board = board_words(priv)
     goal = board.pop("goal", None)
@@ -499,7 +452,8 @@ def build(*, priv: dict, prog: dict, game: dict, trigger: str, hint: dict | None
     if ph != "done" and trigger == "question":                     # a question is answered in her own words
         allowed = tuple(a for a in allowed if a != "hint")
     notes = tutoring.notes(reading, scene, talk)
-    must = must_hold(trigger, reading, scene, priv, prog, notes, ex, how)
+    shows = what_shows(tutoring.in_play(reading, talk, scene), scene, priv, prog, example)
+    must = must_hold(trigger, reading, scene, priv, prog, shows, how)
     if must.get("other_list") or must.get("how"):                  # another list was asked for, or an explanation: not this one, run to its end
         allowed = tuple(a for a in allowed if a not in delivery.NOT_ANOTHER_LIST) or allowed
     resources = []
@@ -508,21 +462,18 @@ def build(*, priv: dict, prog: dict, game: dict, trigger: str, hint: dict | None
             resources.append({"id": rid, "action": action, "title": title})
     if lost:
         run = dict(run, lost_chain=lost)
-    tiny = [{"idea": n["idea"], "key": e["key"], "values": e["values"]}
-            for n in notes if (e := n.get("tiny_example"))]
     theirs = (reading.proposes,) if reading is not None and reading.proposes and reading.reasoned else ()
-    guard = guard_material(priv, prog, final_ok=final_ok, said=said, runs=[run.get("text"),
-                           (example or {}).get("run_of_their_answer"), json.dumps(now, ensure_ascii=False)], example=ex, notes=notes,
-                           theirs=theirs, asked_line=reading.line if reading is not None else None)
+    guard = guard_material(priv, prog, final_ok=final_ok, said=said, runs=[run.get("text"), json.dumps(now, ensure_ascii=False)],
+                           example=example, theirs=theirs, asked_line=reading.line if reading is not None else None)
     guard["failed_question"] = failed in A.QUESTION_STRATEGIES
     inp = {
         "contract": CONTRACT, "kind": "lesson", "trigger": trigger, "this_turn": now, "conversation": tutoring.conversation(talk, said),
-        "teaching_notes": [dict(n, tiny_example={k: v for k, v in n["tiny_example"].items() if k not in ("frames", "key", "values")})
-                           if n.get("tiny_example") else n for n in notes],
+        "teaching_notes": [_sayable(n, guard) for n in notes],
         "video": ({"title": video["title"], "watch_for": video["focus"],
                    "note": "The server puts this video under your words. Say what to watch for. Never write a link."} if video else None),
         "exercise": exercise,
-        "this_answer": this_answer, "run": run, "smaller_example": example,
+        "this_answer": this_answer, "run": run,
+        "smaller_example": {k: example[k] for k in ("list", "steps", "see")} if example else None,
         "this_question": {"answers": _answers(priv, prog), "wrong_on_this_step": wrong_here,
                           "help": _help_words(helps), "declined_help": bool(declined),
                           "last_strategy_failed": failed,
@@ -538,7 +489,7 @@ def build(*, priv: dict, prog: dict, game: dict, trigger: str, hint: dict | None
         # server-only
         "guard": guard, "must": must, "asked_about": asked_about(asked, guard) if trigger == "question" else [],
         "asked_ideas": list(reading.topics) if reading is not None and trigger == "question" else [],
-        "teaches": {"ideas": tutoring.in_play(reading, talk, scene), "video": video, "solution": bool(solution), "tiny": tiny}, "instance": instance,
+        "teaches": {"ideas": tutoring.in_play(reading, talk, scene), "video": video, "solution": bool(solution), "shows": shows}, "instance": instance,
         "stuck": wrong_here >= 2 or trigger in ("help", "question"),
         "failed_strategy": failed,
         "resource_refs": {r["id"]: r["action"] for r in resources}, **({"how": how} if how else {}),
@@ -547,33 +498,39 @@ def build(*, priv: dict, prog: dict, game: dict, trigger: str, hint: dict | None
     return inp
 
 
-def must_hold(trigger: str, reading: tutoring.Reading | None, scene: tutoring.Scene, priv: dict, prog: dict, notes: list[dict],
-              example: px.Instance | None, how: dict | None = None) -> dict:
+def _sayable(note: dict, guard: dict) -> dict:
+    """A teaching note without the sentences that name code this turn has nowhere on screen: what she is
+    given is what she may say."""
+    return {k: v if k in ("idea", "name") else " ".join(s for s in re.split(r"(?<=[.!?])\s+", v) if not delivery.unknown(s, guard))
+            for k, v in note.items()}
+
+
+def what_shows(ideas, scene: tutoring.Scene, priv: dict, prog: dict, example: dict | None) -> dict:
+    """What there is to show for these ideas on this turn, the server's own (server-only, delivery.explains):
+    the small list with its steps as they were run, and each idea's pairs on their own list."""
+    boards = {i: got["says"] for i in ideas if (got := tutoring.on_their_board(i, priv, prog, scene))}
+    return {"example": {**{k: example[k] for k in ("idea", "key", "values")}, "rows": [f"`{st['code']}` → {st['then']}" for st in example["steps"]] or [example["see"]]}
+            if example else None, "board": boards}
+
+
+def must_hold(trigger: str, reading: tutoring.Reading | None, scene: tutoring.Scene, priv: dict, prog: dict,
+              shows: dict, how: dict | None = None) -> dict:
     """What the reply to this message has to keep to, whoever writes it (server-only, delivery.keeps):
       moved       they ask what would happen if a name moved: what their own list says to that
-      other_list  they ask to see it on other numbers: the lists that count as one, never their own exercise
-      how         the way to explain it that was chosen, with the numbers that show it was that way"""
+      other_list  they ask to see it on other numbers: this turn's small list, never their own exercise
+      how         the way to explain it that was chosen
+      shows       what makes it that list, or that way (`what_shows`)"""
     if trigger != "question" or reading is None:
         return {}
     out: dict = {}
     moved = tutoring.where_it_leads(priv, prog, scene, reading.if_moved)
     if moved and not reading.verdict:
         out["moved"] = dict(moved, answer=tutoring.holds(moved, reading.wonders))
-    if reading.has("example") and not reading.has("animation", "video", "no_video", "video_broken"):
-        lists = other_lists(notes, example)
-        if lists:
-            out["other_list"] = lists
+    if shows["example"] and reading.has("example") and not reading.has("animation", "video", "no_video", "video_broken"):
+        out["other_list"] = True
     if how:
-        board = tutoring.on_their_board(priv, prog, scene)
-        out["how"] = {"method": how["method"], "level": how["level"], "lists": other_lists(notes[:1], None), "others": other_lists(notes, example),
-                      "board": board[1] if board else []}
-    return out
-
-
-def other_lists(notes: list[dict], example: px.Instance | None) -> list[list[int]]:
-    """The numbers of the small lists that are not the student's own: the notes' and the server's."""
-    return [x for x in [*(list(n["tiny_example"]["values"]) for n in notes if n.get("tiny_example")),
-                        list(example.values) if example is not None else []] if len(x) > 1]
+        out["how"] = {k: how[k] for k in ("topic", "method", "level")}
+    return dict(out, shows=shows) if "other_list" in out or how else out
 
 
 def _this_turn(trigger: str, reading, scene, talk: dict, priv: dict, prog: dict, tries: int, solution: bool, how: dict | None = None) -> dict:
@@ -594,7 +551,9 @@ def _this_turn(trigger: str, reading, scene, talk: dict, priv: dict, prog: dict,
     both = tutoring._same_there(priv, prog, scene, reading.same) if reading is not None and board is None else None
     if both:
         board = f"{'right' if both[0] else 'wrong'}. {both[1]}"
-    return tutoring.this_turn(trigger, reading, scene, talk, tries=tries, solution=solution, moved=moved, idea=idea, board=board, how=how)
+    mine = tutoring.on_their_board(how["topic"], priv, prog, scene) if how else None
+    return tutoring.this_turn(trigger, reading, scene, talk, tries=tries, solution=solution, moved=moved, idea=idea, board=board, how=how,
+                              on_list=mine["text"] if mine else None)
 
 
 def shown(inp: dict) -> dict:

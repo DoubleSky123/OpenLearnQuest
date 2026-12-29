@@ -57,7 +57,7 @@ from .memory import BANNED, verify_refs
 from .next_rules import DECISIONS
 from .next_step import REASONS as PATH_REASONS
 
-VERSION = "g5"          # g5: a reply is held against what their own list says and what they asked to see (`must`). g4 (TA6.6 conversation): the form is asked of the provider and small faults of form are put right; a direct
+VERSION = "g9"          # g9: a reply may not say of lists in general what the catalog rules out ("NULL is another node", misstatements.contradicts). g8: the way that was chosen, and the list they asked for, are read off the words for every idea (delivery.explains); two numbers of a list are no example. g7: the steps of the small list are put in as the server ran them (`_with_steps`), and words about them are held against the step. g6: the small list a reply may speak of is the one it was given and the fallback shows. g5: a reply is held against what their own list says and what they asked to see (`must`). g4 (TA6.6 conversation): the form is asked of the provider and small faults of form are put right; a direct
                         # answer is refused, an explanation is not (delivery.py). g3 (TA6.6 E to G): the contract v3, what comes next; g2 (TA6.5 phase C): the lesson contract v2 and Mira's words checked; g1: TA5
 REASONS = ("invalid_schema", "stale", "unavailable", "evidence_mismatch", "assessment_locked",
            "unsafe_content", "bank_gap", "provider_error", "timeout", "model_off",
@@ -221,7 +221,9 @@ def _tidy(obj: dict) -> dict:
 
 def settle(out: LessonOutput, inp: dict) -> tuple[LessonOutput, list[str]]:
     """The proposal as it will be checked and shown, and what was changed on it. Only what makes a
-    good reply usable as it is meant, and only by leaving something out: words are never added.
+    good reply usable as it is meant, and only by leaving something out. The one thing put in is the
+    server's own: the small list with its steps (`_with_steps`).
+      own_steps_replaced she numbered the steps of the small list herself: the run's stand there instead
       question_dropped   a question where this turn has no place for one (`this_turn.ask` is false:
                          they are lost, asked what a word means, want the answer, or have understood)
       shortened          a line a little over the limit ends after its last whole sentence that fits
@@ -251,15 +253,67 @@ def settle(out: LessonOutput, inp: dict) -> tuple[LessonOutput, list[str]]:
         out = out.model_copy(update={"action": "explain", "strategy": "direct_explanation"})
         done.append("ask_is_explain")
     if delivery.MAX_TEXT < len(text) <= 2 * delivery.MAX_TEXT:
-        cut = text[:delivery.MAX_TEXT]
-        end = max(cut.rfind(x) for x in (". ", ".\n", "! ", "? ", "!\n", "?\n"))
-        if end >= delivery.MAX_TEXT // 2:
-            text = cut[:end + 1]
+        cut = _shorter(text, delivery.MAX_TEXT)
+        if cut:
+            text = cut
             done.append("shortened")
+    text, more = _with_steps(text, out.action == "smaller_example" or _begins_it(text, inp), inp.get("smaller_example"))
+    done += [x for x in more if x not in done]
+    title, question = _HERE.sub("", title).strip(), _HERE.sub("", question or "").strip() or None
     if len(title) > delivery.MAX_TITLE:
         title = ""
         done.append("title_dropped")
     return out.model_copy(update={"delivery": Delivery(title=title, text=text, question=question)}), done
+
+
+def _shorter(text: str, most: int) -> str | None:
+    """Up to the last whole sentence that fits; None when that would leave too little of it."""
+    cut = text[:most]
+    end = max(cut.rfind(x) for x in (". ", ".\n", "! ", "? ", "!\n", "?\n"))
+    return cut[:end + 1] if end >= most // 2 else None
+
+
+_HERE = re.compile(r"[ \t]*`?\[example\]`?[ \t]*:?", re.I)
+_NUMBERED = re.compile(r"^\s*\d+[.)]\s")
+
+
+def _begins_it(text: str, inp: dict) -> bool:
+    """Does she speak of the small list on a turn that has to show it? Then its steps belong there."""
+    must = inp.get("must") or {}
+    ex = (must.get("shows") or {}).get("example")
+    return bool(ex) and (bool(must.get("other_list")) or (must.get("how") or {}).get("method") == "example") and delivery.names_list(text, ex["values"])
+
+
+def _with_steps(text: str, shows: bool, ex: dict | None) -> tuple[str, list[str]]:
+    """Her words with the small list as the server ran it: where she wrote `[example]`, in place of steps
+    she numbered herself, else (`shows`: this reply has to show it) after her words. `ex`: what she was given of it."""
+    done: list[str] = []
+    if not ex:
+        return _HERE.sub(" ", text).strip(), done
+    values = {int(n) for n in re.findall(r"\d+", ex["list"])}
+    rows: list[str | None] = []                          # None: the steps go here
+    for ln in _HERE.sub("\n[example]\n", text).split("\n"):
+        own = bool(_NUMBERED.match(ln)) and (any(delivery._has(st["code"], ln) for st in ex["steps"])
+                                             or bool(values & {int(n) for n in re.findall(r"\d+", _NUMBERED.sub("", ln))}))
+        if own and "own_steps_replaced" not in done:
+            done.append("own_steps_replaced")
+        if not own and ln.strip() != "[example]":
+            rows.append(ln)
+        elif None not in rows:
+            rows.append(None)
+    if None not in rows:
+        if not shows:
+            return text, done
+        rows.append(None)
+    k = rows.index(None)
+    before, after = ("\n".join(part).strip() for part in (rows[:k], rows[k + 1:]))
+    named = ex["list"].removeprefix("head → ") in re.sub(r"\s*(?:→|->)\s*", " → ", before.replace("`", ""))
+    shown = concepts.example_text(ex, intro=not named, see=not after)
+    room = delivery.MAX_TEXT - len(before) - len(shown) - 2
+    if len(after) > room:                                # the steps are whole; her words around them give way
+        after = _shorter(after, max(room, 0)) or ""
+        done.append("shortened")
+    return "\n".join(x for x in (before, shown, after) if x), done
 
 
 # a link, markup, or an assignment written as code (the answer itself, e.g. `curr.next = newNode`)
